@@ -1,0 +1,97 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { normalizeScenarioInput } from '../src/engine/normalize';
+import { solveScenario } from '../src/engine/updates';
+import { parseServerEnv, type ServerEnv } from './_lib/env';
+import { sendJson } from './_lib/errors';
+import { SlidingWindowRateLimiter } from './_lib/rateLimit';
+import { readJsonObjectBody, runApiPipeline } from './_lib/security';
+
+export interface SolveHandlerDeps {
+  env?: ServerEnv;
+  limiter?: SlidingWindowRateLimiter;
+}
+
+const EXAMPLE_PAYLOAD = {
+  scenario: {
+    name: 'Mini Festival Example',
+    currency: 'INR',
+    budget: 100000,
+    slots: [{ id: 'S1', index: 0, day: 1, start: '09:00', end: '11:00' }],
+    venues: [{ id: 'V1', name: 'Main Hall', capacity: 220, costPerSlot: 8000, closedSlotIds: [] }],
+    events: [
+      {
+        id: 'E1',
+        name: 'AI Workshop',
+        category: 'workshop',
+        priority: 9,
+        expectedAttendance: 200,
+        durationSlots: 1,
+        minVolunteers: 2,
+        baseCost: 15000,
+        scheduledSlotId: 'S1',
+        scheduledVenueId: 'V1',
+      },
+    ],
+    volunteers: [
+      { id: 'VOL1', name: 'Asha', availableSlotIds: ['S1'] },
+      { id: 'VOL2', name: 'Rohan', availableSlotIds: ['S1'] },
+    ],
+    operatingCosts: { volunteerCostPerSlot: 250, fixedOverhead: 5000 },
+    updates: [],
+  },
+};
+
+export function createSolveHandler(deps: SolveHandlerDeps = {}) {
+  let defaultLimiter: SlidingWindowRateLimiter | undefined;
+
+  return async function solveHandler(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const resolvedEnv = deps.env;
+    const limiter =
+      deps.limiter ??
+      (() => {
+        if (!defaultLimiter) {
+          const env = resolvedEnv ?? parseServerEnv();
+          defaultLimiter = new SlidingWindowRateLimiter(env.rateLimitMax, env.rateLimitWindowMs);
+        }
+        return defaultLimiter;
+      })();
+
+    await runApiPipeline(
+      req,
+      res,
+      { allowedMethods: ['GET', 'POST'], env: resolvedEnv, limiter },
+      async ({ requestId }) => {
+        const method = (req.method ?? 'GET').toUpperCase();
+        if (method === 'GET') {
+          sendJson(res, 200, {
+            ok: true,
+            endpoint: '/api/solve',
+            methods: ['GET', 'POST'],
+            accepts:
+              'Canonical Scenario JSON or aliased JSON (wrapped in { scenario } or root object)',
+            examplePayload: EXAMPLE_PAYLOAD,
+            requestId,
+          });
+          return;
+        }
+
+        const body = await readJsonObjectBody(req);
+        const wrappedScenario = Object.hasOwn(body, 'scenario')
+          ? Reflect.get(body, 'scenario')
+          : undefined;
+        const rawPayload = wrappedScenario !== undefined ? wrappedScenario : body;
+        const { scenario, warnings } = normalizeScenarioInput(rawPayload);
+        const result = solveScenario(scenario);
+
+        sendJson(res, 200, {
+          ok: true,
+          requestId,
+          warnings,
+          result,
+        });
+      },
+    );
+  };
+}
+
+export default createSolveHandler();
