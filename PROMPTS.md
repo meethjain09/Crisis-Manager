@@ -1,23 +1,30 @@
-# PROMPTS.md — AI-usage log
+# PROMPTS.md — AI-Usage & Architectural Steering Log
 
-Team workflow: an **Orchestrator** agent (Antigravity, Claude) plans the architecture and writes every prompt;
-a **Writer** agent (Antigravity, Gemini) implements one prompt at a time. Humans relay, review and test.
-Full prompts live in [`docs/prompts/`](docs/prompts/); the Writer's reports live in [`docs/reports/`](docs/reports/).
+**Team Setup:** Two-agent workflow on Antigravity.
+- **Orchestrator Agent:** Performs requirement & wordplay analysis, designs the deterministic engine & 3-way consistency invariants, authors zero-ambiguity specifications in [`docs/prompts/`](docs/prompts/), audits every diff, and maintains [`PROJECT_MEMORY.md`](PROJECT_MEMORY.md).
+- **Writer Agent (Gemini 4 Hydrogen):** Executes one specification at a time, runs verification gates (`typecheck`, `lint`, `test`, `build`), and records execution evidence in `docs/reports/`.
 
-Each entry: goal → prompt file → what we tested → what we revised and why.
+Each entry below documents: **Goal -> Prompt Specification -> What We Audited / Revised & Why**.
 
 ---
 
-## 00 — Planning (Orchestrator, before any code)
-- **Goal:** Pick an approach that wins on automated test cases (70/100 points run against the live product).
-- **Key steering decisions:**
-  - Rejected "LLM plans the festival": non-deterministic and prone to infeasible assignments, which earn zero credit.
-  - Chose a deterministic TypeScript constraint engine + independent validator; Gemini only for optional
-    free-text disruption parsing and narrative summaries.
-  - Defined the full type contract up front so every later prompt builds against a fixed interface.
-- **Artifacts:** `PROJECT_MEMORY.md`, `docs/prompts/README.md`.
+## 00 — Architecture & Forensic Problem Audit (Pre-Code Steering)
+- **Goal:** Maximize score on automated qualifying test cases (50 pts), fresh live cases (20 pts), and the 100-pt per-case rubric (`30` completed events, `20` budget efficiency, `20` resource allocation, `20` adapting, `10` consistency; `0` credit for infeasible assignments).
+- **Deliberate Steering Decisions:**
+  1. **Rejected LLM-in-the-loop scheduling:** LLMs cannot guarantee hard constraint satisfaction or reproducibility across automated test runs. Designed a pure deterministic TypeScript solver + independent 19-rule validator; restricted Gemini (with NVIDIA NIM + local parser fallback) strictly to optional server-side natural-language disruption parsing and executive summaries.
+  2. **Caught 8 Hidden Wordplay & Edge-Case Traps Before Coding:**
+     - *Infeasible starting timetables:* Step 0 must repair conflicts/missing staff/budget overruns rather than assuming the input timetable is already valid.
+     - *Sunk spend vs revised budget:* Completed events consume irreversible funds from the revised ₹3.5L budget (`remainingForUpcoming = revisedBudget - fixedOverhead - lockedSpend`).
+     - *No time-travel repairs:* Sequential update processing with monotonic clock freeze; unlocked events can never relocate into past slots (`PAST_SLOT_ASSIGNMENT` check).
+     - *Speaker time conflicts & multi-event speakers:* Added `SPEAKER_DOUBLE_BOOKED` and partial-slot vs full-festival speaker unavailability.
+     - *1-hop room chain-swaps & room downsizing:* Frees a 220-seat room occupied by a `<=120` event (moving the small event to the 120-seat room so a 200-seat workshop fits) and downsizes oversized rooms before cancelling events for budget cuts.
+     - *Dual unassigned volunteer reporting:* Reports both full-festival idle volunteers (`unassignedVolunteerIds`) and per-slot idle on-shift volunteers (`unassignedBySlot`).
+     - *3-Way Consistency Invariant:* `changeLog` is computed via 1:1 snapshot assignment diff + causal metadata and verified against `totalSpend` so schedule, costs, and logs never drift.
+  3. **Split Old Draft Prompt 01 Before Execution:** Replaced `01-scaffold-types-data.md` (which risked LLM truncation by asking the Writer to hand-author a 900-line 30-event JSON file alongside project scaffolding) with [`01-scaffold-contracts-core.md`](docs/prompts/01-scaffold-contracts-core.md) (scaffold + strict TS/ESLint/Tailwind Light+Dark + exact contracts + Zod schemas + slot/cost math) and moved deterministic sample generation + validator to Prompt 02.
 
-## 01 — Scaffold, types, sample data
-- **Prompt:** [`docs/prompts/01-scaffold-types-data.md`](docs/prompts/01-scaffold-types-data.md)
-- **Tested:** _pending_
-- **Revised:** _pending_
+---
+
+## 01 — Scaffold, Strict Tooling, Domain Contracts, Schemas, Slot & Cost Math
+- **Prompt:** [`docs/prompts/01-scaffold-contracts-core.md`](docs/prompts/01-scaffold-contracts-core.md)
+- **Tested:** _pending Writer execution_
+- **Revised:** _pending Orchestrator review_

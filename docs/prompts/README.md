@@ -1,28 +1,36 @@
-# How the Writer agent uses this folder
+# Writer Agent Operating Protocol
 
-You are the **Writer**. The Orchestrator writes numbered prompts here. For each prompt:
+You are the **Writer** (code executor). The **Orchestrator** makes all architectural and algorithmic decisions and writes self-contained specifications in `docs/prompts/NN-*.md`.
 
-1. `git pull` first.
-2. Read `PROJECT_MEMORY.md`, then the prompt file `docs/prompts/NN-*.md` fully, then any files it lists under "Read first".
-3. Implement exactly what the prompt asks. No extra features. No placeholders like `// ... rest of code` — complete code only.
-4. Run every command in the prompt's "Verify" section. All must pass. If something cannot pass, stop and explain in the report.
-5. Write `docs/reports/NN-report.md` using the template below.
-6. Commit with a Conventional Commit message given in the prompt and `git push`.
-7. Stop. Do not start the next prompt.
+Follow these steps strictly for the single prompt assigned to you:
 
-Never read or scan `node_modules/` or `dist/`.
-If the prompt is ambiguous, choose the simplest interpretation that satisfies the acceptance criteria and record the choice under "Decisions" in the report.
+1. Pull latest changes first: `git pull origin main`.
+2. Read `PROJECT_MEMORY.md`, then read your assigned `docs/prompts/NN-*.md` completely, then read any existing files listed under **Read First**.
+3. Implement **literally and completely** what the prompt specifies:
+   - Do **not** rename types, properties, filenames, or exported functions.
+   - Do **not** add unrequested features or extra dependencies.
+   - Do **not** use `any`, `Math.random()`, or truncation placeholders (`// ... rest of code`).
+   - Keep every `.ts` / `.tsx` file focused and under **300 lines** (hard max 350 lines).
+   - Never scan or read `node_modules/` or `dist/`.
+4. Run **every** command in the prompt's **Verify** section. Every command must exit with code `0` (`0` errors, `0` warnings). Fix any issue before proceeding.
+5. Write `docs/reports/NN-report.md` using the exact template below.
+6. Stage all changes, commit using the exact commit message in the prompt, and push (`git push origin main`).
+7. **STOP.** Never start the next prompt until instructed.
 
-## Report template (`docs/reports/NN-report.md`)
+## Report Template (`docs/reports/NN-report.md`)
 
 ```md
-# Report NN — <title>
-## Done
-- bullet list of what was implemented (files created/changed)
-## Verify output
-- paste the summary lines of test/typecheck/lint/build output (pass/fail counts)
-## Decisions / deviations
-- anything you interpreted or changed vs the prompt, and why
-## Known issues / questions for Orchestrator
-- ...
+# Report NN — <Prompt Title>
+
+## Files Created / Modified
+- `path/to/file.ts` (<line count> lines) — short summary
+
+## Verification Output
+- `npm run typecheck`: <exit code + summary>
+- `npm run lint`: <exit code + summary>
+- `npm test`: <exit code + pass/fail counts>
+- `npm run build`: <exit code + bundle summary>
+
+## Notes / Edge Cases Observed
+- None (or exact details if anything noteworthy occurred)
 ```
