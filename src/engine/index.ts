@@ -10,3 +10,6 @@ export * from './scorer';
 export * from './staffing';
 export * from './planner';
 export * from './normalize';
+export * from './repairState';
+export * from './repair';
+export * from './updates';

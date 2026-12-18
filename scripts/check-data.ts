@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { buildInitialPlan } from '../src/engine/planner';
 import { parseScenarioStrict } from '../src/engine/schema';
+import { solveScenario } from '../src/engine/updates';
 
 const SAMPLE_FILES = [
   'default-scenario.json',
@@ -31,15 +31,28 @@ for (const file of SAMPLE_FILES) {
   try {
     const raw = JSON.parse(readSampleLiteral(file)) as unknown;
     const scenario = parseScenarioStrict(raw);
-    const { snapshot } = buildInitialPlan(scenario);
-    const status = snapshot.validation.valid ? 'VALID' : 'INVALID';
-    console.log(
-      `${file.padEnd(24)} | events=${String(scenario.events.length).padStart(2)} | venues=${String(scenario.venues.length).padStart(2)} | vols=${String(scenario.volunteers.length).padStart(2)} | spend=${formatINR(snapshot.totalSpend).padStart(10)} | rem=${formatINR(snapshot.remainingFunds).padStart(10)} | ${status} | score=${snapshot.score.total}/100`,
-    );
-    if (!snapshot.validation.valid) {
+    const result = solveScenario(scenario);
+    const step0 = result.snapshots.at(0);
+    const fin = result.final;
+    if (!step0) {
       failed = true;
-      for (const v of snapshot.validation.violations) {
-        console.error(`  [${v.code}] ${v.eventId ?? '-'} — ${v.message}`);
+      console.error(`${file}: FAILED — missing Step 0 snapshot`);
+      continue;
+    }
+    const allValid = result.snapshots.every((s) => s.validation.valid);
+    const s0Active = step0.assignments.filter((a) => a.status !== 'cancelled').length;
+    const finActive = fin.assignments.filter((a) => a.status !== 'cancelled').length;
+    const finCancelled = fin.assignments.length - finActive;
+    console.log(
+      `${file.padEnd(24)} | S0: ${s0Active}/${step0.assignments.length} spend=${formatINR(step0.totalSpend)} rem=${formatINR(step0.remainingFunds)} ${step0.validation.valid ? 'VALID' : 'INVALID'} ${step0.score.total}/100` +
+      ` | Final(S${fin.step}): ${finActive} act/${finCancelled} cxl spend=${formatINR(fin.totalSpend)} rem=${formatINR(fin.remainingFunds)} ${allValid ? 'VALID' : 'INVALID'} ${fin.score.total}/100`,
+    );
+    if (!allValid) {
+      failed = true;
+      for (const snap of result.snapshots) {
+        for (const v of snap.validation.violations) {
+          console.error(`  [S${snap.step} ${v.code}] ${v.eventId ?? '-'} — ${v.message}`);
+        }
       }
     }
   } catch (err) {
