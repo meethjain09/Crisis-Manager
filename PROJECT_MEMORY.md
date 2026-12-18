@@ -38,8 +38,8 @@ docs/reports/        01-report.md .. 09-report.md (Writer execution reports)
 - **Writer (Gemini 4 Hydrogen):** Executes **one prompt at a time** literally as specified, runs all verification commands, writes `docs/reports/NN-report.md`, commits, pushes to `origin main`, and stops.
 
 ## 5. Build Status
-- [ ] P01 — Scaffold, strict TS/ESLint/Tailwind v4 (Light+Dark), domain types, Zod schemas, slot & cost math
-- [ ] P02 — Independent 19-rule + 3-way consistency validator, 100-pt rubric scorer, calibrated sample scenarios
+- [x] P01 — Scaffold, strict TS/ESLint/Tailwind v4 (Light+Dark), domain types, Zod v4 schemas, slot & cost math
+- [ ] P02 — WorldState mutator, 19-rule + 3-way consistency validator, 100-pt rubric scorer, calibrated sample scenarios
 - [ ] P03 — Scarcity-first volunteer staffing, Step-0 starting planner, lenient judge input normalizer
 - [ ] P04 — Sequential update engine, 6-rung repair ladder (incl. 1-hop swap & downsizing), Demo Case & fuzz tests
 - [ ] P05 — `/api/health` & `/api/solve` endpoints, Vite local `/api` dev parity, `vercel.json`

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { refineScenarioReferences, refineUpdatePayload } from './schemaRefinements';
 import type { EventCategory, Scenario } from './types';
 
 const idSchema = z.string().trim().min(1).max(64);
@@ -155,102 +156,7 @@ export const UpdateSchema = z
     CostChangeSchema,
     EventAddSchema,
   ])
-  .superRefine((update, ctx) => {
-    switch (update.type) {
-      case 'SPEAKER_CANCEL':
-        if (update.speakerId === undefined && update.eventId === undefined) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'SPEAKER_CANCEL requires at least one of speakerId or eventId',
-          });
-        }
-        break;
-      case 'SPONSOR_WITHDRAW':
-        if (update.amount === undefined && update.percent === undefined) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'SPONSOR_WITHDRAW requires at least one of amount or percent',
-          });
-        }
-        break;
-      case 'BUDGET_CHANGE':
-        if (
-          update.newBudget === undefined &&
-          update.delta === undefined &&
-          update.percentDelta === undefined
-        ) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'BUDGET_CHANGE requires at least one of newBudget, delta, or percentDelta',
-          });
-        }
-        break;
-      case 'COST_CHANGE': {
-        const hasAnyCost =
-          update.baseCost !== undefined ||
-          update.costPerSlot !== undefined ||
-          update.volunteerCostPerSlot !== undefined ||
-          update.fixedOverhead !== undefined;
-        if (!hasAnyCost) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message:
-              'COST_CHANGE requires at least one of baseCost, costPerSlot, volunteerCostPerSlot, or fixedOverhead',
-          });
-        }
-        if (update.baseCost !== undefined && update.eventId === undefined) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['eventId'],
-            message: 'COST_CHANGE with baseCost requires eventId',
-          });
-        }
-        if (update.costPerSlot !== undefined && update.venueId === undefined) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['venueId'],
-            message: 'COST_CHANGE with costPerSlot requires venueId',
-          });
-        }
-        break;
-      }
-      default:
-        break;
-    }
-  });
-
-function checkUniqueIds(
-  items: readonly { id: string }[],
-  collection: string,
-  ctx: z.RefinementCtx,
-): void {
-  const seen = new Set<string>();
-  items.forEach((item, idx) => {
-    if (seen.has(item.id)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: [collection, idx, 'id'],
-        message: `Duplicate ${collection} id "${item.id}"`,
-      });
-    }
-    seen.add(item.id);
-  });
-}
-
-function checkSlotRef(
-  slotIds: ReadonlySet<string>,
-  slotId: string,
-  path: (string | number)[],
-  ctx: z.RefinementCtx,
-): void {
-  if (!slotIds.has(slotId)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path,
-      message: `Unknown slotId "${slotId}"`,
-    });
-  }
-}
+  .superRefine(refineUpdatePayload);
 
 export const ScenarioSchema: z.ZodType<Scenario> = z
   .object({
@@ -265,67 +171,9 @@ export const ScenarioSchema: z.ZodType<Scenario> = z
     operatingCosts: OperatingCostsSchema,
     updates: z.array(UpdateSchema),
   })
-  .superRefine((scenario, ctx) => {
-    checkUniqueIds(scenario.slots, 'slots', ctx);
-    checkUniqueIds(scenario.venues, 'venues', ctx);
-    checkUniqueIds(scenario.events, 'events', ctx);
-    checkUniqueIds(scenario.volunteers, 'volunteers', ctx);
-    checkUniqueIds(scenario.updates, 'updates', ctx);
+  .superRefine(refineScenarioReferences);
 
-    const sortedSlots = [...scenario.slots].sort((a, b) => a.index - b.index);
-    for (let i = 0; i < sortedSlots.length; i++) {
-      const slot = sortedSlots[i];
-      if (!slot) continue;
-      if (slot.index !== i) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['slots'],
-          message: `Slot indices must be contiguous 0..${sortedSlots.length - 1}; found index ${slot.index} at position ${i}`,
-        });
-        break;
-      }
-      if (i > 0) {
-        const prev = sortedSlots[i - 1];
-        if (prev && slot.day < prev.day) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['slots'],
-            message: `Slot days must be non-decreasing; slot "${slot.id}" (day ${slot.day}) follows "${prev.id}" (day ${prev.day})`,
-          });
-          break;
-        }
-      }
-    }
-
-    const slotIdSet = new Set(scenario.slots.map((s) => s.id));
-    scenario.venues.forEach((venue, vIdx) => {
-      venue.closedSlotIds.forEach((sId, sIdx) =>
-        checkSlotRef(slotIdSet, sId, ['venues', vIdx, 'closedSlotIds', sIdx], ctx),
-      );
-    });
-    scenario.volunteers.forEach((vol, vIdx) => {
-      vol.availableSlotIds.forEach((sId, sIdx) =>
-        checkSlotRef(slotIdSet, sId, ['volunteers', vIdx, 'availableSlotIds', sIdx], ctx),
-      );
-    });
-    scenario.events.forEach((ev, eIdx) => {
-      if (ev.scheduledSlotId !== undefined) {
-        checkSlotRef(slotIdSet, ev.scheduledSlotId, ['events', eIdx, 'scheduledSlotId'], ctx);
-      }
-      ev.allowedSlotIds?.forEach((sId, sIdx) =>
-        checkSlotRef(slotIdSet, sId, ['events', eIdx, 'allowedSlotIds', sIdx], ctx),
-      );
-    });
-    scenario.updates.forEach((upd, uIdx) => {
-      if (upd.atSlotId !== null) {
-        checkSlotRef(slotIdSet, upd.atSlotId, ['updates', uIdx, 'atSlotId'], ctx);
-      }
-    });
-  });
-
-export function safeParseScenarioStrict(
-  input: unknown,
-): z.SafeParseReturnType<unknown, Scenario> {
+export function safeParseScenarioStrict(input: unknown) {
   return ScenarioSchema.safeParse(input);
 }
 

@@ -102,5 +102,11 @@ describe('ScenarioSchema', () => {
     const badVolSlot = makeValidScenario();
     badVolSlot.volunteers[0] = { ...badVolSlot.volunteers[0]!, availableSlotIds: ['GHOST_SLOT'] };
     expect(safeParseScenarioStrict(badVolSlot).success).toBe(false);
+
+    const badNestedUpdateSlot = makeValidScenario();
+    badNestedUpdateSlot.updates = [
+      { id: 'U1', type: 'VENUE_CLOSE', atSlotId: 'D1S1', venueIds: ['V1'], slotIds: ['GHOST_SLOT'] },
+    ];
+    expect(safeParseScenarioStrict(badNestedUpdateSlot).success).toBe(false);
   });
 });

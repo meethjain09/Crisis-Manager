@@ -25,6 +25,15 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 ---
 
 ## 01 — Scaffold, Strict Tooling, Domain Contracts, Schemas, Slot & Cost Math
-- **Prompt:** [`docs/prompts/01-scaffold-contracts-core.md`](docs/prompts/01-scaffold-contracts-core.md)
+- **Prompt:** [`docs/prompts/01-scaffold-contracts-core.md`](docs/prompts/01-scaffold-contracts-core.md) · **Report:** [`docs/reports/01-report.md`](docs/reports/01-report.md)
+- **Tested:** Pulled `56ee97f` and ran `npm run typecheck`, `npm run lint`, `npm test` (21/21 passing), `npm run build`, and `npm audit --omit=dev`.
+- **Revised (Orchestrator Audit):**
+  1. `npm audit --omit=dev` flagged `zod <4.6.6` (`GHSA-mrhx-c7xc-m3w5`); upgraded immediately to `zod@^4.6.7` so production vulnerabilities = `0` before building downstream modules.
+  2. Found `ScenarioSchema` checked `Update.atSlotId` against `Scenario.slots` but did not validate nested `slotIds` inside `VENUE_CLOSE`, `SPEAKER_CANCEL`, `VOLUNTEER_UNAVAILABLE`, `VENUE_ADD`, and `EVENT_ADD`. Split refinements into `src/engine/schemaRefinements.ts` (~180 lines each, well below 300-line cap) and added nested slot reference checks + regression test.
+
+---
+
+## 02 — WorldState Mutator, 19-Rule + 3-Way Consistency Validator, 100-Pt Scorer & Calibrated Samples
+- **Prompt:** [`docs/prompts/02-validator-scorer-and-samples.md`](docs/prompts/02-validator-scorer-and-samples.md)
 - **Tested:** _pending Writer execution_
 - **Revised:** _pending Orchestrator review_
