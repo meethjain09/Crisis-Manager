@@ -1,0 +1,265 @@
+{
+  "name": "Cascade Recovery — 1-Hop Chain Swap & Grant Reinstatement",
+  "currency": "INR",
+  "totalAttendees": 950,
+  "budget": 300000,
+  "slots": [
+    {
+      "id": "S1",
+      "index": 0,
+      "day": 1,
+      "start": "09:00",
+      "end": "11:00",
+      "label": "Morning Block"
+    },
+    {
+      "id": "S2",
+      "index": 1,
+      "day": 1,
+      "start": "11:00",
+      "end": "13:00",
+      "label": "Late Morning"
+    },
+    {
+      "id": "S3",
+      "index": 2,
+      "day": 1,
+      "start": "14:00",
+      "end": "16:00",
+      "label": "Afternoon Block"
+    },
+    {
+      "id": "S4",
+      "index": 3,
+      "day": 1,
+      "start": "16:00",
+      "end": "18:00",
+      "label": "Closing Block"
+    }
+  ],
+  "venues": [
+    {
+      "id": "V_HALL",
+      "name": "Assembly Hall",
+      "capacity": 400,
+      "costPerSlot": 12000,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V_300",
+      "name": "Lecture Hall 300",
+      "capacity": 300,
+      "costPerSlot": 10000,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V_220",
+      "name": "Studio 220",
+      "capacity": 220,
+      "costPerSlot": 7000,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V_120",
+      "name": "Room 120",
+      "capacity": 120,
+      "costPerSlot": 3500,
+      "closedSlotIds": []
+    }
+  ],
+  "events": [
+    {
+      "id": "C1",
+      "name": "Kickoff Address",
+      "category": "keynote",
+      "priority": 10,
+      "expectedAttendance": 350,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 30000,
+      "speakerId": "SPK_C1",
+      "scheduledSlotId": "S1",
+      "scheduledVenueId": "V_HALL"
+    },
+    {
+      "id": "C2",
+      "name": "Applied ML Workshop",
+      "category": "workshop",
+      "priority": 9,
+      "expectedAttendance": 200,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 42000,
+      "scheduledSlotId": "S3",
+      "scheduledVenueId": "V_300"
+    },
+    {
+      "id": "C3",
+      "name": "Product Strategy Fireside",
+      "category": "talk",
+      "priority": 6,
+      "expectedAttendance": 90,
+      "durationSlots": 1,
+      "minVolunteers": 2,
+      "baseCost": 22000,
+      "speakerId": "SPK_C2",
+      "scheduledSlotId": "S3",
+      "scheduledVenueId": "V_220"
+    },
+    {
+      "id": "C4",
+      "name": "Hackathon Finals",
+      "category": "competition",
+      "priority": 9,
+      "expectedAttendance": 320,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 45000,
+      "scheduledSlotId": "S3",
+      "scheduledVenueId": "V_HALL"
+    },
+    {
+      "id": "C5",
+      "name": "Creator Booth & Raffle",
+      "category": "other",
+      "priority": 3,
+      "expectedAttendance": 80,
+      "durationSlots": 1,
+      "minVolunteers": 2,
+      "baseCost": 78000,
+      "scheduledSlotId": "S4",
+      "scheduledVenueId": "V_120"
+    }
+  ],
+  "volunteers": [
+    {
+      "id": "VOL01",
+      "name": "Volunteer 01",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL02",
+      "name": "Volunteer 02",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL03",
+      "name": "Volunteer 03",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL04",
+      "name": "Volunteer 04",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL05",
+      "name": "Volunteer 05",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL06",
+      "name": "Volunteer 06",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL07",
+      "name": "Volunteer 07",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL08",
+      "name": "Volunteer 08",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL09",
+      "name": "Volunteer 09",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL10",
+      "name": "Volunteer 10",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    }
+  ],
+  "operatingCosts": {
+    "volunteerCostPerSlot": 250,
+    "fixedOverhead": 20000
+  },
+  "updates": [
+    {
+      "id": "U1",
+      "atSlotId": "S2",
+      "description": "Lecture Hall 300 closes; C3 (90) occupies Studio 220 while Room 120 is empty in S3 for 1-hop swap",
+      "type": "VENUE_CLOSE",
+      "venueIds": [
+        "V_300"
+      ]
+    },
+    {
+      "id": "U2",
+      "atSlotId": "S2",
+      "description": "Regional sponsor pulls INR 80,000 forcing cancellation of low-priority event C5",
+      "type": "SPONSOR_WITHDRAW",
+      "amount": 80000
+    },
+    {
+      "id": "U3",
+      "atSlotId": "S3",
+      "description": "Emergency alumnus grant restores INR 85,000 allowing reinstatement of upcoming cancelled event C5",
+      "type": "BUDGET_CHANGE",
+      "delta": 85000
+    }
+  ]
+}

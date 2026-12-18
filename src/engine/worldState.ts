@@ -1,0 +1,272 @@
+import { buildSlotIndex, sortSlotsChronologically } from './slots';
+import type {
+  Assignment,
+  EventId,
+  FestEvent,
+  OperatingCosts,
+  Scenario,
+  Slot,
+  SlotId,
+  Update,
+  Venue,
+  VenueId,
+  Volunteer,
+  VolunteerId,
+} from './types';
+
+export interface WorldState {
+  step: number;                                      // 0 = initial, k = after k-th update
+  clockSlotId: SlotId | null;                        // monotonic clock (never moves backward)
+  budget: number;                                    // current integer INR budget (>= 0)
+  slots: Slot[];                                     // sorted chronologically 0..S-1
+  slotMap: Map<SlotId, Slot>;
+  venues: Map<VenueId, Venue>;                       // deep-cloned Venue records
+  events: Map<EventId, FestEvent>;                   // deep-cloned FestEvent records
+  eventOrder: EventId[];                             // deterministic event output ordering
+  volunteers: Map<VolunteerId, Volunteer>;           // deep-cloned Volunteer records
+  operatingCosts: OperatingCosts;                    // cloned OperatingCosts
+  cancelledSpeakers: Set<string>;                    // full-festival speaker cancellations
+  speakerUnavailableSlots: Map<string, Set<SlotId>>; // partial-slot speaker unavailability
+  cancelledEventIds: Set<EventId>;                   // EVENT_CANCEL or SPEAKER_CANCEL(eventId, no slotIds)
+  eventUnavailableSlots: Map<EventId, Set<SlotId>>;  // SPEAKER_CANCEL(eventId, with slotIds)
+  explicitlyCompletedIds: Set<EventId>;              // initialStatus === 'completed' or completedEventIds
+}
+
+function cloneVenue(venue: Venue): Venue {
+  return { ...venue, closedSlotIds: [...venue.closedSlotIds] };
+}
+
+function cloneEvent(event: FestEvent): FestEvent {
+  return {
+    ...event,
+    ...(event.requiredSkills !== undefined ? { requiredSkills: [...event.requiredSkills] } : {}),
+    ...(event.allowedSlotIds !== undefined ? { allowedSlotIds: [...event.allowedSlotIds] } : {}),
+  };
+}
+
+function cloneVolunteer(vol: Volunteer): Volunteer {
+  return {
+    ...vol,
+    availableSlotIds: [...vol.availableSlotIds],
+    ...(vol.skills !== undefined ? { skills: [...vol.skills] } : {}),
+  };
+}
+
+function cloneSetMap(source: ReadonlyMap<string, Set<SlotId>>): Map<string, Set<SlotId>> {
+  const copy = new Map<string, Set<SlotId>>();
+  for (const [key, set] of source.entries()) copy.set(key, new Set(set));
+  return copy;
+}
+
+function addSlotsToMap(target: Map<string, Set<SlotId>>, key: string, slotIds: readonly SlotId[]): void {
+  const existing = target.get(key) ?? new Set<SlotId>();
+  for (const sId of slotIds) existing.add(sId);
+  target.set(key, existing);
+}
+
+export function createInitialWorldState(scenario: Scenario): WorldState {
+  const slots = sortSlotsChronologically(scenario.slots);
+  const slotMap = buildSlotIndex(slots);
+  const venues = new Map<VenueId, Venue>();
+  for (const venue of scenario.venues) venues.set(venue.id, cloneVenue(venue));
+  const events = new Map<EventId, FestEvent>();
+  for (const event of scenario.events) events.set(event.id, cloneEvent(event));
+  const volunteers = new Map<VolunteerId, Volunteer>();
+  for (const vol of scenario.volunteers) volunteers.set(vol.id, cloneVolunteer(vol));
+  const explicitlyCompletedIds = new Set<EventId>(
+    scenario.events.filter((e) => e.initialStatus === 'completed').map((e) => e.id),
+  );
+  return {
+    step: 0, clockSlotId: null, budget: Math.round(scenario.budget),
+    slots, slotMap, venues, events, eventOrder: scenario.events.map((e) => e.id),
+    volunteers, operatingCosts: { ...scenario.operatingCosts },
+    cancelledSpeakers: new Set(), speakerUnavailableSlots: new Map(),
+    cancelledEventIds: new Set(), eventUnavailableSlots: new Map(), explicitlyCompletedIds,
+  };
+}
+
+export function applyUpdateToWorldState(prev: WorldState, update: Update): WorldState {
+  const slots = prev.slots.map((s) => ({ ...s }));
+  const slotMap = buildSlotIndex(slots);
+  const venues = new Map<VenueId, Venue>();
+  for (const [id, v] of prev.venues.entries()) venues.set(id, cloneVenue(v));
+  const events = new Map<EventId, FestEvent>();
+  for (const [id, e] of prev.events.entries()) events.set(id, cloneEvent(e));
+  const volunteers = new Map<VolunteerId, Volunteer>();
+  for (const [id, v] of prev.volunteers.entries()) volunteers.set(id, cloneVolunteer(v));
+  const eventOrder = [...prev.eventOrder];
+  const operatingCosts: OperatingCosts = { ...prev.operatingCosts };
+  const cancelledSpeakers = new Set(prev.cancelledSpeakers);
+  const speakerUnavailableSlots = cloneSetMap(prev.speakerUnavailableSlots);
+  const cancelledEventIds = new Set(prev.cancelledEventIds);
+  const eventUnavailableSlots = cloneSetMap(prev.eventUnavailableSlots);
+  const explicitlyCompletedIds = new Set(prev.explicitlyCompletedIds);
+
+  let clockSlotId = prev.clockSlotId;
+  if (update.atSlotId !== null) {
+    const updSlot = slotMap.get(update.atSlotId);
+    if (!updSlot) throw new Error(`Unknown update atSlotId "${update.atSlotId}"`);
+    const prevClock = prev.clockSlotId !== null ? slotMap.get(prev.clockSlotId) : undefined;
+    clockSlotId = prevClock === undefined || updSlot.index >= prevClock.index ? updSlot.id : prevClock.id;
+  }
+  for (const id of update.completedEventIds ?? []) explicitlyCompletedIds.add(id);
+
+  const clockSlot = clockSlotId !== null ? slotMap.get(clockSlotId) : undefined;
+  const futureOrCurrentSlotIds =
+    clockSlot === undefined
+      ? slots.map((s) => s.id)
+      : slots.filter((s) => s.index >= clockSlot.index).map((s) => s.id);
+  let budget = prev.budget;
+
+  switch (update.type) {
+    case 'SPEAKER_CANCEL':
+      if (update.slotIds === undefined) {
+        if (update.speakerId !== undefined) cancelledSpeakers.add(update.speakerId);
+        if (update.eventId !== undefined) cancelledEventIds.add(update.eventId);
+      } else {
+        if (update.speakerId !== undefined) addSlotsToMap(speakerUnavailableSlots, update.speakerId, update.slotIds);
+        if (update.eventId !== undefined) addSlotsToMap(eventUnavailableSlots, update.eventId, update.slotIds);
+      }
+      break;
+    case 'VENUE_CLOSE': {
+      const slotsToClose = update.slotIds ?? futureOrCurrentSlotIds;
+      for (const venueId of update.venueIds) {
+        const venue = venues.get(venueId);
+        if (venue) venue.closedSlotIds = Array.from(new Set([...venue.closedSlotIds, ...slotsToClose]));
+      }
+      break;
+    }
+    case 'SPONSOR_WITHDRAW': {
+      const amountCut = update.amount !== undefined ? Math.round(update.amount) : 0;
+      const percentCut = update.percent !== undefined ? Math.round((budget * update.percent) / 100) : 0;
+      budget = Math.max(0, budget - amountCut - percentCut);
+      break;
+    }
+    case 'BUDGET_CHANGE':
+      if (update.newBudget !== undefined) budget = Math.round(update.newBudget);
+      if (update.percentDelta !== undefined) budget = Math.round(budget * (1 + update.percentDelta / 100));
+      if (update.delta !== undefined) budget = budget + Math.round(update.delta);
+      budget = Math.max(0, budget);
+      break;
+    case 'VOLUNTEER_UNAVAILABLE': {
+      const removedSet = new Set(update.slotIds ?? futureOrCurrentSlotIds);
+      for (const volId of update.volunteerIds) {
+        const vol = volunteers.get(volId);
+        if (vol) vol.availableSlotIds = vol.availableSlotIds.filter((s) => !removedSet.has(s));
+      }
+      break;
+    }
+    case 'ATTENDANCE_CHANGE': {
+      const ev = events.get(update.eventId);
+      if (ev) ev.expectedAttendance = Math.max(0, Math.round(update.expectedAttendance));
+      break;
+    }
+    case 'VENUE_ADD':
+      venues.set(update.venue.id, cloneVenue(update.venue));
+      break;
+    case 'EVENT_CANCEL':
+      cancelledEventIds.add(update.eventId);
+      break;
+    case 'COST_CHANGE':
+      if (update.eventId !== undefined && update.baseCost !== undefined) {
+        const ev = events.get(update.eventId);
+        if (ev) ev.baseCost = Math.round(update.baseCost);
+      }
+      if (update.venueId !== undefined && update.costPerSlot !== undefined) {
+        const venue = venues.get(update.venueId);
+        if (venue) venue.costPerSlot = Math.round(update.costPerSlot);
+      }
+      if (update.volunteerCostPerSlot !== undefined) operatingCosts.volunteerCostPerSlot = Math.round(update.volunteerCostPerSlot);
+      if (update.fixedOverhead !== undefined) operatingCosts.fixedOverhead = Math.round(update.fixedOverhead);
+      break;
+    case 'EVENT_ADD':
+      if (!events.has(update.event.id)) {
+        events.set(update.event.id, cloneEvent(update.event));
+        eventOrder.push(update.event.id);
+      }
+      break;
+  }
+
+  return {
+    step: prev.step + 1, clockSlotId, budget, slots, slotMap, venues, events, eventOrder,
+    volunteers, operatingCosts, cancelledSpeakers, speakerUnavailableSlots,
+    cancelledEventIds, eventUnavailableSlots, explicitlyCompletedIds,
+  };
+}
+
+export function describeUpdate(update: Update): string {
+  const prefix = `${update.id}${update.atSlotId ? ` (at ${update.atSlotId})` : ' (pre-fest)'}: `;
+  if (update.description) {
+    return `${prefix}${update.description}`;
+  }
+  switch (update.type) {
+    case 'SPEAKER_CANCEL':
+      return `${prefix}Speaker cancelled (${update.speakerId ?? update.eventId ?? 'unknown'})`;
+    case 'VENUE_CLOSE':
+      return `${prefix}Closed venues ${update.venueIds.join(', ')}`;
+    case 'SPONSOR_WITHDRAW':
+      if (update.percent !== undefined && update.amount !== undefined) {
+        return `${prefix}Sponsor withdrew ${update.percent}% and INR ${update.amount}`;
+      }
+      return `${prefix}Sponsor withdrew ${update.percent !== undefined ? `${update.percent}%` : `INR ${update.amount ?? 0}`}`;
+    case 'BUDGET_CHANGE':
+      if (update.newBudget !== undefined) return `${prefix}Budget set to INR ${update.newBudget}`;
+      if (update.percentDelta !== undefined) return `${prefix}Budget changed by ${update.percentDelta}%`;
+      return `${prefix}Budget changed by INR ${update.delta ?? 0}`;
+    case 'VOLUNTEER_UNAVAILABLE':
+      return `${prefix}Volunteers unavailable: ${update.volunteerIds.join(', ')}`;
+    case 'ATTENDANCE_CHANGE':
+      return `${prefix}Attendance for ${update.eventId} set to ${update.expectedAttendance}`;
+    case 'VENUE_ADD':
+      return `${prefix}Added venue ${update.venue.id} (capacity ${update.venue.capacity})`;
+    case 'EVENT_CANCEL':
+      return `${prefix}Cancelled event ${update.eventId}`;
+    case 'COST_CHANGE':
+      return `${prefix}Updated operating/event/venue costs`;
+    case 'EVENT_ADD':
+      return `${prefix}Added event ${update.event.id}`;
+  }
+}
+
+export function computeUnassignedVolunteers(
+  world: WorldState,
+  assignments: readonly Pick<Assignment, 'status' | 'slotIds' | 'volunteerIds'>[],
+): { unassignedVolunteerIds: VolunteerId[]; unassignedBySlot: Record<SlotId, VolunteerId[]> } {
+  const assignedAny = new Set<VolunteerId>();
+  const busyBySlot = new Map<SlotId, Set<VolunteerId>>();
+
+  for (const assignment of assignments) {
+    if (assignment.status === 'cancelled') continue;
+    for (const vId of assignment.volunteerIds) {
+      assignedAny.add(vId);
+    }
+    for (const sId of assignment.slotIds) {
+      const busy = busyBySlot.get(sId) ?? new Set<VolunteerId>();
+      for (const vId of assignment.volunteerIds) {
+        busy.add(vId);
+      }
+      busyBySlot.set(sId, busy);
+    }
+  }
+
+  const unassignedVolunteerIds: VolunteerId[] = [];
+  for (const volId of world.volunteers.keys()) {
+    if (!assignedAny.has(volId)) {
+      unassignedVolunteerIds.push(volId);
+    }
+  }
+
+  const unassignedBySlot: Record<SlotId, VolunteerId[]> = {};
+  for (const slot of world.slots) {
+    const busy = busyBySlot.get(slot.id);
+    const idle: VolunteerId[] = [];
+    for (const vol of world.volunteers.values()) {
+      if (vol.availableSlotIds.includes(slot.id) && !busy?.has(vol.id)) {
+        idle.push(vol.id);
+      }
+    }
+    unassignedBySlot[slot.id] = idle;
+  }
+
+  return { unassignedVolunteerIds, unassignedBySlot };
+}

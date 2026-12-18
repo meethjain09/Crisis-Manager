@@ -1,0 +1,287 @@
+import {
+  computeActiveEventCost,
+  computeCancelledEventCost,
+  computeLockedSpend,
+  computeTotalSpend,
+} from './cost';
+import { classifyEventLockAtClock } from './slots';
+import { computeUnassignedVolunteers, type WorldState } from './worldState';
+import type { Assignment, CostBreakdown, Placement, Snapshot, Violation } from './types';
+
+function sameStringArray(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function sameStringSetOrderInsensitive(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort();
+  const sb = [...b].sort();
+  return sameStringArray(sa, sb);
+}
+
+function sameCost(a: CostBreakdown, b: CostBreakdown): boolean {
+  return (
+    a.base === b.base &&
+    a.venue === b.venue &&
+    a.staff === b.staff &&
+    a.sunk === b.sunk &&
+    a.total === b.total
+  );
+}
+
+function samePlacement(a: Placement | null, b: Placement | null): boolean {
+  if (a === null || b === null) return a === b;
+  return (
+    a.slotId === b.slotId &&
+    a.venueId === b.venueId &&
+    sameStringSetOrderInsensitive(a.volunteerIds, b.volunteerIds)
+  );
+}
+
+function placementOf(assignment: Assignment): Placement | null {
+  if (assignment.status === 'cancelled') return null;
+  return {
+    slotId: assignment.slotId,
+    venueId: assignment.venueId,
+    volunteerIds: assignment.volunteerIds,
+  };
+}
+
+export function getFrozenExpectedStatus(
+  world: WorldState,
+  prev: Assignment,
+): 'completed' | 'in_progress' | null {
+  if (prev.status === 'cancelled' || prev.slotIds.length === 0) {
+    return null;
+  }
+
+  const isExplicitlyCompleted = world.explicitlyCompletedIds.has(prev.eventId);
+  let lockClass: 'upcoming' | 'in_progress' | 'completed';
+  try {
+    lockClass = isExplicitlyCompleted
+      ? 'completed'
+      : classifyEventLockAtClock(world.slotMap, prev.slotIds, world.clockSlotId);
+  } catch {
+    return prev.locked ? (prev.status === 'in_progress' ? 'in_progress' : 'completed') : null;
+  }
+
+  if (prev.locked) {
+    return lockClass === 'in_progress' ? 'in_progress' : 'completed';
+  }
+  if (lockClass === 'completed') {
+    return 'completed';
+  }
+  if (lockClass === 'in_progress') {
+    if (world.cancelledEventIds.has(prev.eventId)) return null;
+    if (prev.venueId !== null) {
+      const venue = world.venues.get(prev.venueId);
+      const clock = world.clockSlotId !== null ? world.slotMap.get(world.clockSlotId) : undefined;
+      if (venue && clock) {
+        const closedRemaining = prev.slotIds.some((sId) => {
+          const slot = world.slotMap.get(sId);
+          return slot !== undefined && slot.index >= clock.index && venue.closedSlotIds.includes(sId);
+        });
+        if (closedRemaining) return null;
+      }
+    }
+    return 'in_progress';
+  }
+  return null;
+}
+
+export function validateConsistencyAndLocks(
+  world: WorldState,
+  snapshot: Snapshot,
+  prevSnapshot: Snapshot | null,
+): Violation[] {
+  const violations: Violation[] = [];
+  const expectedOrderSet = new Set(world.eventOrder);
+  const seenIds = new Set<string>();
+  const currByEvent = new Map<string, Assignment>();
+
+  for (const assignment of snapshot.assignments) {
+    if (seenIds.has(assignment.eventId)) {
+      violations.push({
+        code: 'CHANGELOG_INCONSISTENT',
+        eventId: assignment.eventId,
+        message: `Duplicate assignment entry for event "${assignment.eventId}"`,
+      });
+    }
+    seenIds.add(assignment.eventId);
+    currByEvent.set(assignment.eventId, assignment);
+    if (!expectedOrderSet.has(assignment.eventId)) {
+      violations.push({
+        code: 'UNKNOWN_REFERENCE',
+        eventId: assignment.eventId,
+        message: `Assignment references unknown event "${assignment.eventId}"`,
+      });
+    }
+  }
+
+  for (const expectedId of world.eventOrder) {
+    if (!seenIds.has(expectedId)) {
+      violations.push({
+        code: 'CHANGELOG_INCONSISTENT',
+        eventId: expectedId,
+        message: `Missing assignment entry for event "${expectedId}"`,
+      });
+    }
+  }
+
+  const prevByEvent = new Map<string, Assignment>();
+  const frozenIds = new Set<string>();
+  if (prevSnapshot !== null) {
+    for (const prev of prevSnapshot.assignments) {
+      prevByEvent.set(prev.eventId, prev);
+      const curr = currByEvent.get(prev.eventId);
+      const expectedStatus = getFrozenExpectedStatus(world, prev);
+      if (expectedStatus === null || curr === undefined) continue;
+
+      frozenIds.add(prev.eventId);
+      const unchanged =
+        curr.locked === true &&
+        curr.status === expectedStatus &&
+        curr.slotId === prev.slotId &&
+        curr.venueId === prev.venueId &&
+        sameStringArray(curr.slotIds, prev.slotIds) &&
+        sameStringSetOrderInsensitive(curr.volunteerIds, prev.volunteerIds) &&
+        sameCost(curr.cost, prev.cost);
+
+      if (!unchanged) {
+        violations.push({
+          code: 'LOCKED_CHANGED',
+          eventId: curr.eventId,
+          message: `Locked event "${curr.eventId}" was modified or unlocked (expected status "${expectedStatus}")`,
+        });
+      }
+    }
+  }
+
+  for (const curr of snapshot.assignments) {
+    const event = world.events.get(curr.eventId);
+    if (curr.status === 'cancelled') {
+      if (
+        curr.slotId !== null ||
+        curr.slotIds.length > 0 ||
+        curr.venueId !== null ||
+        curr.volunteerIds.length > 0 ||
+        curr.locked
+      ) {
+        violations.push({
+          code: 'COST_MISMATCH',
+          eventId: curr.eventId,
+          message: `Cancelled event "${curr.eventId}" must have null slot/venue, empty lists, and locked=false`,
+        });
+      }
+      if (event) {
+        const expectedCost = computeCancelledEventCost(event);
+        if (!sameCost(curr.cost, expectedCost)) {
+          violations.push({
+            code: 'COST_MISMATCH',
+            eventId: curr.eventId,
+            message: `Cancelled event "${curr.eventId}" cost mismatch (expected total ${expectedCost.total}, got ${curr.cost.total})`,
+          });
+        }
+      }
+    } else if (!frozenIds.has(curr.eventId) && event && curr.venueId !== null) {
+      const venue = world.venues.get(curr.venueId);
+      if (venue) {
+        const expectedCost = computeActiveEventCost(
+          event,
+          venue,
+          curr.volunteerIds.length,
+          world.operatingCosts,
+        );
+        if (!sameCost(curr.cost, expectedCost)) {
+          violations.push({
+            code: 'COST_MISMATCH',
+            eventId: curr.eventId,
+            message: `Active event "${curr.eventId}" cost mismatch (expected total ${expectedCost.total}, got ${curr.cost.total})`,
+          });
+        }
+      }
+    }
+  }
+
+  const expectedLockedSpend = computeLockedSpend(snapshot.assignments);
+  const expectedTotalSpend = computeTotalSpend(snapshot.assignments, world.operatingCosts);
+  const expectedRemaining = snapshot.budget - snapshot.totalSpend;
+  if (
+    snapshot.budget !== world.budget ||
+    snapshot.fixedOverhead !== world.operatingCosts.fixedOverhead ||
+    snapshot.lockedSpend !== expectedLockedSpend ||
+    snapshot.totalSpend !== expectedTotalSpend ||
+    snapshot.remainingFunds !== expectedRemaining
+  ) {
+    violations.push({
+      code: 'COST_MISMATCH',
+      message: `Snapshot financials drifted (expected budget=${world.budget}, overhead=${world.operatingCosts.fixedOverhead}, locked=${expectedLockedSpend}, total=${expectedTotalSpend}, remaining=${world.budget - expectedTotalSpend})`,
+    });
+  }
+
+  const expectedUnassigned = computeUnassignedVolunteers(world, snapshot.assignments);
+  if (!sameStringArray(snapshot.unassignedVolunteerIds, expectedUnassigned.unassignedVolunteerIds)) {
+    violations.push({
+      code: 'CHANGELOG_INCONSISTENT',
+      message: 'unassignedVolunteerIds does not match schedule assignments',
+    });
+  }
+  for (const slot of world.slots) {
+    const actual = snapshot.unassignedBySlot[slot.id] ?? [];
+    const expected = expectedUnassigned.unassignedBySlot[slot.id] ?? [];
+    if (!sameStringArray(actual, expected)) {
+      violations.push({
+        code: 'CHANGELOG_INCONSISTENT',
+        message: `unassignedBySlot["${slot.id}"] does not match schedule assignments`,
+      });
+      break;
+    }
+  }
+
+  const logByEvent = new Map(snapshot.changeLog.map((entry) => [entry.eventId, entry]));
+  for (const curr of snapshot.assignments) {
+    const entry = logByEvent.get(curr.eventId);
+    const expectedTo = placementOf(curr);
+
+    if (prevSnapshot === null) {
+      if (!entry || !samePlacement(entry.to, expectedTo)) {
+        violations.push({
+          code: 'CHANGELOG_INCONSISTENT',
+          eventId: curr.eventId,
+          message: `Step 0 changeLog missing or mismatched entry for "${curr.eventId}"`,
+        });
+      }
+      continue;
+    }
+
+    const prev = prevByEvent.get(curr.eventId);
+    const changed =
+      prev === undefined ||
+      prev.status !== curr.status ||
+      prev.slotId !== curr.slotId ||
+      prev.venueId !== curr.venueId ||
+      !sameStringSetOrderInsensitive(prev.volunteerIds, curr.volunteerIds) ||
+      prev.locked !== curr.locked ||
+      prev.cost.total !== curr.cost.total;
+
+    if (changed && (!entry || !samePlacement(entry.to, expectedTo))) {
+      violations.push({
+        code: 'CHANGELOG_INCONSISTENT',
+        eventId: curr.eventId,
+        message: `Materially changed event "${curr.eventId}" missing matching changeLog entry`,
+      });
+    } else if (!changed && entry) {
+      violations.push({
+        code: 'CHANGELOG_INCONSISTENT',
+        eventId: curr.eventId,
+        message: `Unchanged event "${curr.eventId}" should not appear in changeLog`,
+      });
+    }
+  }
+
+  return violations;
+}

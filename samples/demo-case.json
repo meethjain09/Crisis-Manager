@@ -1,0 +1,290 @@
+{
+  "name": "Official Demo Case — 30% Budget Drop & 200-Seat Workshop",
+  "currency": "INR",
+  "totalAttendees": 1500,
+  "budget": 500000,
+  "slots": [
+    {
+      "id": "S1",
+      "index": 0,
+      "day": 1,
+      "start": "09:00",
+      "end": "11:00",
+      "label": "Morning Block"
+    },
+    {
+      "id": "S2",
+      "index": 1,
+      "day": 1,
+      "start": "11:00",
+      "end": "13:00",
+      "label": "Late Morning"
+    },
+    {
+      "id": "S3",
+      "index": 2,
+      "day": 1,
+      "start": "14:00",
+      "end": "16:00",
+      "label": "Afternoon Block"
+    },
+    {
+      "id": "S4",
+      "index": 3,
+      "day": 1,
+      "start": "16:00",
+      "end": "18:00",
+      "label": "Closing Block"
+    }
+  ],
+  "venues": [
+    {
+      "id": "V_MAIN",
+      "name": "Main Auditorium",
+      "capacity": 600,
+      "costPerSlot": 20000,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V_300",
+      "name": "Seminar Hall 300",
+      "capacity": 300,
+      "costPerSlot": 12000,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V_220",
+      "name": "Lecture Hall 220",
+      "capacity": 220,
+      "costPerSlot": 9000,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V_120",
+      "name": "Room 120",
+      "capacity": 120,
+      "costPerSlot": 4000,
+      "closedSlotIds": []
+    }
+  ],
+  "events": [
+    {
+      "id": "EV1",
+      "name": "Opening Keynote",
+      "category": "keynote",
+      "priority": 10,
+      "expectedAttendance": 500,
+      "durationSlots": 1,
+      "minVolunteers": 5,
+      "baseCost": 50000,
+      "speakerId": "SPK_K1",
+      "scheduledSlotId": "S1",
+      "scheduledVenueId": "V_MAIN"
+    },
+    {
+      "id": "EV2",
+      "name": "Robotics Demo",
+      "category": "workshop",
+      "priority": 6,
+      "expectedAttendance": 100,
+      "durationSlots": 1,
+      "minVolunteers": 2,
+      "baseCost": 20000,
+      "scheduledSlotId": "S1",
+      "scheduledVenueId": "V_120"
+    },
+    {
+      "id": "EV3",
+      "name": "Systems Panel",
+      "category": "talk",
+      "priority": 8,
+      "expectedAttendance": 420,
+      "durationSlots": 1,
+      "minVolunteers": 4,
+      "baseCost": 45000,
+      "speakerId": "SPK_P1",
+      "scheduledSlotId": "S2",
+      "scheduledVenueId": "V_MAIN"
+    },
+    {
+      "id": "WS200",
+      "name": "Applied AI Workshop (200 Attendees)",
+      "category": "workshop",
+      "priority": 9,
+      "expectedAttendance": 200,
+      "durationSlots": 1,
+      "minVolunteers": 4,
+      "baseCost": 58000,
+      "scheduledSlotId": "S3",
+      "scheduledVenueId": "V_300"
+    },
+    {
+      "id": "EV5",
+      "name": "Coding Championship",
+      "category": "competition",
+      "priority": 9,
+      "expectedAttendance": 480,
+      "durationSlots": 1,
+      "minVolunteers": 4,
+      "baseCost": 55000,
+      "scheduledSlotId": "S3",
+      "scheduledVenueId": "V_MAIN"
+    },
+    {
+      "id": "EV6",
+      "name": "VIP Lounge & Merch Showcase",
+      "category": "other",
+      "priority": 2,
+      "expectedAttendance": 110,
+      "durationSlots": 1,
+      "minVolunteers": 2,
+      "baseCost": 115000,
+      "scheduledSlotId": "S4",
+      "scheduledVenueId": "V_220"
+    }
+  ],
+  "volunteers": [
+    {
+      "id": "VOL01",
+      "name": "Volunteer 01",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL02",
+      "name": "Volunteer 02",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL03",
+      "name": "Volunteer 03",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL04",
+      "name": "Volunteer 04",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL05",
+      "name": "Volunteer 05",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL06",
+      "name": "Volunteer 06",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL07",
+      "name": "Volunteer 07",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL08",
+      "name": "Volunteer 08",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL09",
+      "name": "Volunteer 09",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL10",
+      "name": "Volunteer 10",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL11",
+      "name": "Volunteer 11",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "VOL12",
+      "name": "Volunteer 12",
+      "availableSlotIds": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ]
+    }
+  ],
+  "operatingCosts": {
+    "volunteerCostPerSlot": 250,
+    "fixedOverhead": 30000
+  },
+  "updates": [
+    {
+      "id": "U1",
+      "atSlotId": "S2",
+      "description": "Budget drops by 30% to INR 3.5 lakh",
+      "type": "SPONSOR_WITHDRAW",
+      "percent": 30
+    },
+    {
+      "id": "U2",
+      "atSlotId": "S2",
+      "description": "Seminar Hall 300 closes; replacements V_120 (120) and V_220 (220) are open in S3",
+      "type": "VENUE_CLOSE",
+      "venueIds": [
+        "V_300"
+      ]
+    }
+  ]
+}
