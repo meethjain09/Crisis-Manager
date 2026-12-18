@@ -12,38 +12,45 @@ Build a planner for a fictional college festival: **5,000 attendees, 50 voluntee
    - Schedule rows: `eventId`, `slotId` / `slotIds`, `venueId` (room), `volunteerIds` (staffing), `status` (`completed | in_progress | scheduled | cancelled`), `disposition`, `cost` (`base, venue, staff, sunk, total`).
    - Summary metrics: `totalSpend`, `remainingFunds`, `unassignedVolunteerIds` (full-fest idle) + `unassignedBySlot` (per-slot idle), `impact` delta vs previous step, `changeLog` with quantitative plain-English `reason`s, independent `validation`, and 100-pt `score` (`30 + 20 + 20 + 20 + 10`).
 
-## 2. Architecture & Code Quality Rules (Do Not Deviate)
-1. **Deterministic Core (`src/engine/`):** Pure TypeScript. Zero LLM calls, zero React/DOM/fetch, zero `Math.random()`, zero wall-clock nondeterminism. Same input -> identical output.
-2. **3-Way Consistency Invariant (`validator.ts`):** Every snapshot is verified so Schedule, Costs (`totalSpend = fixedOverhead + sum(cost.total)`), and `ChangeLog` (1:1 diff with previous step) can never drift.
-3. **Optional Server-Only AI (`api/ai/*`):** Gemini (`GEMINI_API_KEY`) primary -> NVIDIA NIM (`NVIDIA_NIM_API_KEY`) fallback -> deterministic local parser fallback. App works 100% offline/keyless. Keys NEVER use `VITE_` prefix and NEVER touch client code.
-4. **Stack:** Vite 6 + React 19 + TypeScript 5.7 (strict, `noUncheckedIndexedAccess`, zero `any`) + Tailwind CSS v4 (class-based Light Mode + Dark Mode) + Zod v3 + Vitest 3 + ESLint 9 (`--max-warnings 0`). Deployed on Vercel (`api/` serverless functions also mounted in Vite dev/preview server).
-5. **File Size Cap:** Soft cap **250–300 lines per file** (hard max 350 lines). Single responsibility per file. Complete code only — placeholders like `// ... rest of code` are strictly forbidden.
+## 2. Architecture, Security & Static-Analysis Standards (Do Not Deviate)
+1. **Deterministic & Pure Core (`src/engine/`):** Pure TypeScript. Zero LLM calls, zero React/DOM/fetch, zero `Math.random()`, zero wall-clock nondeterminism, zero input mutation. Solve time `< 50 ms` for 30-event multi-update scenarios.
+2. **3-Way Consistency Invariant (`validator.ts` + `validatorConsistency.ts`):** Every snapshot verifies Schedule, Costs (`totalSpend = fixedOverhead + sum(cost.total)`), and `ChangeLog` (`from` and `to` 1:1 diff with previous step).
+3. **Secrets & Server Hardening (`api/`):**
+   - `GEMINI_API_KEY` and `NVIDIA_NIM_API_KEY` stay strictly server-side (`api/_lib/env.ts`, validated at startup with Zod ranges/booleans/allowlists). Never use `VITE_` / `NEXT_PUBLIC_` secret prefixes. App works 100% offline/keyless.
+   - API endpoints enforce security headers (HSTS, CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`, mirrored in `vercel.json`), strict CORS origin allowlist (never `*` or `null`), IP sliding-window rate limit (`429` + `Retry-After`), body size cap (`413`), method check (`405`), optional `STRICT_AUTH_LOCKDOWN` (`timingSafeEqual` Bearer check), `X-Request-Id`, and secret-redacting error envelopes (zero stack traces, `sourcemap: false`, no `x-powered-by`).
+4. **Input, Output & AI Boundary Defense:**
+   - Validate all boundaries (JSON/CSV user input, API body, `localStorage`, env, AI output) with Zod.
+   - Sanitize all text (`sanitize.ts`) with linear `charCodeAt` control-char stripping (no control-char regexes) and linear `<script>`/`on*=`/`javascript:` stripping. Zero `innerHTML` / `dangerouslySetInnerHTML` / `eval`.
+   - Reject oversized (`> 1 MB`) or disguised HTML/SVG/XML uploads. Neutralize CSV formula injection (`=`, `+`, `-`, `@`, `\t`, `\r` cells prefixed with `'`).
+   - Use Web Crypto CSPRNG (`crypto.randomUUID()` / `crypto.getRandomValues()`) for all generated IDs — never `Math.random()`.
+   - AI prompts mark user text as untrusted data, require structured JSON output re-validated by Zod + `sanitizeText`, and never cache fallback/error outputs.
+5. **Code Quality & Lint Gates:**
+   - Strict TypeScript (`noImplicitAny`, `noUncheckedIndexedAccess`, zero `any`), typed error codes, UI `ErrorBoundary`, zero silent `catch`, zero `console.log` in `src/` or `api/` (`no-console: error`), zero dead code.
+   - ESLint 9 + `eslint-plugin-security` (`--max-warnings 0`): avoid `obj[key]` dynamic indexing (use `Map`, `switch`, `.at()`, or `Reflect.get`/`Reflect.set`) and avoid nested regex quantifiers.
+   - `npm audit --omit=dev` (and full `npm audit`) must report `0` vulnerabilities. Never weaken/delete tests or lint rules.
+   - File size cap: **soft cap 250–300 lines/file** (hard max 350 lines). Complete code only — placeholders forbidden.
 
 ## 3. Target Directory Map
 ```text
 api/                 health.ts, solve.ts, ai/{parse-disruption,briefing}.ts, _lib/{env,http,aiProviders,localCrisisParser}.ts
-src/engine/          types.ts, schema.ts, slots.ts, cost.ts, validator.ts, scorer.ts, staffing.ts, planner.ts, normalize.ts, worldState.ts, repair.ts, updates.ts, index.ts
+src/engine/          types.ts, schema.ts, schemaRefinements.ts, sanitize.ts, slots.ts, cost.ts, worldState.ts, validator.ts, validatorConsistency.ts, scorer.ts, staffing.ts, planner.ts, normalize.ts, repair.ts, updates.ts, index.ts
 src/data/            presets.ts
 src/lib/             theme.ts, format.ts, csv.ts, apiClient.ts
-src/components/      layout/, timeline/, kpi/, schedule/, volunteers/, changelog/, modals/
+src/components/      common/ErrorBoundary.tsx, layout/, timeline/, kpi/, schedule/, volunteers/, changelog/, modals/
 samples/             default-scenario.json, demo-case.json, cascade-recovery.json, README.md
-scripts/             build-samples.ts, check-data.ts
-tests/               engine/, api/, ui/
-docs/prompts/        01-*.md .. 09-*.md (Orchestrator specs)
-docs/reports/        01-report.md .. 09-report.md (Writer execution reports)
+scripts/             build-samples.ts, check-data.ts, samples/
+tests/               engine/, api/, ui/, security/securityAudit.test.ts
+docs/prompts/        01-*.md .. 09-*.md
+docs/reports/        01-report.md .. 09-report.md
 ```
 
-## 4. Team Workflow
-- **Orchestrator:** Owns all architecture, logic, edge cases, code reviews, and `PROMPTS.md`.
-- **Writer (Gemini 4 Hydrogen):** Executes **one prompt at a time** literally as specified, runs all verification commands, writes `docs/reports/NN-report.md`, commits, pushes to `origin main`, and stops.
-
-## 5. Build Status
+## 4. Build Status
 - [x] P01 — Scaffold, strict TS/ESLint/Tailwind v4 (Light+Dark), domain types, Zod v4 schemas, slot & cost math
-- [ ] P02 — WorldState mutator, 19-rule + 3-way consistency validator, 100-pt rubric scorer, calibrated sample scenarios
-- [ ] P03 — Scarcity-first volunteer staffing, Step-0 starting planner, lenient judge input normalizer
+- [x] P02 — WorldState mutator, 19-rule + 3-way consistency validator, 100-pt rubric scorer, calibrated sample scenarios (`eslint-plugin-security` enabled, 0 vulns)
+- [ ] P03 — Linear sanitizer & CSPRNG helper, scarcity-first volunteer staffing, Step-0 starting planner, lenient judge input normalizer
 - [ ] P04 — Sequential update engine, 6-rung repair ladder (incl. 1-hop swap & downsizing), Demo Case & fuzz tests
-- [ ] P05 — `/api/health` & `/api/solve` endpoints, Vite local `/api` dev parity, `vercel.json`
-- [ ] P06 — Simple Light + Dark operational UI (Header, Stepper, KPIs, Schedule Table, Venue×Slot Grid, Volunteers, Audit Rail)
-- [ ] P07 — JSON/CSV Import & Export, Live Disruption Injector modal, API modal, UI requirement & theme tests
-- [ ] P08 — Optional AI crisis parser & executive briefing (Gemini -> NIM -> offline fallback)
-- [ ] P09 — Final adversarial audit, `README.md`, `PROMPTS.md`, production deploy verification
+- [ ] P05 — Hardened `/api/health` & `/api/solve` pipeline (headers, CORS, rate limit, lockdown, redaction), Vite dev parity, `vercel.json`
+- [ ] P06 — Simple Light + Dark operational UI (`ErrorBoundary`, Header, Stepper, KPIs, Schedule Table, Venue×Slot Grid, Volunteers, Audit Rail)
+- [ ] P07 — JSON/CSV Import & formula-safe CSV Export, Live Disruption Injector modal, API modal, UI & theme tests
+- [ ] P08 — Optional AI crisis parser & executive briefing (Gemini -> NIM -> offline fallback, untrusted-data boundary)
+- [ ] P09 — Full automated security audit (`tests/security/securityAudit.test.ts`), final docs (`README.md`, `PROMPTS.md`), live deploy verification

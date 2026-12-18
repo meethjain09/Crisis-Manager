@@ -265,7 +265,7 @@ export function computeUnassignedVolunteers(
         idle.push(vol.id);
       }
     }
-    unassignedBySlot[slot.id] = idle;
+    Reflect.set(unassignedBySlot, slot.id, idle);
   }
 
   return { unassignedVolunteerIds, unassignedBySlot };

@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   computeActiveEventCost,
   computeCancelledEventCost,
@@ -162,12 +161,24 @@ function buildBaselineStep0Snapshot(scenario: Scenario): {
   return { world, snapshot };
 }
 
+type SampleFileName = (typeof SAMPLE_FILES)[number];
+
+function readSampleLiteral(file: SampleFileName): string {
+  switch (file) {
+    case 'default-scenario.json':
+      return readFileSync('samples/default-scenario.json', 'utf8');
+    case 'demo-case.json':
+      return readFileSync('samples/demo-case.json', 'utf8');
+    case 'cascade-recovery.json':
+      return readFileSync('samples/cascade-recovery.json', 'utf8');
+  }
+}
+
 let failed = false;
 
 for (const file of SAMPLE_FILES) {
-  const fullPath = resolve(process.cwd(), 'samples', file);
   try {
-    const raw = JSON.parse(readFileSync(fullPath, 'utf8')) as unknown;
+    const raw = JSON.parse(readSampleLiteral(file)) as unknown;
     const scenario = parseScenarioStrict(raw);
     const { snapshot } = buildBaselineStep0Snapshot(scenario);
     const status = snapshot.validation.valid ? 'VALID' : 'INVALID';

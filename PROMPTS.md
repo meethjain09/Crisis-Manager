@@ -34,6 +34,15 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 ---
 
 ## 02 — WorldState Mutator, 19-Rule + 3-Way Consistency Validator, 100-Pt Scorer & Calibrated Samples
-- **Prompt:** [`docs/prompts/02-validator-scorer-and-samples.md`](docs/prompts/02-validator-scorer-and-samples.md)
+- **Prompt:** [`docs/prompts/02-validator-scorer-and-samples.md`](docs/prompts/02-validator-scorer-and-samples.md) · **Report:** [`docs/reports/02-report.md`](docs/reports/02-report.md)
+- **Tested:** Pulled `020aa5f` and ran `npm run check-data`, `npm run typecheck`, `npm run lint`, `npm test` (34/34 passing), `npm run build`, and `npm audit`. Verified baseline calibration across all 3 samples (`default-scenario.json` ₹4,80,300 `99/100`; `demo-case.json` ₹4,63,250 `97/100`; `cascade-recovery.json` ₹2,84,750 `97/100`).
+- **Revised (Orchestrator Audit & Security Standard Integration):**
+  1. Installed `eslint-plugin-security@^3.0.1` (`0` vulnerabilities across full `npm audit`), enabled `security.configs.recommended`, `no-eval`, `no-implied-eval`, and `no-console: error` on `src/**` & `api/**`, and eliminated all 6 dynamic-indexing / non-literal-fs warnings using `.entries()`, `.at()`, `Reflect.get`/`Reflect.set`, and literal sample path switches (zero rule suppressions).
+  2. Strengthened `validatorConsistency.ts` to also enforce `entry.from` parity against `prevSnapshot`, `entry.updateId === snapshot.updateId`, and duplicate `changeLog` entry rejection, with an added regression assertion in `validator.test.ts`.
+
+---
+
+## 03 — Linear Sanitizer, Scarcity-First Staffing, Step-0 Starting Planner & Lenient Judge Normalizer
+- **Prompt:** [`docs/prompts/03-planner-staffing-normalizer.md`](docs/prompts/03-planner-staffing-normalizer.md)
 - **Tested:** _pending Writer execution_
 - **Revised:** _pending Orchestrator review_

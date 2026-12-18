@@ -106,9 +106,8 @@ export function refineScenarioReferences(scenario: Scenario, ctx: z.RefinementCt
   checkUniqueIds(scenario.updates, 'updates', ctx);
 
   const sortedSlots = [...scenario.slots].sort((a, b) => a.index - b.index);
-  for (let i = 0; i < sortedSlots.length; i++) {
-    const slot = sortedSlots[i];
-    if (!slot) continue;
+  let prevSlot: (typeof sortedSlots)[number] | undefined;
+  for (const [i, slot] of sortedSlots.entries()) {
     if (slot.index !== i) {
       ctx.addIssue({
         code: 'custom',
@@ -117,17 +116,15 @@ export function refineScenarioReferences(scenario: Scenario, ctx: z.RefinementCt
       });
       break;
     }
-    if (i > 0) {
-      const prev = sortedSlots[i - 1];
-      if (prev && slot.day < prev.day) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['slots'],
-          message: `Slot days must be non-decreasing; slot "${slot.id}" (day ${slot.day}) follows "${prev.id}" (day ${prev.day})`,
-        });
-        break;
-      }
+    if (prevSlot && slot.day < prevSlot.day) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['slots'],
+        message: `Slot days must be non-decreasing; slot "${slot.id}" (day ${slot.day}) follows "${prevSlot.id}" (day ${prevSlot.day})`,
+      });
+      break;
     }
+    prevSlot = slot;
   }
 
   const slotIdSet = new Set(scenario.slots.map((s) => s.id));

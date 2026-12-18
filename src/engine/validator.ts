@@ -86,7 +86,7 @@ export function validateSnapshot(
         const matchesOccupied =
           expectedOccupied !== null &&
           expectedOccupied.length === assignment.slotIds.length &&
-          expectedOccupied.every((sId, idx) => sId === assignment.slotIds[idx]);
+          expectedOccupied.every((sId, idx) => sId === assignment.slotIds.at(idx));
         if (!matchesOccupied) {
           violations.push({
             code: 'INVALID_SLOT',

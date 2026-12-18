@@ -256,6 +256,7 @@ describe('validateSnapshot', () => {
         { eventId: 'E2', slotId: 'D2S1', slotIds: ['D2S1'], venueId: 'V120', volunteerIds: ['VOL2'], status: 'scheduled', disposition: 'unchanged', locked: false, cost: e2Cost },
       ],
       {
+        updateId: 'U2',
         changeLog: [
           {
             updateId: 'U2',
@@ -270,6 +271,12 @@ describe('validateSnapshot', () => {
       },
     );
     expect(validateSnapshot(w1, snap1Valid, snap0)).toEqual({ valid: true, violations: [] });
+
+    const snap1BadFrom = {
+      ...snap1Valid,
+      changeLog: [{ ...snap1Valid.changeLog[0]!, from: null }],
+    };
+    expect(codes(validateSnapshot(w1, snap1BadFrom, snap0))).toContain('CHANGELOG_INCONSISTENT');
 
     const snap1Mutated = {
       ...snap1Valid,

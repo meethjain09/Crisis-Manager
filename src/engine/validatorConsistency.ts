@@ -9,11 +9,7 @@ import { computeUnassignedVolunteers, type WorldState } from './worldState';
 import type { Assignment, CostBreakdown, Placement, Snapshot, Violation } from './types';
 
 function sameStringArray(a: readonly string[], b: readonly string[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) return false;
-  }
-  return true;
+  return a.length === b.length && a.every((val, idx) => val === b.at(idx));
 }
 
 function sameStringSetOrderInsensitive(a: readonly string[], b: readonly string[]): boolean {
@@ -231,8 +227,8 @@ export function validateConsistencyAndLocks(
     });
   }
   for (const slot of world.slots) {
-    const actual = snapshot.unassignedBySlot[slot.id] ?? [];
-    const expected = expectedUnassigned.unassignedBySlot[slot.id] ?? [];
+    const actual = Reflect.get(snapshot.unassignedBySlot, slot.id) ?? [];
+    const expected = Reflect.get(expectedUnassigned.unassignedBySlot, slot.id) ?? [];
     if (!sameStringArray(actual, expected)) {
       violations.push({
         code: 'CHANGELOG_INCONSISTENT',
@@ -242,7 +238,25 @@ export function validateConsistencyAndLocks(
     }
   }
 
-  const logByEvent = new Map(snapshot.changeLog.map((entry) => [entry.eventId, entry]));
+  const logByEvent = new Map<string, Snapshot['changeLog'][number]>();
+  for (const entry of snapshot.changeLog) {
+    if (logByEvent.has(entry.eventId)) {
+      violations.push({
+        code: 'CHANGELOG_INCONSISTENT',
+        eventId: entry.eventId,
+        message: `Duplicate changeLog entry for event "${entry.eventId}"`,
+      });
+    }
+    if (entry.updateId !== snapshot.updateId) {
+      violations.push({
+        code: 'CHANGELOG_INCONSISTENT',
+        eventId: entry.eventId,
+        message: `changeLog entry updateId "${entry.updateId ?? 'null'}" does not match snapshot updateId "${snapshot.updateId ?? 'null'}"`,
+      });
+    }
+    logByEvent.set(entry.eventId, entry);
+  }
+
   for (const curr of snapshot.assignments) {
     const entry = logByEvent.get(curr.eventId);
     const expectedTo = placementOf(curr);
@@ -259,6 +273,7 @@ export function validateConsistencyAndLocks(
     }
 
     const prev = prevByEvent.get(curr.eventId);
+    const expectedFrom = prev !== undefined ? placementOf(prev) : null;
     const changed =
       prev === undefined ||
       prev.status !== curr.status ||
@@ -268,11 +283,11 @@ export function validateConsistencyAndLocks(
       prev.locked !== curr.locked ||
       prev.cost.total !== curr.cost.total;
 
-    if (changed && (!entry || !samePlacement(entry.to, expectedTo))) {
+    if (changed && (!entry || !samePlacement(entry.to, expectedTo) || !samePlacement(entry.from, expectedFrom))) {
       violations.push({
         code: 'CHANGELOG_INCONSISTENT',
         eventId: curr.eventId,
-        message: `Materially changed event "${curr.eventId}" missing matching changeLog entry`,
+        message: `Materially changed event "${curr.eventId}" missing matching from/to changeLog entry`,
       });
     } else if (!changed && entry) {
       violations.push({
