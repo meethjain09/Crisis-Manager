@@ -50,6 +50,13 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 ---
 
 ## 04 — Sequential Disruption Engine, 6-Rung Repair Ladder, Demo Case & Fuzz Proof
-- **Prompt:** [`docs/prompts/04-disruption-engine-and-demo-proof.md`](docs/prompts/04-disruption-engine-and-demo-proof.md)
+- **Prompt:** [`docs/prompts/04-disruption-engine-and-demo-proof.md`](docs/prompts/04-disruption-engine-and-demo-proof.md) · **Report:** [`docs/reports/04-report.md`](docs/reports/04-report.md)
+- **Tested:** Pulled `111cc44` and ran all 6 local gates (`typecheck`, `lint` 0 warnings, `test` 54/54 passing in 385ms incl. 25/25 LCG fuzz cases, `check-data` across all 3 scenarios, `build`, `npm audit --omit=dev` 0 vulnerabilities).
+- **Revised / Reviewed:** Confirmed keeping greedy `priority / savings` budget pruning over naive `priority ASC` — preserves 23/30 events and scores `91/100` on `default-scenario.json` after a 30% budget drop + 2 venue closures + speaker cancel, `97/100` on `demo-case.json` (`WS200 -> V_220`, exact ₹3,35,750 spend), and `97/100` on `cascade-recovery.json` (1-hop chain swap + grant reinstatement).
+
+---
+
+## 05 — Hardened Serverless API Pipeline (`/api/health`, `/api/solve`), Vite Dev Parity & `vercel.json`
+- **Prompt:** [`docs/prompts/05-api-endpoints-and-dev-parity.md`](docs/prompts/05-api-endpoints-and-dev-parity.md)
 - **Tested:** _pending Writer execution_
 - **Revised:** _pending Orchestrator review_
