@@ -57,6 +57,13 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 ---
 
 ## 05 — Hardened Serverless API Pipeline (`/api/health`, `/api/solve`), Vite Dev Parity & `vercel.json`
-- **Prompt:** [`docs/prompts/05-api-endpoints-and-dev-parity.md`](docs/prompts/05-api-endpoints-and-dev-parity.md)
+- **Prompt:** [`docs/prompts/05-api-endpoints-and-dev-parity.md`](docs/prompts/05-api-endpoints-and-dev-parity.md) · **Report:** [`docs/reports/05-report.md`](docs/reports/05-report.md)
+- **Tested:** Pulled `5b6b623` and ran all 6 local gates (`typecheck`, `lint` 0 warnings, `test` 64/64 passing in 557ms, `check-data`, `build` 453ms, `npm audit --omit=dev` 0 vulnerabilities). Verified 11 security headers, strict CORS 403 preflight, sliding-window rate limiter 429 + `Retry-After`, constant-time Bearer lockdown 401, 400/405/413 envelopes, and canary secret redaction.
+- **Revised:** Zero defects found; zero extra runtime packages added.
+
+---
+
+## 06 — Simple Light + Dark Operational UI Workspace
+- **Prompt:** [`docs/prompts/06-ui-light-dark-workspace.md`](docs/prompts/06-ui-light-dark-workspace.md)
 - **Tested:** _pending Writer execution_
 - **Revised:** _pending Orchestrator review_
