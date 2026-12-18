@@ -43,6 +43,13 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 ---
 
 ## 03 — Linear Sanitizer, Scarcity-First Staffing, Step-0 Starting Planner & Lenient Judge Normalizer
-- **Prompt:** [`docs/prompts/03-planner-staffing-normalizer.md`](docs/prompts/03-planner-staffing-normalizer.md)
+- **Prompt:** [`docs/prompts/03-planner-staffing-normalizer.md`](docs/prompts/03-planner-staffing-normalizer.md) · **Report:** [`docs/reports/03-report.md`](docs/reports/03-report.md)
+- **Tested:** Pulled `f47aea7` and ran all 6 local gates (`typecheck`, `lint` with `eslint-plugin-security` & `no-console`, `test` 47/47 passing in 310ms, `check-data` using `buildInitialPlan` directly, `build`, `npm audit --omit=dev` 0 vulnerabilities).
+- **Revised:** Zero defects found; Writer cleanly split `plannerBudget.ts` and `normalizeHelpers.ts` under 280 lines and replaced unsafe regexes with linear `charCodeAt`/`endsWith` helpers.
+
+---
+
+## 04 — Sequential Disruption Engine, 6-Rung Repair Ladder, Demo Case & Fuzz Proof
+- **Prompt:** [`docs/prompts/04-disruption-engine-and-demo-proof.md`](docs/prompts/04-disruption-engine-and-demo-proof.md)
 - **Tested:** _pending Writer execution_
 - **Revised:** _pending Orchestrator review_

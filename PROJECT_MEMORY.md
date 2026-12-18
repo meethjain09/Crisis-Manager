@@ -47,7 +47,7 @@ docs/reports/        01-report.md .. 09-report.md
 ## 4. Build Status
 - [x] P01 — Scaffold, strict TS/ESLint/Tailwind v4 (Light+Dark), domain types, Zod v4 schemas, slot & cost math
 - [x] P02 — WorldState mutator, 19-rule + 3-way consistency validator, 100-pt rubric scorer, calibrated sample scenarios (`eslint-plugin-security` enabled, 0 vulns)
-- [ ] P03 — Linear sanitizer & CSPRNG helper, scarcity-first volunteer staffing, Step-0 starting planner, lenient judge input normalizer
+- [x] P03 — Linear sanitizer & CSPRNG helper, scarcity-first volunteer staffing, Step-0 starting planner, lenient judge input normalizer
 - [ ] P04 — Sequential update engine, 6-rung repair ladder (incl. 1-hop swap & downsizing), Demo Case & fuzz tests
 - [ ] P05 — Hardened `/api/health` & `/api/solve` pipeline (headers, CORS, rate limit, lockdown, redaction), Vite dev parity, `vercel.json`
 - [ ] P06 — Simple Light + Dark operational UI (`ErrorBoundary`, Header, Stepper, KPIs, Schedule Table, Venue×Slot Grid, Volunteers, Audit Rail)
