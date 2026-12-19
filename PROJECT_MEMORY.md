@@ -56,6 +56,6 @@ docs/reports/        01-report.md .. 09-report.md
 - [x] P09 — Full automated security audit (`tests/security/securityAudit.test.ts`), final docs (`README.md`, `PROMPTS.md`), live deploy verification (`https://crisis-manager-six.vercel.app/`)
 - [x] P10 — NVIDIA NIM-first AI failover (`NIM -> Gemini -> Offline`) + CSV scenario upload/paste & template (`csvImport.ts`, `/api/solve`, `ImportExportModal`)
 - [x] P11 — Non-hardcoded interactive Quick-Form Scenario Editor (edit Budget, Attendees, Costs, Venues, Events, Volunteers, Slots live) + ARIA `tabpanel`/`progressbar` polish (`90/90` tests, live JSON + CSV + AI verified)
-- [ ] P12 — Remove 100-pt rubric everywhere, fix prior-cancellation reason preservation, centralize `defaults.ts`, remove artificial UI caps & hardcoded IDs, user-editable CSV defaults
+- [x] P12 — Remove 100-pt rubric everywhere, fix prior-cancellation reason preservation, centralize `defaults.ts`, remove artificial UI caps & hardcoded IDs, user-editable CSV defaults (`88/88` tests)
 - [ ] P13 — Multi-user PBKDF2 login system (+ 1-click Judge Demo Workspace), per-user multi-scenario storage & switcher, and `+ New Plan` creation wizard
 - [ ] P14 — Calm, decluttered Light + Dark UI redesign (minimal header, 3-pill summary, full-width 4-tab layout with expandable row details) + final audit & README sync

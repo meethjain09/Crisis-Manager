@@ -114,6 +114,14 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 
 ## 12 — Remove 100-Pt Judge Rubric, Centralize Defaults, Fix Cancellation Reason & Remove Artificial UI Caps
 - **Goal:** Strip meta judge scoring rubric out of the product, preserve original cancellation causes across steps, centralize all constants/defaults in `src/engine/defaults.ts`, remove artificial UI caps/hardcoded IDs, and make flat CSV defaults user-editable.
-- **Prompt:** [`docs/prompts/12-remove-rubric-centralize-defaults-and-bugfixes.md`](docs/prompts/12-remove-rubric-centralize-defaults-and-bugfixes.md)
+- **Prompt:** [`docs/prompts/12-remove-rubric-centralize-defaults-and-bugfixes.md`](docs/prompts/12-remove-rubric-centralize-defaults-and-bugfixes.md) · **Report:** [`docs/reports/12-report.md`](docs/reports/12-report.md)
+- **Tested:** Pulled `8dfb76e` and passed all 6 local gates (`typecheck`, `lint` 0 warnings, `test` **88/88 passing** across 18 test files in 2.55s, `check-data`, `build` 879ms, `npm audit --omit=dev` 0 vulnerabilities). Verified zero remaining rubric/score references, centralized `src/engine/defaults.ts`, `SPEAKER_CANCELLED` reason preservation test, dynamic day-shifts, and user-editable CSV defaults.
+- **Revised:** Zero defects found; net -45 lines across codebase.
+
+---
+
+## 13 — Multi-User PBKDF2 Login System, Per-User Scenario Workspaces & `+ New Plan` Wizard
+- **Goal:** Add secure multi-user Sign-Up / Sign-In (`PBKDF2-HMAC-SHA256`, 100k iterations, 16B CSPRNG salt, constant-time compare, zero wrong-password bypass) plus a 1-click Demo Workspace for evaluators, per-user isolated multi-scenario storage (`College Tech Fest`, `Cultural Event`, etc.), and a `+ New Plan` creation wizard pre-filled with safe defaults.
+- **Prompt:** [`docs/prompts/13-multiuser-auth-and-scenario-workspaces.md`](docs/prompts/13-multiuser-auth-and-scenario-workspaces.md)
 - **Tested:** _pending Writer execution_
 - **Revised:** _pending Orchestrator review_
