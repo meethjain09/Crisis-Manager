@@ -71,6 +71,13 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 ---
 
 ## 07 — JSON/CSV Import & Formula-Safe Export, Live Disruption Injector, API Drawer & UI/Theme Tests
-- **Prompt:** [`docs/prompts/07-import-export-and-disruption-modal.md`](docs/prompts/07-import-export-and-disruption-modal.md)
+- **Prompt:** [`docs/prompts/07-import-export-and-disruption-modal.md`](docs/prompts/07-import-export-and-disruption-modal.md) · **Report:** [`docs/reports/07-report.md`](docs/reports/07-report.md)
+- **Tested:** Pulled `8c0661b`, ran `npm install` (devDeps `jsdom` + `@testing-library/react` only), and passed all 6 local gates (`typecheck`, `lint` 0 warnings, `test` 70/70 passing, `check-data`, `build` 828ms with split `react-vendor` / `zod-vendor` / lazy modal chunks, `npm audit` 0 vulnerabilities).
+- **Revised:** Zero defects found; every `.ts`/`.tsx` file stays under 290 lines.
+
+---
+
+## 08 — Optional Server-Only AI Crisis Parser & Executive Briefing (Gemini -> NVIDIA NIM -> Offline Fallback)
+- **Prompt:** [`docs/prompts/08-optional-ai-crisis-layer.md`](docs/prompts/08-optional-ai-crisis-layer.md)
 - **Tested:** _pending Writer execution_
 - **Revised:** _pending Orchestrator review_
