@@ -13,9 +13,14 @@ afterEach(() => {
   cleanup();
 });
 
+function renderDemoApp(): void {
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'Continue with Demo Workspace (1-Click)' }));
+}
+
 describe('Interactive Scenario Editor & CSV Import UI', () => {
   it('1. edits budget and total attendees live inside lazy Edit Scenario tab', async () => {
-    render(<App />);
+    renderDemoApp();
     const editTab = screen.getByRole('tab', { name: 'Edit Scenario' });
     expect(editTab.getAttribute('aria-controls')).toBe('panel-editor');
 
@@ -36,7 +41,7 @@ describe('Interactive Scenario Editor & CSV Import UI', () => {
   });
 
   it('2. adds a new venue live and keeps schedule VALID', async () => {
-    render(<App />);
+    renderDemoApp();
     fireEvent.click(screen.getByRole('button', { name: 'Edit Setup' }));
 
     const venuesTab = await screen.findByRole('tab', { name: /^Venues \(10\)$/i });
@@ -49,7 +54,7 @@ describe('Interactive Scenario Editor & CSV Import UI', () => {
   });
 
   it('3. adds a new event live and keeps schedule VALID', async () => {
-    render(<App />);
+    renderDemoApp();
     fireEvent.click(screen.getByRole('tab', { name: 'Edit Scenario' }));
 
     const eventsTab = await screen.findByRole('tab', { name: /^Events \(30\)$/i });
@@ -62,7 +67,7 @@ describe('Interactive Scenario Editor & CSV Import UI', () => {
   });
 
   it('4. loads sample CSV into Import modal editor and imports it cleanly', async () => {
-    render(<App />);
+    renderDemoApp();
     fireEvent.click(screen.getByRole('button', { name: 'Import / Export' }));
 
     await screen.findByRole('dialog');

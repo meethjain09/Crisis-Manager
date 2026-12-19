@@ -13,9 +13,29 @@ afterEach(() => {
   cleanup();
 });
 
+function renderDemoApp(): void {
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'Continue with Demo Workspace (1-Click)' }));
+}
+
 describe('App requirements, accessibility, and Light/Dark theme', () => {
-  it('1. renders skip link, main landmark, lang=en, and default 30-event VALID plan immediately', () => {
+  it('0. renders AuthScreen on cold start, switches to Create Account, enters demo, and signs out', () => {
     render(<App />);
+    expect(document.body.textContent ?? '').toContain('Crisis Manager — Multi-User Festival Disruption Planner');
+    expect(screen.getByRole('tab', { name: 'Sign In' }).getAttribute('aria-selected')).toBe('true');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Create Account' }));
+    expect(screen.getByLabelText('Full Name')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Demo Workspace (1-Click)' }));
+    expect(document.body.textContent ?? '').toContain('Demo Organizer');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
+    expect(screen.getByRole('button', { name: 'Continue with Demo Workspace (1-Click)' })).toBeTruthy();
+  });
+
+  it('1. renders skip link, main landmark, lang=en, and default 30-event VALID plan immediately', () => {
+    renderDemoApp();
     expect(document.documentElement.lang).toBe('en');
     const skip = screen.getByText('Skip to main content');
     expect(skip.getAttribute('href')).toBe('#main-content');
@@ -28,7 +48,7 @@ describe('App requirements, accessibility, and Light/Dark theme', () => {
   });
 
   it('2. toggles Light and Dark mode and persists to localStorage', () => {
-    render(<App />);
+    renderDemoApp();
     const toggle = screen.getByRole('button', { name: /switch to dark mode/i });
     fireEvent.click(toggle);
     expect(document.documentElement.classList.contains('dark')).toBe(true);
@@ -41,9 +61,9 @@ describe('App requirements, accessibility, and Light/Dark theme', () => {
   });
 
   it('3. switches to Official Demo Case, navigates to Step 2, and verifies WS200 -> V_220 & V_120 rejection', () => {
-    render(<App />);
-    const presetSelect = screen.getByLabelText('Scenario');
-    fireEvent.change(presetSelect, { target: { value: 'demo' } });
+    renderDemoApp();
+    const planSelect = screen.getByLabelText('My Plans');
+    fireEvent.change(planSelect, { target: { value: 'preset-demo' } });
 
     const step2Btn = screen.getByRole('button', { name: /^2\.\s*U2/i });
     fireEvent.click(step2Btn);
@@ -60,7 +80,7 @@ describe('App requirements, accessibility, and Light/Dark theme', () => {
   });
 
   it('4. opens ValidationModal with hard constraint checks and closes on Escape', () => {
-    render(<App />);
+    renderDemoApp();
     const healthBtn = screen.getByRole('button', { name: /Schedule Health/i });
     fireEvent.click(healthBtn);
 
@@ -74,7 +94,7 @@ describe('App requirements, accessibility, and Light/Dark theme', () => {
   });
 
   it('5. opens lazy AddDisruptionModal and injects a live SPONSOR_WITHDRAW update advancing timeline', async () => {
-    render(<App />);
+    renderDemoApp();
     const addBtn = screen.getByRole('button', { name: '+ Disruption' });
     fireEvent.click(addBtn);
 
@@ -86,6 +106,21 @@ describe('App requirements, accessibility, and Light/Dark theme', () => {
 
     const text = document.body.textContent ?? '';
     expect(text).toContain('Step 4 / 4');
+    expect(text).toContain('VALID ✓');
+  });
+
+  it('6. opens lazy + New Plan wizard and creates a new valid festival plan', async () => {
+    renderDemoApp();
+    fireEvent.click(screen.getByRole('button', { name: '+ New Plan' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent ?? '').toContain('Create New Festival Plan');
+
+    fireEvent.change(screen.getByLabelText('Plan Name'), { target: { value: 'College Cultural Fest 2026' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Plan' }));
+
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('College Cultural Fest 2026');
+    expect(text).toContain('3 Events');
     expect(text).toContain('VALID ✓');
   });
 });

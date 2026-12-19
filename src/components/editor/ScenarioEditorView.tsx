@@ -11,6 +11,9 @@ interface ScenarioEditorViewProps {
   onChangeScenario: (next: Scenario) => void;
   onResetPreset: () => void;
   onLoadBlankStarter: () => void;
+  onDuplicatePlan?: () => void;
+  onDeletePlan?: () => void;
+  canDeletePlan?: boolean;
 }
 
 type EditorSubTab = 'globals' | 'venues' | 'events' | 'volunteers';
@@ -20,6 +23,9 @@ export function ScenarioEditorView({
   onChangeScenario,
   onResetPreset,
   onLoadBlankStarter,
+  onDuplicatePlan,
+  onDeletePlan,
+  canDeletePlan = false,
 }: ScenarioEditorViewProps) {
   const [subTab, setSubTab] = useState<EditorSubTab>('globals');
 
@@ -55,6 +61,25 @@ export function ScenarioEditorView({
           >
             Reset to Preset Defaults
           </button>
+          {onDuplicatePlan ? (
+            <button
+              type="button"
+              onClick={onDuplicatePlan}
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700"
+            >
+              Duplicate Plan
+            </button>
+          ) : null}
+          {onDeletePlan ? (
+            <button
+              type="button"
+              disabled={!canDeletePlan}
+              onClick={onDeletePlan}
+              className="rounded-lg border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-rose-800 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 disabled:opacity-40"
+            >
+              Delete Plan
+            </button>
+          ) : null}
         </div>
       </div>
 

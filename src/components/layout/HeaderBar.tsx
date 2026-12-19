@@ -1,13 +1,18 @@
-import { SCENARIO_PRESETS, type PresetId } from '../../data/presets';
 import type { Scenario } from '../../engine';
+import type { UserSession } from '../../lib/auth/authService';
 import type { ThemeMode } from '../../lib/theme';
+import type { SavedPlan } from '../../lib/workspace/scenarioStore';
 
 interface HeaderBarProps {
   scenario: Scenario;
-  presetId: PresetId | 'custom';
-  onSelectPreset: (id: PresetId) => void;
+  plans: readonly SavedPlan[];
+  activePlanId: string;
+  onSelectPlan: (planId: string) => void;
+  session: UserSession;
+  onSignOut: () => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  onOpenCreatePlan?: () => void;
   onOpenImportExport?: () => void;
   onOpenAddDisruption?: () => void;
   onOpenApiInfo?: () => void;
@@ -16,10 +21,14 @@ interface HeaderBarProps {
 
 export function HeaderBar({
   scenario,
-  presetId,
-  onSelectPreset,
+  plans,
+  activePlanId,
+  onSelectPlan,
+  session,
+  onSignOut,
   theme,
   onToggleTheme,
+  onOpenCreatePlan,
   onOpenImportExport,
   onOpenAddDisruption,
   onOpenApiInfo,
@@ -50,30 +59,34 @@ export function HeaderBar({
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-2">
             <label
-              htmlFor="preset-select"
+              htmlFor="plan-select"
               className="text-xs font-medium text-slate-700 dark:text-slate-300 sr-only sm:not-sr-only"
             >
-              Scenario
+              My Plans
             </label>
             <select
-              id="preset-select"
-              value={presetId}
-              onChange={(e) => {
-                const match = SCENARIO_PRESETS.find((p) => p.id === e.target.value);
-                if (match) onSelectPreset(match.id);
-              }}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-medium text-slate-900 dark:text-slate-100 max-w-[260px] sm:max-w-none"
+              id="plan-select"
+              value={activePlanId}
+              onChange={(e) => onSelectPlan(e.target.value)}
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-medium text-slate-900 dark:text-slate-100 max-w-[230px] sm:max-w-[280px]"
             >
-              {presetId === 'custom' ? (
-                <option value="custom">Custom: {scenario.name}</option>
-              ) : null}
-              {SCENARIO_PRESETS.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {preset.label}
+              {plans.map((plan) => (
+                <option key={plan.id} value={plan.id}>
+                  {plan.scenario.name}
                 </option>
               ))}
             </select>
           </div>
+
+          {onOpenCreatePlan ? (
+            <button
+              type="button"
+              onClick={onOpenCreatePlan}
+              className="rounded-lg border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 px-2.5 py-1.5 text-xs font-semibold text-blue-900 dark:text-blue-200 hover:bg-blue-100 dark:hover:bg-blue-900/50"
+            >
+              + New Plan
+            </button>
+          ) : null}
 
           {onOpenEditor ? (
             <button
@@ -151,6 +164,19 @@ export function HeaderBar({
             )}
             <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
           </button>
+
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs">
+            <span className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[120px]">
+              {session.name}
+            </span>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+            >
+              Sign Out
+            </button>
+          </div>
         </div>
       </div>
     </header>
