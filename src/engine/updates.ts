@@ -3,7 +3,7 @@ import { buildInitialPlan } from './planner.js';
 import { isResourceFree } from './plannerBudget.js';
 import { bookActiveAssignment, setCancelledAssignment, type CausalNote, type StepContext } from './repairState.js';
 import { runStepRepair } from './repair.js';
-import { classifyEventLockAtClock, isSlotBeforeClock } from './slots.js';
+import { classifyEventLockAtClock, isClockAtOrAfter, isSlotBeforeClock } from './slots.js';
 import { createVolunteerUsage } from './staffing.js';
 import { buildReconciledChangeLogEntry, sameStringSetOrderInsensitive } from './stepAccounting.js';
 import { validateSnapshot } from './validator.js';
@@ -92,7 +92,7 @@ function processSingleUpdate(
   if (update.atSlotId !== null) {
     const updSlot = prevWorld.slotMap.get(update.atSlotId);
     const prevClock = prevWorld.clockSlotId !== null ? prevWorld.slotMap.get(prevWorld.clockSlotId) : undefined;
-    if (updSlot && (prevClock === undefined || updSlot.index >= prevClock.index)) nextClockSlotId = updSlot.id;
+    if (updSlot && (prevClock === undefined || isClockAtOrAfter(updSlot, prevClock))) nextClockSlotId = updSlot.id;
   }
   const completedBeforeUpdate = new Set<EventId>();
   for (const prev of prevSnap.assignments) {

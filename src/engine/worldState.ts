@@ -1,18 +1,5 @@
-import { buildSlotIndex, buildSlotOverlapMap, getOccupiedSlots, sortSlotsChronologically } from './slots.js';
-import type {
-  Assignment,
-  EventId,
-  FestEvent,
-  OperatingCosts,
-  Scenario,
-  Slot,
-  SlotId,
-  Update,
-  Venue,
-  VenueId,
-  Volunteer,
-  VolunteerId,
-} from './types.js';
+import { buildSlotIndex, buildSlotOverlapMap, classifyEventLockAtClock, expandPhysicalOutageSlots, getOccupiedSlots, isClockAtOrAfter, sortSlotsChronologically } from './slots.js';
+import type { Assignment, EventId, FestEvent, OperatingCosts, Scenario, Slot, SlotId, Update, Venue, VenueId, Volunteer, VolunteerId } from './types.js';
 
 export interface WorldState {
   step: number;                                      // 0 = initial, k = after k-th update
@@ -95,8 +82,7 @@ function isEventCompletedAtClock(
   if (explicitlyCompleted.has(ev.id) || (actualCompletedIds instanceof Set && actualCompletedIds.has(ev.id))) return true;
   if (!(actualCompletedIds instanceof Set) && clockSlot !== undefined && ev.scheduledSlotId !== undefined) {
     const occ = getOccupiedSlots(worldSlots, ev.scheduledSlotId, ev.durationSlots);
-    const lastId = occ?.at(-1);
-    if (lastId !== undefined && (slotMap.get(lastId)?.index ?? Infinity) < clockSlot.index) return true;
+    if (occ !== null && classifyEventLockAtClock(slotMap, occ, clockSlot.id) === 'completed') return true;
   }
   return false;
 }
@@ -127,15 +113,11 @@ export function applyUpdateToWorldState(
     const updSlot = slotMap.get(update.atSlotId);
     if (!updSlot) throw new Error(`Unknown update atSlotId "${update.atSlotId}"`);
     const prevClock = prev.clockSlotId !== null ? slotMap.get(prev.clockSlotId) : undefined;
-    clockSlotId = prevClock === undefined || updSlot.index >= prevClock.index ? updSlot.id : prevClock.id;
+    clockSlotId = prevClock === undefined || isClockAtOrAfter(updSlot, prevClock) ? updSlot.id : prevClock.id;
   }
   for (const id of update.completedEventIds ?? []) explicitlyCompletedIds.add(id);
 
   const clockSlot = clockSlotId !== null ? slotMap.get(clockSlotId) : undefined;
-  const futureOrCurrentSlotIds =
-    clockSlot === undefined
-      ? slots.map((s) => s.id)
-      : slots.filter((s) => s.index >= clockSlot.index).map((s) => s.id);
   let budget = prev.budget;
 
   switch (update.type) {
@@ -144,12 +126,13 @@ export function applyUpdateToWorldState(
         if (update.speakerId !== undefined) cancelledSpeakers.add(update.speakerId);
         if (update.eventId !== undefined) cancelledEventIds.add(update.eventId);
       } else {
-        if (update.speakerId !== undefined) addSlotsToMap(speakerUnavailableSlots, update.speakerId, update.slotIds);
-        if (update.eventId !== undefined) addSlotsToMap(eventUnavailableSlots, update.eventId, update.slotIds);
+        const affected = expandPhysicalOutageSlots(slots, slotOverlaps, clockSlot, update.slotIds);
+        if (update.speakerId !== undefined) addSlotsToMap(speakerUnavailableSlots, update.speakerId, affected);
+        if (update.eventId !== undefined) addSlotsToMap(eventUnavailableSlots, update.eventId, affected);
       }
       break;
     case 'VENUE_CLOSE': {
-      const slotsToClose = update.slotIds ?? futureOrCurrentSlotIds;
+      const slotsToClose = expandPhysicalOutageSlots(slots, slotOverlaps, clockSlot, update.slotIds);
       for (const venueId of update.venueIds) {
         const venue = venues.get(venueId);
         if (venue) venue.closedSlotIds = Array.from(new Set([...venue.closedSlotIds, ...slotsToClose]));
@@ -169,7 +152,7 @@ export function applyUpdateToWorldState(
       budget = Math.max(0, budget);
       break;
     case 'VOLUNTEER_UNAVAILABLE': {
-      const removedSet = new Set(update.slotIds ?? futureOrCurrentSlotIds);
+      const removedSet = new Set(expandPhysicalOutageSlots(slots, slotOverlaps, clockSlot, update.slotIds));
       for (const volId of update.volunteerIds) {
         const vol = volunteers.get(volId);
         if (vol) vol.availableSlotIds = vol.availableSlotIds.filter((s) => !removedSet.has(s));

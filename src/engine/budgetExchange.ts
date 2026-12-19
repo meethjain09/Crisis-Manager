@@ -1,6 +1,6 @@
 import { computeActiveEventCost, computeCancelledEventCost } from './cost.js';
 import { bookResource, formatInr, isResourceFree, releaseResource } from './plannerBudget.js';
-import { getOccupiedSlots } from './slots.js';
+import { getOccupiedSlots, isSlotBeforeClock } from './slots.js';
 import { allocateVolunteersForEvent, compareIds, type VolunteerUsage } from './staffing.js';
 import type { Assignment, CostBreakdown, EventId, FestEvent, ReasonCode, Slot, SlotId, Venue, VenueId, VolunteerId } from './types.js';
 import type { WorldState } from './worldState.js';
@@ -75,10 +75,15 @@ export function runSameSlotDownsize(state: BudgetState, extraNote?: (ev: FestEve
   }
 }
 
+function getUpcomingSlots(world: WorldState): Slot[] {
+  return world.clockSlotId === null
+    ? world.slots
+    : world.slots.filter((s) => !isSlotBeforeClock(world.slotMap, s.id, world.clockSlotId));
+}
+
 export function runCrossSlotRelocationForBudget(state: BudgetState): void {
   const { world } = state;
-  const clockIdx = world.clockSlotId !== null ? (world.slotMap.get(world.clockSlotId)?.index ?? -1) : -1;
-  const futureSlots = world.slots.filter((s) => s.index >= clockIdx);
+  const futureSlots = getUpcomingSlots(world);
   const venuesByCost = Array.from(world.venues.values()).sort((a, b) => a.costPerSlot - b.costPerSlot || compareIds(a.id, b.id));
   while (state.getSpend() > world.budget) {
     let best: { event: FestEvent; oldSlotId: SlotId; oldVenueId: VenueId; cand: PlacementCand; savings: number; dist: number } | undefined;
@@ -185,8 +190,7 @@ function findBestPlacement(state: BudgetState, event: FestEvent, maxCost: number
 }
 
 export function refillCancelledWithinBudget(state: BudgetState, comparePriority: (a: FestEvent, b: FestEvent) => number, reasonCode: ReasonCode, verb: string): void {
-  const clockIdx = state.world.clockSlotId !== null ? (state.world.slotMap.get(state.world.clockSlotId)?.index ?? -1) : -1;
-  const futureSlots = state.world.slots.filter((s) => s.index >= clockIdx);
+  const futureSlots = getUpcomingSlots(state.world);
   const venuesByCost = Array.from(state.world.venues.values()).sort((a, b) => a.costPerSlot - b.costPerSlot || a.capacity - b.capacity || compareIds(a.id, b.id));
   const recoverable = state.world.eventOrder.map((id) => state.world.events.get(id)).filter((ev): ev is FestEvent => ev !== undefined && state.isEligibleForRecover(ev)).sort(comparePriority);
   for (const event of recoverable) {
@@ -197,8 +201,7 @@ export function refillCancelledWithinBudget(state: BudgetState, comparePriority:
 }
 
 export function runOneForTwoExchange(state: BudgetState, comparePriority: (a: FestEvent, b: FestEvent) => number): void {
-  const clockIdx = state.world.clockSlotId !== null ? (state.world.slotMap.get(state.world.clockSlotId)?.index ?? -1) : -1;
-  const futureSlots = state.world.slots.filter((s) => s.index >= clockIdx);
+  const futureSlots = getUpcomingSlots(state.world);
   const venuesByCost = Array.from(state.world.venues.values()).sort((a, b) => a.costPerSlot - b.costPerSlot || a.capacity - b.capacity || compareIds(a.id, b.id));
   const addReason: ReasonCode = state.step === 0 ? 'INITIAL_PLAN' : 'FUNDS_OR_ROOM_FREED';
   for (let iter = 0; iter < state.world.events.size; iter++) {

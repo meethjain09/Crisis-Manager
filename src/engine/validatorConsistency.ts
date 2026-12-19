@@ -1,5 +1,5 @@
 import { computeActiveEventCost, computeCancelledEventCost, computeLockedSpend, computeTotalSpend } from './cost.js';
-import { classifyEventLockAtClock } from './slots.js';
+import { classifyEventLockAtClock, isSlotRemainingAtClock } from './slots.js';
 import { classifyChangeAction, placementOf, sameStringSetOrderInsensitive } from './stepAccounting.js';
 import { computeUnassignedVolunteers, type WorldState } from './worldState.js';
 import type { Assignment, CostBreakdown, Placement, Snapshot, Violation } from './types.js';
@@ -21,27 +21,30 @@ function canInProgressContinue(world: WorldState, prev: Assignment): boolean {
   const clock = world.clockSlotId !== null ? world.slotMap.get(world.clockSlotId) : undefined;
   const remSlots = prev.slotIds.filter((sId) => {
     const sl = world.slotMap.get(sId);
-    return !clock || (sl !== undefined && sl.index >= clock.index);
+    return sl !== undefined && isSlotRemainingAtClock(sl, clock);
   });
   const event = world.events.get(prev.eventId);
-  if (world.cancelledEventIds.has(prev.eventId)) return false;
+  if (!event || world.cancelledEventIds.has(prev.eventId)) return false;
   const evBlocked = world.eventUnavailableSlots.get(prev.eventId);
   if (evBlocked && remSlots.some((sId) => evBlocked.has(sId))) return false;
   const venue = prev.venueId !== null ? world.venues.get(prev.venueId) : undefined;
-  if (!venue || remSlots.some((sId) => venue.closedSlotIds.includes(sId))) return false;
-  if (event?.speakerId !== undefined) {
+  if (!venue || venue.capacity < event.expectedAttendance || remSlots.some((sId) => venue.closedSlotIds.includes(sId))) return false;
+  if (event.speakerId !== undefined) {
     if (world.cancelledSpeakers.has(event.speakerId)) return false;
     const spkBlocked = world.speakerUnavailableSlots.get(event.speakerId);
     if (spkBlocked && remSlots.some((sId) => spkBlocked.has(sId))) return false;
   }
-  if (prev.volunteerIds.length < (event?.minVolunteers ?? 0)) return false;
+  if (prev.volunteerIds.length < event.minVolunteers) return false;
+  const seenVols = new Set<string>();
   const skillUnion = new Set<string>();
   for (const volId of prev.volunteerIds) {
+    if (seenVols.has(volId)) return false;
+    seenVols.add(volId);
     const vol = world.volunteers.get(volId);
     if (!vol || remSlots.some((sId) => !vol.availableSlotIds.includes(sId))) return false;
     for (const sk of vol.skills ?? []) skillUnion.add(sk);
   }
-  return !(event?.requiredSkills?.some((sk) => !skillUnion.has(sk)));
+  return !(event.requiredSkills?.some((sk) => !skillUnion.has(sk)));
 }
 
 export function getFrozenExpectedStatus(world: WorldState, prev: Assignment): 'completed' | 'in_progress' | null {
