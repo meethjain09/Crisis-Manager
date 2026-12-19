@@ -1,11 +1,11 @@
 import {
   refillCancelledWithinBudget,
   runCrossSlotRelocationForBudget,
-  runOneForTwoExchange,
   runSameSlotDownsize,
   runValuePerRupeePrune,
   type BudgetState,
 } from './budgetExchange.js';
+import { runBudgetUnlockingRefill, runOneForTwoExchange } from './budgetOneForTwo.js';
 import { computeCancelledEventCost, computeTotalSpend } from './cost.js';
 import { commitVolunteers, compareIds, releaseVolunteers } from './staffing.js';
 import type { VolunteerUsage } from './staffing.js';
@@ -52,10 +52,23 @@ export function isResourceFree(
   slotOverlaps?: ReadonlyMap<SlotId, readonly SlotId[]>,
   ignoreEventId?: EventId,
 ): boolean {
-  for (const sId of slotIds) {
-    const checkSlots = slotOverlaps?.get(sId) ?? [sId];
-    for (const checkId of checkSlots) {
-      const owner = map.get(bookingKey(resourceId, checkId));
+  const len = slotIds.length;
+  for (let i = 0; i < len; i++) {
+    const sId = slotIds.at(i);
+    if (sId === undefined) continue;
+    const overlap = slotOverlaps?.get(sId);
+    if (!overlap || overlap.length === 1) {
+      const checkId = overlap ? overlap.at(0) : sId;
+      if (checkId !== undefined) {
+        const owner = map.get(`${resourceId}::${checkId}`);
+        if (owner !== undefined && owner !== ignoreEventId) return false;
+      }
+      continue;
+    }
+    for (let j = 0; j < overlap.length; j++) {
+      const checkId = overlap.at(j);
+      if (checkId === undefined) continue;
+      const owner = map.get(`${resourceId}::${checkId}`);
       if (owner !== undefined && owner !== ignoreEventId) return false;
     }
   }
@@ -153,5 +166,6 @@ export function enforceInitialBudget(
   runCrossSlotRelocationForBudget(state);
   runValuePerRupeePrune(state);
   refillCancelledWithinBudget(state, compareInitialPriority, 'INITIAL_PLAN', 'Scheduled');
+  runBudgetUnlockingRefill(state, compareInitialPriority, 'INITIAL_PLAN', 'Scheduled');
   runOneForTwoExchange(state, compareInitialPriority);
 }

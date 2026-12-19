@@ -8,6 +8,7 @@ import { bookResource, enforceInitialBudget, formatInr, type DraftEntry } from '
 import {
   applySkillSwapAt,
   canPlaceAt,
+  computeFreeVolBySlot,
   tryInitialOneHopSwap,
   type CandidatePlacement,
   type PlannerState,
@@ -107,13 +108,30 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
   const remainingEvents = Array.from(world.events.values())
     .filter((e) => !draftByEvent.has(e.id))
     .sort(compareEventPriority);
+  const failedCrossBlockers = new Set<EventId>();
 
   for (const event of remainingEvents) {
     const candidates: CandidatePlacement[] = [];
     for (const slot of world.slots) {
-      for (const venue of world.venues.values()) {
-        const candidate = canPlaceAt(state, event, slot.id, venue.id);
-        if (candidate) candidates.push(candidate);
+      if (event.allowedSlotIds !== undefined && !event.allowedSlotIds.includes(slot.id)) continue;
+      const slotIds = getOccupiedSlots(world.slots, slot.id, event.durationSlots);
+      if (!slotIds) continue;
+      if (event.speakerId !== undefined) {
+        if (world.cancelledSpeakers.has(event.speakerId)) break;
+        const blocked = world.speakerUnavailableSlots.get(event.speakerId);
+        if (blocked && slotIds.some((sId) => blocked.has(sId))) continue;
+        if (slotIds.some((sId) => (world.slotOverlaps.get(sId) ?? [sId]).some((oId) => speakerBusy.has(`${event.speakerId}::${oId}`)))) continue;
+      }
+      const openVenues = Array.from(world.venues.values()).filter((v) =>
+        v.capacity >= event.expectedAttendance &&
+        slotIds.every((sId) => !v.closedSlotIds.includes(sId)) &&
+        slotIds.every((sId) => (world.slotOverlaps.get(sId) ?? [sId]).every((oId) => !venueBusy.has(`${v.id}::${oId}`))),
+      );
+      if (openVenues.length === 0) continue;
+      const volunteerIds = allocateVolunteersForEvent(world, event, slotIds, volUsage);
+      if (!volunteerIds) continue;
+      for (const venue of openVenues) {
+        candidates.push({ slot, slotIds, venue, volunteerIds, cost: computeActiveEventCost(event, venue, volunteerIds.length, world.operatingCosts) });
       }
     }
     candidates.sort((a, b) => {
@@ -132,6 +150,7 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
         ? `Repaired infeasible baseline (${event.scheduledSlotId ?? 'none'} / ${event.scheduledVenueId ?? 'none'}) -> ${chosen.slot.id} in ${chosen.venue.id} (${chosen.venue.capacity} seats, ${chosen.volunteerIds.length} staff, ${formatInr(chosen.cost.total)})`
         : `Scheduled at ${chosen.slot.id} in ${chosen.venue.id} (${chosen.venue.capacity} seats, ${chosen.volunteerIds.length} staff, ${formatInr(chosen.cost.total)})`;
       commitDraft(event, chosen, false, hadBaseline ? 'TIMETABLE_INFEASIBLE' : 'INITIAL_PLAN', reason);
+      failedCrossBlockers.clear();
       continue;
     }
 
@@ -147,15 +166,18 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
     }
     if (swapped) {
       commitDraft(event, swapped, false, 'INITIAL_PLAN', `Scheduled via volunteer skill swap at ${swapped.slot.id} in ${swapped.venue.id} (${formatInr(swapped.cost.total)})`);
+      failedCrossBlockers.clear();
       continue;
     }
     let hopPlaced: CandidatePlacement | null = null;
+    const freeVolBySlot = computeFreeVolBySlot(state);
     for (const slot of orderedSlots) {
-      hopPlaced = tryInitialOneHopSwap(state, event, slot.id);
+      hopPlaced = tryInitialOneHopSwap(state, event, slot.id, freeVolBySlot, failedCrossBlockers);
       if (hopPlaced) break;
     }
     if (hopPlaced) {
       commitDraft(event, hopPlaced, false, 'CHAIN_SWAPPED', `Scheduled via 1-hop room swap at ${hopPlaced.slot.id} in ${hopPlaced.venue.id} (${formatInr(hopPlaced.cost.total)})`);
+      failedCrossBlockers.clear();
       continue;
     }
     draftByEvent.set(event.id, {

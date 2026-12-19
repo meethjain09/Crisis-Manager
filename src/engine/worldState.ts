@@ -265,15 +265,23 @@ export function computeUnassignedVolunteers(
     if (!assignedAny.has(volId)) unassignedVolunteerIds.push(volId);
   }
   const unassignedBySlot: Record<SlotId, VolunteerId[]> = {};
+  const idleLists = new Map<SlotId, VolunteerId[]>();
   for (const slot of world.slots) {
-    const overlapIds = world.slotOverlaps.get(slot.id) ?? [slot.id];
-    const idle: VolunteerId[] = [];
-    for (const vol of world.volunteers.values()) {
-      const isBusy = overlapIds.some((oId) => busyBySlot.get(oId)?.has(vol.id));
-      const atCap = vol.maxSlots !== undefined && (assignedSlots.get(vol.id) ?? 0) >= vol.maxSlots;
-      if (vol.availableSlotIds.includes(slot.id) && !isBusy && !atCap) idle.push(vol.id);
+    const list: VolunteerId[] = [];
+    idleLists.set(slot.id, list);
+    Reflect.set(unassignedBySlot, slot.id, list);
+  }
+  for (const vol of world.volunteers.values()) {
+    if (vol.maxSlots !== undefined && (assignedSlots.get(vol.id) ?? 0) >= vol.maxSlots) continue;
+    for (const sId of new Set(vol.availableSlotIds)) {
+      const list = idleLists.get(sId);
+      if (!list) continue;
+      const overlapIds = world.slotOverlaps.get(sId);
+      const isBusy = !overlapIds || overlapIds.length === 1
+        ? (busyBySlot.get(overlapIds ? overlapIds.at(0) ?? sId : sId)?.has(vol.id) ?? false)
+        : overlapIds.some((oId) => busyBySlot.get(oId)?.has(vol.id));
+      if (!isBusy) list.push(vol.id);
     }
-    Reflect.set(unassignedBySlot, slot.id, idle);
   }
   return { unassignedVolunteerIds, unassignedBySlot };
 }

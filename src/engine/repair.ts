@@ -1,6 +1,6 @@
-import { computeActiveEventCost } from './cost.js';
-import { bookingKey, formatInr, isResourceFree } from './plannerBudget.js';
+import { formatInr } from './plannerBudget.js';
 import { compareEventPriority, enforceStepBudgetAndRecover } from './repairBudget.js';
+import { restoreAssignment, tryCrossSlotOneHopSwap, tryOneHopSwap } from './repairOneHop.js';
 import {
   bookActiveAssignment,
   currentStepSpend,
@@ -15,94 +15,6 @@ import {
 import { getOccupiedSlots, isSlotBeforeClock } from './slots.js';
 import { compareIds } from './staffing.js';
 import type { Assignment, FestEvent, ReasonCode, SlotId } from './types.js';
-
-function restoreAssignment(ctx: StepContext, event: FestEvent, prev: Assignment, prevNote: CausalNote | undefined): void {
-  const venue = prev.venueId !== null ? ctx.world.venues.get(prev.venueId) : undefined;
-  const slot = prev.slotId !== null ? ctx.world.slotMap.get(prev.slotId) : undefined;
-  if (venue && slot && prev.status !== 'cancelled') {
-    bookActiveAssignment(
-      ctx,
-      event,
-      { slot, slotIds: prev.slotIds, venue, volunteerIds: prev.volunteerIds, cost: prev.cost },
-      prev.status,
-      prev.locked,
-      prevNote,
-    );
-  }
-  if (prevNote === undefined) ctx.causalNotes.delete(event.id);
-}
-
-function tryOneHopSwap(
-  ctx: StepContext,
-  event: FestEvent,
-  prefSlotId: SlotId,
-  prefVols: readonly string[] | undefined,
-  baseCause: CausalNote | undefined,
-): boolean {
-  const slotIds = getOccupiedSlots(ctx.world.slots, prefSlotId, event.durationSlots);
-  if (slotIds === null) return false;
-  if (ctx.world.clockSlotId !== null && isSlotBeforeClock(ctx.world.slotMap, prefSlotId, ctx.world.clockSlotId)) {
-    return false;
-  }
-
-  const targetVenues = Array.from(ctx.world.venues.values())
-    .filter((v) => v.capacity >= event.expectedAttendance && slotIds.every((sId) => !v.closedSlotIds.includes(sId)))
-    .sort((a, b) => a.capacity - b.capacity || a.costPerSlot - b.costPerSlot || compareIds(a.id, b.id));
-
-  for (const targetVenue of targetVenues) {
-    const blockers = new Set<string>();
-    for (const sId of slotIds) {
-      const checkIds = ctx.world.slotOverlaps.get(sId) ?? [sId];
-      for (const checkId of checkIds) {
-        const owner = ctx.venueBusy.get(bookingKey(targetVenue.id, checkId));
-        if (owner !== undefined) blockers.add(owner);
-      }
-    }
-    if (blockers.size !== 1) continue;
-    const occId = Array.from(blockers).at(0);
-    if (occId === undefined) continue;
-    const occ = ctx.assignmentsByEvent.get(occId);
-    const occEvent = ctx.world.events.get(occId);
-    if (!occ || !occEvent || occ.locked || occ.status === 'cancelled' || occ.slotId === null) continue;
-    const occSlot = ctx.world.slotMap.get(occ.slotId);
-    if (!occSlot) continue;
-
-    const altVenues = Array.from(ctx.world.venues.values())
-      .filter(
-        (v) =>
-          v.id !== targetVenue.id &&
-          v.capacity >= occEvent.expectedAttendance &&
-          occ.slotIds.every((sId) => !v.closedSlotIds.includes(sId)) &&
-          isResourceFree(ctx.venueBusy, v.id, occ.slotIds, ctx.world.slotOverlaps),
-      )
-      .sort((a, b) => a.capacity - b.capacity || a.costPerSlot - b.costPerSlot || compareIds(a.id, b.id));
-    if (altVenues.length === 0) continue;
-
-    const prevOccNote = ctx.causalNotes.get(occEvent.id);
-    unbookAssignment(ctx, occEvent);
-    for (const altVenue of altVenues) {
-      const occNewCost = computeActiveEventCost(occEvent, altVenue, occ.volunteerIds.length, ctx.world.operatingCosts);
-      const occCand: RepairCandidate = { slot: occSlot, slotIds: occ.slotIds, venue: altVenue, volunteerIds: occ.volunteerIds, cost: occNewCost };
-      bookActiveAssignment(ctx, occEvent, occCand, 'scheduled', false);
-      const placed = tryCandidateAt(ctx, event, prefSlotId, targetVenue.id, prefVols);
-      if (placed) {
-        const smallNote = listRejectedSmallRoomsNote(ctx, event, placed.slotIds);
-        ctx.causalNotes.set(occEvent.id, {
-          reasonCode: 'CHAIN_SWAPPED',
-          reason: `Relocated from ${targetVenue.id} to ${altVenue.id} (cap ${altVenue.capacity}) in ${occ.slotId} to free ${targetVenue.id} for ${event.id} (${event.expectedAttendance} attendees)`,
-        });
-        bookActiveAssignment(ctx, event, placed, 'scheduled', false, {
-          reasonCode: 'CHAIN_SWAPPED',
-          reason: `${baseCause?.reason ?? 'Venue unavailable'}; 1-hop swap moved ${occEvent.id} to ${altVenue.id} to free ${targetVenue.id} (cap ${targetVenue.capacity}, ${formatInr(placed.cost.total)})${smallNote}`,
-        });
-        return true;
-      }
-      unbookAssignment(ctx, occEvent);
-    }
-    restoreAssignment(ctx, occEvent, occ, prevOccNote);
-  }
-  return false;
-}
 
 function tryPriorityBump(
   ctx: StepContext,
@@ -242,6 +154,7 @@ function repairSingleEvent(ctx: StepContext, event: FestEvent): void {
     return;
   }
 
+  if (tryCrossSlotOneHopSwap(ctx, event, prefSlotIndex, prefVols, baseCause)) return;
   if (tryPriorityBump(ctx, event, prefSlotId, prefSlotIndex, prefVols, baseSpend, baseCause)) return;
 
   const hasFittingUpcomingVenue = ctx.world.slots.some((slot) => {

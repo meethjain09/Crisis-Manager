@@ -55,6 +55,8 @@ export function isSlotRemainingAtClock(slot: Slot, clock: Slot | undefined): boo
   return clock === undefined ? true : !isSlotFinishedAtClock(slot, clock);
 }
 
+const occupiedCache = new WeakMap<readonly Slot[], Map<string, SlotId[] | null>>();
+
 export function getOccupiedSlots(
   slots: readonly Slot[],
   startSlotId: SlotId,
@@ -63,18 +65,31 @@ export function getOccupiedSlots(
   if (!Number.isInteger(durationSlots) || durationSlots < 1) {
     return null;
   }
+  let cache = occupiedCache.get(slots);
+  if (!cache) {
+    cache = new Map<string, SlotId[] | null>();
+    occupiedCache.set(slots, cache);
+  }
+  const cacheKey = `${startSlotId}::${durationSlots}`;
+  const cached = cache.get(cacheKey);
+  if (cached !== undefined || cache.has(cacheKey)) {
+    return cached ?? null;
+  }
   let startSlot: Slot | undefined;
   const byIndex = new Map<number, Slot>();
   for (const slot of slots) {
     byIndex.set(slot.index, slot);
     if (slot.id === startSlotId) startSlot = slot;
   }
-  if (!startSlot) return null;
+  if (!startSlot) {
+    cache.set(cacheKey, null);
+    return null;
+  }
 
   const occupied: Slot[] = [startSlot];
   for (let step = 1; step < durationSlots; step++) {
     const prev = occupied.at(-1);
-    if (!prev) return null;
+    if (!prev) { cache.set(cacheKey, null); return null; }
     const prevEnd = slotBounds(prev).end;
     const directNext = byIndex.get(prev.index + 1);
     if (directNext && directNext.day === startSlot.day && slotBounds(directNext).start >= prevEnd) {
@@ -92,10 +107,12 @@ export function getOccupiedSlots(
         bestGap = gap;
       }
     }
-    if (!best) return null;
+    if (!best) { cache.set(cacheKey, null); return null; }
     occupied.push(best);
   }
-  return occupied.map((s) => s.id);
+  const result = occupied.map((s) => s.id);
+  cache.set(cacheKey, result);
+  return result;
 }
 
 export function isSlotBeforeClock(

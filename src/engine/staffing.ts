@@ -64,6 +64,23 @@ export function compareIds(a: string, b: string): number {
 }
 
 const skillSupplyCache = new WeakMap<WorldState, Map<string, number> | null>();
+const volunteersBySlotCache = new WeakMap<WorldState, Map<SlotId, Volunteer[]>>();
+
+function getVolunteersForSlot(world: WorldState, slotId: SlotId): Volunteer[] {
+  let bySlot = volunteersBySlotCache.get(world);
+  if (!bySlot) {
+    bySlot = new Map<SlotId, Volunteer[]>();
+    for (const vol of world.volunteers.values()) {
+      for (const sId of new Set(vol.availableSlotIds)) {
+        const list = bySlot.get(sId) ?? [];
+        list.push(vol);
+        bySlot.set(sId, list);
+      }
+    }
+    volunteersBySlotCache.set(world, bySlot);
+  }
+  return bySlot.get(slotId) ?? [];
+}
 
 function buildSkillSupply(world: WorldState): Map<string, number> | null {
   if (skillSupplyCache.has(world)) return skillSupplyCache.get(world) ?? null;
@@ -138,24 +155,32 @@ export function allocateVolunteersForEvent(
   const slotCount = occupiedSlotIds.length;
   const singleSlot = slotCount === 1 ? occupiedSlotIds.at(0) : undefined;
   const singleOverlaps = singleSlot !== undefined ? (world.slotOverlaps.get(singleSlot) ?? [singleSlot]) : undefined;
-  for (const vol of world.volunteers.values()) {
+  const singleBusySet = singleSlot !== undefined && singleOverlaps !== undefined && singleOverlaps.length === 1
+    ? usage.busyBySlot.get(singleSlot)
+    : undefined;
+  const hasMultiSingleOverlap = singleSlot !== undefined && singleOverlaps !== undefined && singleOverlaps.length > 1;
+  const candidatePool = singleSlot !== undefined ? getVolunteersForSlot(world, singleSlot) : getVolunteersForSlot(world, occupiedSlotIds.at(0) ?? '');
+  for (const vol of candidatePool) {
     const currentLoad = usage.assignedSlotCount.get(vol.id) ?? 0;
     if (vol.maxSlots !== undefined && currentLoad + slotCount > vol.maxSlots) continue;
-    let freeAll = true;
-    if (singleSlot !== undefined && singleOverlaps !== undefined) {
-      if (!vol.availableSlotIds.includes(singleSlot)) continue;
-      for (const oId of singleOverlaps) {
+    if (singleSlot !== undefined) {
+      if (singleBusySet?.has(vol.id)) continue;
+      if (!hasMultiSingleOverlap) { eligible.push(vol); continue; }
+      let freeAll = true;
+      for (const oId of singleOverlaps ?? []) {
         if (usage.busyBySlot.get(oId)?.has(vol.id)) { freeAll = false; break; }
       }
-    } else {
-      for (const sId of occupiedSlotIds) {
-        if (!vol.availableSlotIds.includes(sId)) { freeAll = false; break; }
-        const overlapping = world.slotOverlaps.get(sId) ?? [sId];
-        for (const oId of overlapping) {
-          if (usage.busyBySlot.get(oId)?.has(vol.id)) { freeAll = false; break; }
-        }
-        if (!freeAll) break;
+      if (freeAll) eligible.push(vol);
+      continue;
+    }
+    let freeAll = true;
+    for (const sId of occupiedSlotIds) {
+      if (!vol.availableSlotIds.includes(sId)) { freeAll = false; break; }
+      const overlapping = world.slotOverlaps.get(sId) ?? [sId];
+      for (const oId of overlapping) {
+        if (usage.busyBySlot.get(oId)?.has(vol.id)) { freeAll = false; break; }
       }
+      if (!freeAll) break;
     }
     if (freeAll) eligible.push(vol);
   }

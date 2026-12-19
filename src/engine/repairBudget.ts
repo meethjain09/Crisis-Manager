@@ -1,11 +1,11 @@
 import {
   refillCancelledWithinBudget,
   runCrossSlotRelocationForBudget,
-  runOneForTwoExchange,
   runSameSlotDownsize,
   runValuePerRupeePrune,
   type BudgetState,
 } from './budgetExchange.js';
+import { runBudgetUnlockingRefill, runOneForTwoExchange } from './budgetOneForTwo.js';
 import {
   bookActiveAssignment,
   currentStepSpend,
@@ -87,5 +87,6 @@ export function enforceStepBudgetAndRecover(ctx: StepContext): void {
   runCrossSlotRelocationForBudget(state);
   runValuePerRupeePrune(state);
   refillCancelledWithinBudget(state, compareEventPriority, 'FUNDS_OR_ROOM_FREED', 'Reinstated');
+  runBudgetUnlockingRefill(state, compareEventPriority, 'FUNDS_OR_ROOM_FREED', 'Reinstated');
   runOneForTwoExchange(state, compareEventPriority);
 }
