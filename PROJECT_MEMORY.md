@@ -10,7 +10,7 @@ Build a planner for a fictional college festival: **5,000 attendees, 50 voluntee
 4. **Demo Case:** Budget drops 30% (`5,00,000 -> 3,50,000`). A 200-person workshop loses its room; replacements seat `120` and `220`. Use `220` if affordable, available, and staffed (including 1-hop swap freeing `220` by moving a `<=120` event into `120`); else move to a feasible upcoming slot; else cancel cleanly. **Never place 200 people in the 120-seat room.**
 5. **Required Output After EVERY Update:**
    - Schedule rows: `eventId`, `slotId` / `slotIds`, `venueId` (room), `volunteerIds` (staffing), `status` (`completed | in_progress | scheduled | cancelled`), `disposition`, `cost` (`base, venue, staff, sunk, total`).
-   - Summary metrics: `totalSpend`, `remainingFunds`, `unassignedVolunteerIds` (full-fest idle) + `unassignedBySlot` (per-slot idle), `impact` delta vs previous step, `changeLog` with quantitative plain-English `reason`s, independent `validation`, and 100-pt `score` (`30 + 20 + 20 + 20 + 10`).
+   - Summary metrics: `totalSpend`, `remainingFunds`, `unassignedVolunteerIds` (full-fest idle) + `unassignedBySlot` (per-slot idle), `impact` delta vs previous step, `changeLog` with quantitative plain-English `reason`s, and independent `validation` (`valid` + `violations`). *(Do NOT expose judge 100-pt scoring rubrics in the product.)*
 
 ## 2. Architecture, Security & Static-Analysis Standards (Do Not Deviate)
 1. **Deterministic & Pure Core (`src/engine/`):** Pure TypeScript. Zero LLM calls, zero React/DOM/fetch, zero `Math.random()`, zero wall-clock nondeterminism, zero input mutation. Solve time `< 50 ms` for 30-event multi-update scenarios.
@@ -56,3 +56,6 @@ docs/reports/        01-report.md .. 09-report.md
 - [x] P09 — Full automated security audit (`tests/security/securityAudit.test.ts`), final docs (`README.md`, `PROMPTS.md`), live deploy verification (`https://crisis-manager-six.vercel.app/`)
 - [x] P10 — NVIDIA NIM-first AI failover (`NIM -> Gemini -> Offline`) + CSV scenario upload/paste & template (`csvImport.ts`, `/api/solve`, `ImportExportModal`)
 - [x] P11 — Non-hardcoded interactive Quick-Form Scenario Editor (edit Budget, Attendees, Costs, Venues, Events, Volunteers, Slots live) + ARIA `tabpanel`/`progressbar` polish (`90/90` tests, live JSON + CSV + AI verified)
+- [ ] P12 — Remove 100-pt rubric everywhere, fix prior-cancellation reason preservation, centralize `defaults.ts`, remove artificial UI caps & hardcoded IDs, user-editable CSV defaults
+- [ ] P13 — Multi-user PBKDF2 login system (+ 1-click Judge Demo Workspace), per-user multi-scenario storage & switcher, and `+ New Plan` creation wizard
+- [ ] P14 — Calm, decluttered Light + Dark UI redesign (minimal header, 3-pill summary, full-width 4-tab layout with expandable row details) + final audit & README sync

@@ -109,3 +109,11 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 - **Prompt:** [`docs/prompts/11-interactive-scenario-editor-and-a11y-polish.md`](docs/prompts/11-interactive-scenario-editor-and-a11y-polish.md) · **Report:** [`docs/reports/11-report.md`](docs/reports/11-report.md)
 - **Tested:** Pulled `4b401b9`, passed all 6 local gates (`typecheck`, `lint` 0 warnings, `test` **90/90 passing** across 19 test files in 1.91s, `check-data`, `build` 834ms with lazy `ScenarioEditorView` 22.9 kB, `npm audit --omit=dev` 0 vulnerabilities), and verified all 4 live Vercel production endpoints (`/api/health` 200, `POST /api/solve` JSON Demo Case `97/100`, `POST /api/solve` CSV `100/100`, and `POST /api/ai/parse-disruption` 200).
 - **Revised:** Zero defects found; ready for final Klymb AI Hackathon 2026 submission.
+
+---
+
+## 12 — Remove 100-Pt Judge Rubric, Centralize Defaults, Fix Cancellation Reason & Remove Artificial UI Caps
+- **Goal:** Strip meta judge scoring rubric out of the product, preserve original cancellation causes across steps, centralize all constants/defaults in `src/engine/defaults.ts`, remove artificial UI caps/hardcoded IDs, and make flat CSV defaults user-editable.
+- **Prompt:** [`docs/prompts/12-remove-rubric-centralize-defaults-and-bugfixes.md`](docs/prompts/12-remove-rubric-centralize-defaults-and-bugfixes.md)
+- **Tested:** _pending Writer execution_
+- **Revised:** _pending Orchestrator review_
