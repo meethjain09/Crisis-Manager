@@ -55,7 +55,7 @@ export function HeaderBar({
             </label>
             <select
               id="preset-select"
-              value={presetId === 'custom' ? 'default' : presetId}
+              value={presetId}
               onChange={(e) => {
                 const value = e.target.value;
                 if (value === 'default' || value === 'demo' || value === 'cascade') {
@@ -64,6 +64,9 @@ export function HeaderBar({
               }}
               className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-medium text-slate-900 dark:text-slate-100 max-w-[260px] sm:max-w-none"
             >
+              {presetId === 'custom' ? (
+                <option value="custom">Custom: {scenario.name}</option>
+              ) : null}
               {SCENARIO_PRESETS.map((preset) => (
                 <option key={preset.id} value={preset.id}>
                   {preset.label}
