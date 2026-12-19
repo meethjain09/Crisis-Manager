@@ -21,6 +21,7 @@ export function placementOf(assignment: Assignment): Placement | null {
 
 export function sameStringSetOrderInsensitive(a: readonly string[], b: readonly string[]): boolean {
   if (a.length !== b.length) return false;
+  if (a.every((val, idx) => val === b.at(idx))) return true;
   const sa = [...a].sort();
   const sb = [...b].sort();
   return sa.every((val, idx) => val === sb.at(idx));

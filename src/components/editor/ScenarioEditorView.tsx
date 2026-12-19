@@ -14,6 +14,8 @@ interface ScenarioEditorViewProps {
   onDuplicatePlan?: () => void;
   onDeletePlan?: () => void;
   canDeletePlan?: boolean;
+  draftIssues?: readonly string[];
+  onDiscardDraft?: () => void;
 }
 
 type EditorSubTab = 'globals' | 'venues' | 'events' | 'volunteers';
@@ -26,6 +28,8 @@ export function ScenarioEditorView({
   onDuplicatePlan,
   onDeletePlan,
   canDeletePlan = false,
+  draftIssues = [],
+  onDiscardDraft,
 }: ScenarioEditorViewProps) {
   const [subTab, setSubTab] = useState<EditorSubTab>('globals');
 
@@ -42,6 +46,35 @@ export function ScenarioEditorView({
 
   return (
     <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-4">
+      {draftIssues.length > 0 ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-3 text-xs text-rose-950 dark:text-rose-200 flex flex-wrap items-start justify-between gap-3"
+        >
+          <div className="space-y-1 max-w-2xl">
+            <div className="font-semibold">
+              Unsaved invalid draft preserved locally ({draftIssues.length} issue{draftIssues.length === 1 ? '' : 's'})
+            </div>
+            <p className="text-[11px] opacity-90">
+              Other saved plans are unaffected. Fix the issues below to commit changes, or discard this draft to revert.
+            </p>
+            <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
+              {draftIssues.map((issue, idx) => (
+                <li key={`${idx}-${issue.slice(0, 12)}`}>{issue}</li>
+              ))}
+            </ul>
+          </div>
+          {onDiscardDraft ? (
+            <button
+              type="button"
+              onClick={onDiscardDraft}
+              className="rounded-lg border border-rose-400 dark:border-rose-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-rose-900 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/50"
+            >
+              Discard Draft
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="rounded-lg border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/40 p-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-blue-950 dark:text-blue-200 leading-relaxed max-w-xl">
           Active setup: {attendees.toLocaleString('en-IN')} attendees, {scenario.volunteers.length} volunteers, {scenario.venues.length} venues, {scenario.events.length} events, {formatInr(scenario.budget)}. Edit any field below to re-solve live.

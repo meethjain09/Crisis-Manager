@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { UserSession } from '../auth/authService';
 import type { SavedPlan } from './scenarioStore';
 import {
+  loadSyncMeta,
   markPendingSync,
   recordPlanTombstone,
   syncUserPlans,
@@ -43,6 +44,7 @@ export function useCloudSync(params: {
   const onApplyRef = useRef(onApplyMergedPlans);
   const inFlightRef = useRef(false);
   const timerRef = useRef<number | null>(null);
+  const triggerSyncRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     plansRef.current = plans;
@@ -51,6 +53,15 @@ export function useCloudSync(params: {
   useEffect(() => {
     onApplyRef.current = onApplyMergedPlans;
   }, [onApplyMergedPlans]);
+
+  const scheduleSync = useCallback(() => {
+    if (!canCloudSync || typeof window === 'undefined') return;
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      triggerSyncRef.current();
+    }, DEBOUNCE_MS);
+  }, [canCloudSync]);
 
   const triggerSync = useCallback(() => {
     if (!canCloudSync || inFlightRef.current) return;
@@ -62,17 +73,15 @@ export function useCloudSync(params: {
       if (result.status === 'synced' && plansDiffer(plansRef.current, result.plans)) {
         onApplyRef.current(result.plans);
       }
+      if (result.status === 'synced' && loadSyncMeta(session.userId).pendingSync) {
+        scheduleSync();
+      }
     });
-  }, [canCloudSync, session]);
+  }, [canCloudSync, session, scheduleSync]);
 
-  const scheduleSync = useCallback(() => {
-    if (!canCloudSync || typeof window === 'undefined') return;
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = null;
-      triggerSync();
-    }, DEBOUNCE_MS);
-  }, [canCloudSync, triggerSync]);
+  useEffect(() => {
+    triggerSyncRef.current = triggerSync;
+  }, [triggerSync]);
 
   const markLocalMutation = useCallback(() => {
     if (!canCloudSync) return;

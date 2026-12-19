@@ -92,8 +92,8 @@ function isEventCompletedAtClock(
   clockSlot: Slot | undefined,
   actualCompletedIds?: ReadonlySet<EventId>,
 ): boolean {
-  if (explicitlyCompleted.has(ev.id) || actualCompletedIds?.has(ev.id)) return true;
-  if (actualCompletedIds === undefined && clockSlot !== undefined && ev.scheduledSlotId !== undefined) {
+  if (explicitlyCompleted.has(ev.id) || (actualCompletedIds instanceof Set && actualCompletedIds.has(ev.id))) return true;
+  if (!(actualCompletedIds instanceof Set) && clockSlot !== undefined && ev.scheduledSlotId !== undefined) {
     const occ = getOccupiedSlots(worldSlots, ev.scheduledSlotId, ev.durationSlots);
     const lastId = occ?.at(-1);
     if (lastId !== undefined && (slotMap.get(lastId)?.index ?? Infinity) < clockSlot.index) return true;
@@ -104,11 +104,13 @@ function isEventCompletedAtClock(
 export function applyUpdateToWorldState(
   prev: WorldState,
   update: Update,
-  actualCompletedIds?: ReadonlySet<EventId>,
+  /** Optional override set; `number` is tolerated & ignored for direct `Array.prototype.reduce` calls. */
+  actualCompletedIds?: ReadonlySet<EventId> | number,
 ): WorldState {
+  const completedOverride = actualCompletedIds instanceof Set ? actualCompletedIds : undefined;
   const slots = prev.slots.map((s) => ({ ...s }));
   const slotMap = buildSlotIndex(slots);
-  const slotOverlaps = buildSlotOverlapMap(slots);
+  const slotOverlaps = new Map<SlotId, SlotId[]>(Array.from(prev.slotOverlaps.entries(), ([k, v]) => [k, [...v]]));
   const venues = new Map<VenueId, Venue>(Array.from(prev.venues.entries(), ([id, v]) => [id, cloneVenue(v)]));
   const events = new Map<EventId, FestEvent>(Array.from(prev.events.entries(), ([id, e]) => [id, cloneEvent(e)]));
   const volunteers = new Map<VolunteerId, Volunteer>(Array.from(prev.volunteers.entries(), ([id, v]) => [id, cloneVolunteer(v)]));
@@ -176,7 +178,7 @@ export function applyUpdateToWorldState(
     }
     case 'ATTENDANCE_CHANGE': {
       const ev = events.get(update.eventId);
-      if (ev && !isEventCompletedAtClock(slots, slotMap, explicitlyCompletedIds, ev, clockSlot, actualCompletedIds)) {
+      if (ev && !isEventCompletedAtClock(slots, slotMap, explicitlyCompletedIds, ev, clockSlot, completedOverride)) {
         ev.expectedAttendance = Math.max(0, Math.round(update.expectedAttendance));
       }
       break;
@@ -190,7 +192,7 @@ export function applyUpdateToWorldState(
     case 'COST_CHANGE':
       if (update.eventId !== undefined && update.baseCost !== undefined) {
         const ev = events.get(update.eventId);
-        if (ev && !isEventCompletedAtClock(slots, slotMap, explicitlyCompletedIds, ev, clockSlot, actualCompletedIds)) {
+        if (ev && !isEventCompletedAtClock(slots, slotMap, explicitlyCompletedIds, ev, clockSlot, completedOverride)) {
           ev.baseCost = Math.round(update.baseCost);
         }
       }

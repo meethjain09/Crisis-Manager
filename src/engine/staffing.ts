@@ -63,7 +63,10 @@ export function compareIds(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+const skillSupplyCache = new WeakMap<WorldState, Map<string, number> | null>();
+
 function buildSkillSupply(world: WorldState): Map<string, number> | null {
+  if (skillSupplyCache.has(world)) return skillSupplyCache.get(world) ?? null;
   let supply: Map<string, number> | null = null;
   for (const vol of world.volunteers.values()) {
     const skills = vol.skills;
@@ -76,6 +79,7 @@ function buildSkillSupply(world: WorldState): Map<string, number> | null {
       for (const sk of new Set(skills)) supply.set(sk, (supply.get(sk) ?? 0) + 1);
     }
   }
+  skillSupplyCache.set(world, supply);
   return supply;
 }
 function volunteerScarcity(vol: Volunteer, supply: ReadonlyMap<string, number> | null): number {
@@ -92,16 +96,20 @@ function volunteerScarcity(vol: Volunteer, supply: ReadonlyMap<string, number> |
 function compareVolunteers(
   a: Volunteer,
   b: Volunteer,
-  preferredSet: ReadonlySet<VolunteerId>,
+  preferredSet: ReadonlySet<VolunteerId> | null,
   usage: VolunteerUsage,
   skillSupply: ReadonlyMap<string, number> | null,
 ): number {
-  const aPref = preferredSet.has(a.id) ? 0 : 1;
-  const bPref = preferredSet.has(b.id) ? 0 : 1;
-  if (aPref !== bPref) return aPref - bPref;
-  const aScarcity = volunteerScarcity(a, skillSupply);
-  const bScarcity = volunteerScarcity(b, skillSupply);
-  if (aScarcity !== bScarcity) return aScarcity - bScarcity;
+  if (preferredSet !== null) {
+    const aPref = preferredSet.has(a.id) ? 0 : 1;
+    const bPref = preferredSet.has(b.id) ? 0 : 1;
+    if (aPref !== bPref) return aPref - bPref;
+  }
+  if (skillSupply !== null) {
+    const aScarcity = volunteerScarcity(a, skillSupply);
+    const bScarcity = volunteerScarcity(b, skillSupply);
+    if (aScarcity !== bScarcity) return aScarcity - bScarcity;
+  }
   if (a.availableSlotIds.length !== b.availableSlotIds.length) return a.availableSlotIds.length - b.availableSlotIds.length;
   const aLoad = usage.assignedSlotCount.get(a.id) ?? 0;
   const bLoad = usage.assignedSlotCount.get(b.id) ?? 0;
@@ -123,61 +131,88 @@ export function allocateVolunteersForEvent(
   usage: VolunteerUsage,
   preferredVolunteerIds?: readonly VolunteerId[],
 ): VolunteerId[] | null {
+  const reqSkills = event.requiredSkills;
+  if (event.minVolunteers === 0 && (!reqSkills || reqSkills.length === 0)) return [];
+  const preferredSet = preferredVolunteerIds && preferredVolunteerIds.length > 0 ? new Set(preferredVolunteerIds) : null;
   const eligible: Volunteer[] = [];
+  const slotCount = occupiedSlotIds.length;
+  const singleSlot = slotCount === 1 ? occupiedSlotIds.at(0) : undefined;
+  const singleOverlaps = singleSlot !== undefined ? (world.slotOverlaps.get(singleSlot) ?? [singleSlot]) : undefined;
   for (const vol of world.volunteers.values()) {
-    const freeAll = occupiedSlotIds.every((sId) => {
-      if (!vol.availableSlotIds.includes(sId)) return false;
-      const overlapping = world.slotOverlaps.get(sId) ?? [sId];
-      return overlapping.every((oId) => !usage.busyBySlot.get(oId)?.has(vol.id));
-    });
-    if (!freeAll) continue;
     const currentLoad = usage.assignedSlotCount.get(vol.id) ?? 0;
-    if (vol.maxSlots !== undefined && currentLoad + occupiedSlotIds.length > vol.maxSlots) {
-      continue;
-    }
-    eligible.push(vol);
-  }
-
-  const preferredSet = new Set(preferredVolunteerIds ?? []);
-  const skillSupply = buildSkillSupply(world);
-  const remainingSkills = new Set(event.requiredSkills ?? []);
-  const picked: Volunteer[] = [];
-  const pickedIds = new Set<VolunteerId>();
-
-  while (remainingSkills.size > 0) {
-    let best: Volunteer | undefined;
-    let bestCoverage = 0;
-    for (const vol of eligible) {
-      if (pickedIds.has(vol.id)) continue;
-      const coverage = countCoveredSkills(vol, remainingSkills);
-      if (coverage === 0) continue;
-      if (
-        best === undefined ||
-        coverage > bestCoverage ||
-        (coverage === bestCoverage && compareVolunteers(vol, best, preferredSet, usage, skillSupply) < 0)
-      ) {
-        best = vol;
-        bestCoverage = coverage;
+    if (vol.maxSlots !== undefined && currentLoad + slotCount > vol.maxSlots) continue;
+    let freeAll = true;
+    if (singleSlot !== undefined && singleOverlaps !== undefined) {
+      if (!vol.availableSlotIds.includes(singleSlot)) continue;
+      for (const oId of singleOverlaps) {
+        if (usage.busyBySlot.get(oId)?.has(vol.id)) { freeAll = false; break; }
+      }
+    } else {
+      for (const sId of occupiedSlotIds) {
+        if (!vol.availableSlotIds.includes(sId)) { freeAll = false; break; }
+        const overlapping = world.slotOverlaps.get(sId) ?? [sId];
+        for (const oId of overlapping) {
+          if (usage.busyBySlot.get(oId)?.has(vol.id)) { freeAll = false; break; }
+        }
+        if (!freeAll) break;
       }
     }
-    if (!best || bestCoverage === 0) return null;
-    picked.push(best);
-    pickedIds.add(best.id);
-    for (const skill of best.skills ?? []) {
-      remainingSkills.delete(skill);
+    if (freeAll) eligible.push(vol);
+  }
+  if (eligible.length < event.minVolunteers) return null;
+
+  const skillSupply = buildSkillSupply(world);
+  const hasReqSkills = reqSkills !== undefined && reqSkills.length > 0;
+  const picked: Volunteer[] = [];
+  const pickedIds = hasReqSkills ? new Set<VolunteerId>() : null;
+
+  if (hasReqSkills && pickedIds !== null) {
+    const remainingSkills = new Set(reqSkills);
+    while (remainingSkills.size > 0) {
+      let best: Volunteer | undefined;
+      let bestCoverage = 0;
+      for (const vol of eligible) {
+        if (pickedIds.has(vol.id)) continue;
+        const coverage = countCoveredSkills(vol, remainingSkills);
+        if (coverage === 0) continue;
+        if (
+          best === undefined ||
+          coverage > bestCoverage ||
+          (coverage === bestCoverage && compareVolunteers(vol, best, preferredSet, usage, skillSupply) < 0)
+        ) {
+          best = vol;
+          bestCoverage = coverage;
+        }
+      }
+      if (!best || bestCoverage === 0) return null;
+      picked.push(best);
+      pickedIds.add(best.id);
+      for (const skill of best.skills ?? []) remainingSkills.delete(skill);
     }
   }
 
   const shortfall = event.minVolunteers - picked.length;
   if (shortfall > 0) {
-    const remaining = eligible
-      .filter((v) => !pickedIds.has(v.id))
-      .sort((a, b) => compareVolunteers(a, b, preferredSet, usage, skillSupply));
-    if (remaining.length < shortfall) return null;
-    for (const vol of remaining.slice(0, shortfall)) {
-      picked.push(vol);
-      pickedIds.add(vol.id);
+    if (eligible.length - picked.length < shortfall) return null;
+    // Exact linear top-k selection preserves compareVolunteers ordering without O(V log V) sort.
+    const chosen: Volunteer[] = [];
+    for (const vol of eligible) {
+      if (pickedIds?.has(vol.id)) continue;
+      const last = chosen.length === shortfall ? chosen.at(shortfall - 1) : undefined;
+      if (last !== undefined && compareVolunteers(vol, last, preferredSet, usage, skillSupply) >= 0) continue;
+      let idx = 0;
+      while (idx < chosen.length) {
+        const cur = chosen.at(idx);
+        if (cur === undefined || compareVolunteers(cur, vol, preferredSet, usage, skillSupply) > 0) break;
+        idx++;
+      }
+      if (idx < shortfall) {
+        chosen.splice(idx, 0, vol);
+        if (chosen.length > shortfall) chosen.pop();
+      }
     }
+    if (chosen.length < shortfall) return null;
+    for (const vol of chosen) picked.push(vol);
   }
 
   return picked.map((v) => v.id).sort(compareIds);

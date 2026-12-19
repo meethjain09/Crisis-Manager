@@ -142,17 +142,28 @@ function findBestPlacement(state: BudgetState, event: FestEvent, maxCost: number
   const { world } = state;
   const minBaseStaff = Math.round(event.baseCost) + Math.round(event.minVolunteers * world.operatingCosts.volunteerCostPerSlot * event.durationSlots);
   const fitVenues = venuesByCost.filter((v) => v.capacity >= event.expectedAttendance && minBaseStaff + Math.round(v.costPerSlot * event.durationSlots) <= maxCost);
-  if (fitVenues.length === 0) return undefined;
+  const firstFit = fitVenues.at(0);
+  if (!firstFit) return undefined;
+  const minPossibleCost = minBaseStaff + Math.round(firstFit.costPerSlot * event.durationSlots);
   let best: PlacementCand | undefined;
   for (const slot of futureSlots) {
     if (event.allowedSlotIds !== undefined && !event.allowedSlotIds.includes(slot.id)) continue;
     const slotIds = getOccupiedSlots(world.slots, slot.id, event.durationSlots);
     if (!slotIds || isEventBlockedAt(state, event, slotIds)) continue;
-    const openVenues = fitVenues.filter((v) => !slotIds.some((sId) => v.closedSlotIds.includes(sId)) && isResourceFree(state.venueBusy, v.id, slotIds, world.slotOverlaps));
-    if (openVenues.length === 0) continue;
+    let firstFree: Venue | undefined;
+    let openVenues: Venue[] | undefined;
+    for (const v of fitVenues) {
+      if (v.closedSlotIds.some((cId) => slotIds.includes(cId))) continue;
+      if (!isResourceFree(state.venueBusy, v.id, slotIds, world.slotOverlaps)) continue;
+      if (cheapestFirst) { firstFree = v; break; }
+      if (!openVenues) openVenues = [v];
+      else openVenues.push(v);
+    }
+    const candidates = cheapestFirst ? (firstFree ? [firstFree] : []) : (openVenues ?? []);
+    if (candidates.length === 0) continue;
     const volunteerIds = allocateVolunteersForEvent(world, event, slotIds, state.volUsage);
     if (!volunteerIds) continue;
-    for (const venue of openVenues) {
+    for (const venue of candidates) {
       const cost = computeActiveEventCost(event, venue, volunteerIds.length, world.operatingCosts);
       if (cost.total > maxCost) break;
       const cand: PlacementCand = { slot, slotIds, venue, volunteerIds, cost };
@@ -162,6 +173,7 @@ function findBestPlacement(state: BudgetState, event: FestEvent, maxCost: number
       if (better) best = cand;
       if (cheapestFirst) break;
     }
+    if (cheapestFirst && best && best.cost.total === minPossibleCost && best.venue.id === firstFit.id) return best;
   }
   return best;
 }
@@ -195,37 +207,57 @@ export function runOneForTwoExchange(state: BudgetState, comparePriority: (a: Fe
     const minCancelNet = Math.min(...minNetMap.values());
     let improved = false;
     const baseSpend = state.getSpend();
+    let maxGlobalHeadroom = -Infinity;
+    for (const { assign, event } of activeList) {
+      const h = state.world.budget - (baseSpend - assign.cost.total + computeCancelledEventCost(event).total);
+      if (h > maxGlobalHeadroom) maxGlobalHeadroom = h;
+    }
+    if (minCancelNet * 2 > maxGlobalHeadroom) break;
+    const globalViable = cancelledList.filter((r) => (minNetMap.get(r.id) ?? Infinity) + minCancelNet <= maxGlobalHeadroom);
+    if (globalViable.length < 2) break;
     for (const { assign: dropAssign, event: dropEv } of activeList) {
       const dropCancel = computeCancelledEventCost(dropEv).total;
       const maxHeadroom = state.world.budget - (baseSpend - dropAssign.cost.total + dropCancel);
       if (minCancelNet * 2 > maxHeadroom) continue;
-      const c1Cache = new Map<EventId, PlacementCand | null>();
-      for (let i = 0; i < cancelledList.length && !improved; i++) {
-        const r1 = cancelledList.at(i);
-        if (!r1) continue;
-        const r1Min = minNetMap.get(r1.id) ?? Infinity;
-        if (r1Min + minCancelNet > maxHeadroom) continue;
-        for (let j = i + 1; j < cancelledList.length && !improved; j++) {
-          const r2 = cancelledList.at(j);
-          if (!r2 || r1.priority + r2.priority < dropEv.priority || r1Min + (minNetMap.get(r2.id) ?? Infinity) > maxHeadroom) continue;
-          const dropSaved = state.save(dropEv); const r1Saved = state.save(r1); const r2Saved = state.save(r2);
-          state.cancel(dropEv, 'OVER_BUDGET', `Cancelled priority-${dropEv.priority} event saving ${formatInr(dropAssign.cost.total - dropCancel)} to fund ${r1.id} and ${r2.id}`);
-          const c1Cancel = computeCancelledEventCost(r1).total;
-          let c1 = c1Cache.get(r1.id);
-          if (c1 === undefined) { c1 = findBestPlacement(state, r1, maxHeadroom + c1Cancel, true, futureSlots, venuesByCost) ?? null; c1Cache.set(r1.id, c1); }
-          if (c1) {
-            state.bookActive(r1, c1, addReason, `Scheduled ${r1.id} at ${c1.slot.id} in ${c1.venue.id} (${formatInr(c1.cost.total)}) via 1-for-2 exchange replacing ${dropEv.id}`);
-            const c2Cancel = computeCancelledEventCost(r2).total;
-            const c2 = findBestPlacement(state, r2, maxHeadroom - (c1.cost.total - c1Cancel) + c2Cancel, true, futureSlots, venuesByCost);
+      const dropSaved = state.save(dropEv);
+      state.cancel(dropEv, 'OVER_BUDGET', 'Evaluating 1-for-2 exchange');
+      const viable: Array<{ ev: FestEvent; cand: PlacementCand; cancelCost: number; net: number }> = [];
+      for (const r of globalViable) {
+        const rMin = minNetMap.get(r.id) ?? Infinity;
+        if (rMin + minCancelNet > maxHeadroom) continue;
+        if (!globalViable.some((o) => o.id !== r.id && r.priority + o.priority >= dropEv.priority && rMin + (minNetMap.get(o.id) ?? Infinity) <= maxHeadroom)) continue;
+        const cancelCost = computeCancelledEventCost(r).total;
+        const cand = findBestPlacement(state, r, maxHeadroom + cancelCost, true, futureSlots, venuesByCost);
+        if (cand) viable.push({ ev: r, cand, cancelCost, net: cand.cost.total - cancelCost });
+      }
+      if (viable.length >= 2) {
+        for (let i = 0; i < viable.length && !improved; i++) {
+          const v1 = viable.at(i);
+          if (!v1) continue;
+          for (let j = i + 1; j < viable.length && !improved; j++) {
+            const v2 = viable.at(j);
+            if (!v2 || v1.ev.priority + v2.ev.priority < dropEv.priority || v1.net + v2.net > maxHeadroom) continue;
+            const r1Saved = state.save(v1.ev);
+            const r2Saved = state.save(v2.ev);
+            state.bookActive(v1.ev, v1.cand, addReason, '1-for-2 probe');
+            const v2Conflict =
+              v1.cand.volunteerIds.some((id) => v2.cand.volunteerIds.includes(id)) ||
+              (v1.cand.slotIds.some((sId) => (state.world.slotOverlaps.get(sId) ?? [sId]).some((oId) => v2.cand.slotIds.includes(oId))) &&
+                (v1.cand.venue.id === v2.cand.venue.id || (v1.ev.speakerId !== undefined && v1.ev.speakerId === v2.ev.speakerId)));
+            const c2 = !v2Conflict ? v2.cand : findBestPlacement(state, v2.ev, maxHeadroom - v1.net + v2.cancelCost, true, futureSlots, venuesByCost);
             if (c2) {
-              state.bookActive(r2, c2, addReason, `Scheduled ${r2.id} at ${c2.slot.id} in ${c2.venue.id} (${formatInr(c2.cost.total)}) via 1-for-2 exchange replacing ${dropEv.id}`);
-              improved = true; break;
+              state.cancel(dropEv, 'OVER_BUDGET', `Cancelled priority-${dropEv.priority} event saving ${formatInr(dropAssign.cost.total - dropCancel)} to fund ${v1.ev.id} and ${v2.ev.id}`);
+              state.bookActive(v1.ev, v1.cand, addReason, `Scheduled ${v1.ev.id} at ${v1.cand.slot.id} in ${v1.cand.venue.id} (${formatInr(v1.cand.cost.total)}) via 1-for-2 exchange replacing ${dropEv.id}`);
+              state.bookActive(v2.ev, c2, addReason, `Scheduled ${v2.ev.id} at ${c2.slot.id} in ${c2.venue.id} (${formatInr(c2.cost.total)}) via 1-for-2 exchange replacing ${dropEv.id}`);
+              improved = true;
+              break;
             }
-            state.restore(r1, r1Saved);
+            state.restore(v1.ev, r1Saved);
+            state.restore(v2.ev, r2Saved);
           }
-          state.restore(r2, r2Saved); state.restore(dropEv, dropSaved);
         }
       }
+      if (!improved) state.restore(dropEv, dropSaved);
       if (improved) break;
     }
     if (!improved) break;

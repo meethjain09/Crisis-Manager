@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { UserSession } from '../auth/authService';
-import { saveUserPlans, SavedPlanSchema, type SavedPlan } from './scenarioStore';
+import { readStoredUserPlansRaw, saveUserPlans, SavedPlanSchema, type SavedPlan } from './scenarioStore';
 
 export interface PlanTombstone {
   id: string;
@@ -112,6 +112,8 @@ export async function syncUserPlans(
   }
 
   const meta = loadSyncMeta(session.userId);
+  const sentPlanTs = new Map<string, number>(localPlans.map((p) => [p.id, Date.parse(p.updatedAt)]));
+  const sentTombTs = new Map<string, number>(meta.tombstones.map((t) => [t.id, Date.parse(t.deletedAt)]));
   try {
     const res = await fetchFn('/api/plans/sync', {
       method: 'POST',
@@ -129,16 +131,66 @@ export async function syncUserPlans(
         markPendingSync(session.userId);
         return { status: 'offline-pending', plans: [...localPlans], message: 'Offline — saved locally' };
       }
-      const nextPlans = parsed.data.plans.length > 0 ? parsed.data.plans : [...localPlans];
-      if (parsed.data.plans.length > 0) {
-        saveUserPlans(session.userId, parsed.data.plans);
+      const liveLocal = readStoredUserPlansRaw(session.userId) ?? [...localPlans];
+      const liveMeta = loadSyncMeta(session.userId);
+      const remainingTombstones = liveMeta.tombstones.filter(
+        (t) => Date.parse(t.deletedAt) > (sentTombTs.get(t.id) ?? -1),
+      );
+      const tombMap = new Map(remainingTombstones.map((t) => [t.id, Date.parse(t.deletedAt)]));
+      const serverById = new Map(parsed.data.plans.map((p) => [p.id, p]));
+      const mergedById = new Map<string, SavedPlan>();
+
+      for (const sp of parsed.data.plans) {
+        const tTs = tombMap.get(sp.id);
+        if (tTs === undefined || Date.parse(sp.updatedAt) > tTs) mergedById.set(sp.id, sp);
       }
+      for (const lp of liveLocal) {
+        if (tombMap.has(lp.id)) continue;
+        const lpTs = Date.parse(lp.updatedAt);
+        const sentTs = sentPlanTs.get(lp.id);
+        const mutatedInFlight = sentTs === undefined || lpTs > sentTs;
+        const existing = mergedById.get(lp.id);
+        if (existing !== undefined) {
+          if (lpTs > Date.parse(existing.updatedAt)) mergedById.set(lp.id, lp);
+        } else if (mutatedInFlight || parsed.data.plans.length === 0) {
+          mergedById.set(lp.id, lp);
+        }
+      }
+
+      const mergedPlans: SavedPlan[] = [];
+      const pushed = new Set<string>();
+      for (const lp of liveLocal) {
+        const chosen = mergedById.get(lp.id);
+        if (chosen && !pushed.has(chosen.id)) {
+          mergedPlans.push(chosen);
+          pushed.add(chosen.id);
+        }
+      }
+      for (const sp of parsed.data.plans) {
+        const chosen = mergedById.get(sp.id);
+        if (chosen && !pushed.has(chosen.id)) {
+          mergedPlans.push(chosen);
+          pushed.add(chosen.id);
+        }
+      }
+
+      const stillPending =
+        remainingTombstones.length > 0 ||
+        mergedPlans.some((p) => {
+          const sp = serverById.get(p.id);
+          return !sp || Date.parse(p.updatedAt) > Date.parse(sp.updatedAt);
+        });
+      if (mergedPlans.length > 0) saveUserPlans(session.userId, mergedPlans);
       saveSyncMeta(session.userId, {
-        pendingSync: false,
-        tombstones: [],
+        pendingSync: stillPending,
+        tombstones: remainingTombstones,
         lastSyncedAt: parsed.data.syncedAt,
       });
-      return { status: 'synced', plans: nextPlans, syncedAt: parsed.data.syncedAt };
+      return {
+        status: 'synced',
+        plans: mergedPlans.length > 0 ? mergedPlans : [...liveLocal],
+        syncedAt: parsed.data.syncedAt,
+      };
     }
 
     if (res.status === 401 || res.status === 403) {

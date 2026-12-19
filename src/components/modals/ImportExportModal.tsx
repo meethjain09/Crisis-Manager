@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import {
   DEFAULT_CSV_IMPORT_DEFAULTS,
   normalizeScenarioInput,
@@ -12,25 +12,29 @@ import {
 import {
   downloadTextFile, exportChangeLogToCsv, exportScheduleToCsv, exportSolveResultToJson,
 } from '../../lib/csv';
-import { ImportTabPanel } from './ImportTabPanel';
+import { ImportTabPanel, type ImportPreview } from './ImportTabPanel';
 
 interface ImportExportModalProps {
   open: boolean;
   scenario: Scenario;
+  activePlanName?: string;
   world: WorldState;
   snapshot: Snapshot;
   solveResult: SolveResult;
   onImportScenario: (scenario: Scenario, warnings: string[]) => void;
+  onImportAsNewPlan?: (scenario: Scenario, warnings: string[]) => void;
   onClose: () => void;
 }
 
 export function ImportExportModal({
   open,
   scenario,
+  activePlanName,
   world,
   snapshot,
   solveResult,
   onImportScenario,
+  onImportAsNewPlan,
   onClose,
 }: ImportExportModalProps) {
   const [tab, setTab] = useState<'import' | 'export'>('import');
@@ -49,6 +53,21 @@ export function ImportExportModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
+  const preview = useMemo<ImportPreview | null>(() => {
+    if (pastedText.trim().length === 0) return null;
+    try {
+      const normalized = normalizeScenarioInput(pastedText, csvDefaults);
+      return { scenario: normalized.scenario, warnings: normalized.warnings, error: null };
+    } catch (err) {
+      const message = err instanceof ScenarioInputError
+        ? `${err.code}: ${err.message}`
+        : err instanceof Error
+          ? err.message
+          : 'Unable to parse scenario input.';
+      return { scenario: null, warnings: [], error: message };
+    }
+  }, [pastedText, csvDefaults]);
+
   if (!open) return null;
 
   const processRawInput = (rawText: string): void => {
@@ -60,12 +79,15 @@ export function ImportExportModal({
       onImportScenario(normalized.scenario, normalized.warnings);
       if (normalized.warnings.length === 0) onClose();
     } catch (err) {
-      if (err instanceof ScenarioInputError) {
-        setErrorMsg(`${err.code}: ${err.message}`);
-      } else {
-        setErrorMsg(err instanceof Error ? err.message : 'Unable to parse scenario input.');
-      }
+      if (err instanceof ScenarioInputError) setErrorMsg(`${err.code}: ${err.message}`);
+      else setErrorMsg(err instanceof Error ? err.message : 'Unable to parse scenario input.');
     }
+  };
+
+  const handleImportAsNew = (): void => {
+    if (!preview?.scenario || !onImportAsNewPlan) return;
+    onImportAsNewPlan(preview.scenario, preview.warnings);
+    onClose();
   };
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
@@ -74,7 +96,8 @@ export function ImportExportModal({
     try {
       const text = await file.text();
       setPastedText(text);
-      processRawInput(text);
+      setErrorMsg(null);
+      setWarnings([]);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to read uploaded file.');
     } finally {
@@ -132,6 +155,9 @@ export function ImportExportModal({
             onChangeText={setPastedText}
             onFileChange={handleFileChange}
             onLoadPasted={() => processRawInput(pastedText)}
+            onImportAsNew={onImportAsNewPlan ? handleImportAsNew : undefined}
+            activePlanName={activePlanName ?? scenario.name}
+            preview={preview}
             csvDefaults={csvDefaults}
             onChangeCsvDefaults={setCsvDefaults}
             errorMsg={errorMsg}

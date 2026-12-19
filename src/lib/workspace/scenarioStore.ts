@@ -1,3 +1,4 @@
+import { savePlanDraft } from './planDraftStore';
 import { z } from 'zod';
 import { SCENARIO_PRESETS } from '../../data/presets';
 import {
@@ -42,6 +43,20 @@ export const SavedPlanSchema: z.ZodType<SavedPlan> = z.object({
 });
 
 const SavedPlanListSchema = z.array(SavedPlanSchema);
+const RecoverablePlanEntrySchema = z.object({
+  id: z.string().trim().min(1).max(64),
+  scenario: z.object({
+    name: z.string(),
+    budget: z.number(),
+    slots: z.array(z.unknown()),
+    venues: z.array(z.unknown()),
+    events: z.array(z.unknown()),
+    volunteers: z.array(z.unknown()),
+    operatingCosts: z.record(z.string(), z.unknown()),
+    updates: z.array(z.unknown()),
+  }),
+  updatedAt: z.string().min(1).max(64).optional(),
+});
 
 function storageKeyFor(userId: string): string {
   return `${PLANS_KEY_PREFIX}${userId}`;
@@ -85,23 +100,55 @@ export function saveUserPlans(userId: string, plans: readonly SavedPlan[]): void
   }
 }
 
-export function loadUserPlans(userId: string): SavedPlan[] {
-  if (typeof window === 'undefined') return buildStarterPlans();
+export function readStoredUserPlansRaw(userId: string): SavedPlan[] | null {
+  if (typeof window === 'undefined') return null;
+  const raw = window.localStorage.getItem(storageKeyFor(userId));
+  if (raw === null) return null;
   try {
-    const raw = window.localStorage.getItem(storageKeyFor(userId));
-    if (raw) {
-      const parsedJson = JSON.parse(raw) as unknown;
-      const validated = SavedPlanListSchema.safeParse(parsedJson);
-      if (validated.success && validated.data.length > 0) {
-        return validated.data;
+    const parsedJson = JSON.parse(raw) as unknown;
+    const whole = SavedPlanListSchema.safeParse(parsedJson);
+    if (whole.success) return whole.data;
+    if (!Array.isArray(parsedJson)) return [];
+    const valid: SavedPlan[] = [];
+    for (const item of parsedJson) {
+      const checked = SavedPlanSchema.safeParse(item);
+      if (checked.success) {
+        valid.push(checked.data);
+        continue;
+      }
+      const recoverable = RecoverablePlanEntrySchema.safeParse(item);
+      if (recoverable.success) {
+        savePlanDraft(userId, {
+          planId: recoverable.data.id,
+          scenario: recoverable.data.scenario as unknown as Scenario,
+          issues: checked.error.issues.map((iss) => `${iss.path.join('.') || 'scenario'}: ${iss.message}`),
+          updatedAt: recoverable.data.updatedAt ?? new Date().toISOString(),
+        });
       }
     }
+    return valid;
   } catch {
-    // Fall through to re-seed clean defaults on corrupt storage.
+    return [];
   }
-  const seeded = buildStarterPlans();
-  saveUserPlans(userId, seeded);
-  return seeded;
+}
+
+export function loadUserPlans(userId: string): SavedPlan[] {
+  if (typeof window === 'undefined') return buildStarterPlans();
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(storageKeyFor(userId));
+  } catch {
+    return buildStarterPlans();
+  }
+  if (raw === null) {
+    const seeded = buildStarterPlans();
+    saveUserPlans(userId, seeded);
+    return seeded;
+  }
+  const validPlans = readStoredUserPlansRaw(userId) ?? [];
+  if (validPlans.length > 0) return validPlans;
+  // Never overwrite the raw localStorage key when every stored item failed validation.
+  return buildStarterPlans();
 }
 
 export function createPlanFromWizard(input: CreatePlanInput): SavedPlan {

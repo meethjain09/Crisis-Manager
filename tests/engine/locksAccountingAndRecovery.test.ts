@@ -116,10 +116,7 @@ describe('Prompt 18: running locks, historical immutability, accounting & recove
         { id: 'U2', type: 'COST_CHANGE', atSlotId: 'S2', eventId: 'X', baseCost: 9000 },
       ],
     });
-    const reduced = s.updates.reduce(
-      (w, u) => applyUpdateToWorldState(w, u),
-      createInitialWorldState(s),
-    );
+    const reduced = s.updates.reduce(applyUpdateToWorldState, createInitialWorldState(s));
     expect(reduced.events.get('X')?.expectedAttendance).toBe(200);
     expect(reduced.events.get('X')?.baseCost).toBe(1000);
 
@@ -268,5 +265,30 @@ describe('Prompt 18: running locks, historical immutability, accounting & recove
     expect(exchange.final.assignments.filter((a) => a.status !== 'cancelled').length).toBe(3);
     expect(exchange.final.totalSpend).toBe(5000);
     expect(exchange.final.validation.valid).toBe(true);
+  });
+
+  it('7. solves 120-event (4x scaled default-scenario) under 250ms with valid final snapshot', () => {
+    const base = JSON.parse(readFileSync(resolve('samples/default-scenario.json'), 'utf8')) as Scenario;
+    const copies = [0, 1, 2, 3];
+    const sfx = (c: number) => (c === 0 ? '' : `_C${c}`);
+    const scaled: Scenario = {
+      ...base,
+      name: `${base.name} (4x)`,
+      budget: base.budget * 4,
+      operatingCosts: { ...base.operatingCosts, fixedOverhead: base.operatingCosts.fixedOverhead * 4 },
+      venues: copies.flatMap((c) => base.venues.map((v) => ({ ...v, id: `${v.id}${sfx(c)}`, closedSlotIds: [...v.closedSlotIds] }))),
+      volunteers: copies.flatMap((c) => base.volunteers.map((v) => ({ ...v, id: `${v.id}${sfx(c)}`, availableSlotIds: [...v.availableSlotIds] }))),
+      events: copies.flatMap((c) => base.events.map((e) => ({
+        ...e, id: `${e.id}${sfx(c)}`,
+        speakerId: e.speakerId ? `${e.speakerId}${sfx(c)}` : undefined,
+        scheduledVenueId: e.scheduledVenueId ? `${e.scheduledVenueId}${sfx(c)}` : undefined,
+      }))),
+    };
+    const t0 = performance.now();
+    const res = solveScenario(scaled);
+    const elapsedMs = performance.now() - t0;
+    expect(res.final.assignments).toHaveLength(120);
+    expect(res.final.validation.valid).toBe(true);
+    expect(elapsedMs).toBeLessThan(250);
   });
 });
