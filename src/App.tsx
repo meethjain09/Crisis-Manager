@@ -238,7 +238,7 @@ export default function App() {
       </main>
 
       <div aria-live="polite" className="sr-only">
-        Showing step {clampedStep} of {maxStep}: {activeSnapshot.updateSummary}. Status {activeSnapshot.validation.valid ? 'valid' : 'invalid'}, score {activeSnapshot.score.total} out of 100.
+        Showing step {clampedStep} of {maxStep}: {activeSnapshot.updateSummary}. Status {activeSnapshot.validation.valid ? 'valid' : 'invalid'} ({activeSnapshot.validation.violations.length} violations).
       </div>
 
       <ValidationModal open={validationOpen} snapshot={activeSnapshot} onClose={() => setValidationOpen(false)} />

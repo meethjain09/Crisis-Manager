@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
+import { MAX_BRIEFING_SUMMARY_LENGTH } from '../../src/engine/defaults.js';
 import { sanitizeText } from '../../src/engine/sanitize.js';
 import { callAiJsonWithFailover } from '../_lib/aiProviders.js';
 import { parseServerEnv, type ServerEnv } from '../_lib/env.js';
@@ -35,7 +36,7 @@ export function createBriefingHandler(deps: BriefingHandlerDeps = {}) {
       (() => {
         if (!defaultLimiter) {
           const env = resolvedEnv ?? parseServerEnv();
-          defaultLimiter = new SlidingWindowRateLimiter(env.rateLimitMax, env.rateLimitWindowMs);
+          defaultLimiter = new SlidingWindowRateLimiter(env.rateLimitMax, env.rateLimitWindowMs, env.rateLimitMaxEntries);
         }
         return defaultLimiter;
       })();
@@ -71,7 +72,7 @@ export function createBriefingHandler(deps: BriefingHandlerDeps = {}) {
           requestId,
           provider: result.provider,
           cached: result.cached,
-          summary: sanitizeText(result.data.summary, 360),
+          summary: sanitizeText(result.data.summary, MAX_BRIEFING_SUMMARY_LENGTH),
         });
       },
     );

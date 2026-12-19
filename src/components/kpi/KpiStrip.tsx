@@ -1,4 +1,4 @@
-import type { Snapshot } from '../../engine';
+import { BUDGET_WARN_RATIO, type Snapshot } from '../../engine';
 import { formatInr, formatSignedInr } from '../../lib/format';
 
 interface KpiStripProps {
@@ -12,7 +12,7 @@ export function KpiStrip({ snapshot, onJumpToVolunteers, onOpenValidation }: Kpi
   const overBudget = snapshot.totalSpend > snapshot.budget;
   const barColor = overBudget
     ? 'bg-rose-600'
-    : budgetRatio > 90
+    : budgetRatio > BUDGET_WARN_RATIO
       ? 'bg-amber-500'
       : 'bg-emerald-600';
 
@@ -30,7 +30,8 @@ export function KpiStrip({ snapshot, onJumpToVolunteers, onOpenValidation }: Kpi
       ? ((Reflect.get(snapshot.unassignedBySlot, snapshot.clockSlotId) as string[] | undefined)?.length ?? 0)
       : (slotIdleCounts.length > 0 ? Math.max(...slotIdleCounts) : 0);
 
-  const { impact, validation, score } = snapshot;
+  const { impact, validation } = snapshot;
+  const violationCount = validation.violations.length;
 
   return (
     <section
@@ -109,7 +110,7 @@ export function KpiStrip({ snapshot, onJumpToVolunteers, onOpenValidation }: Kpi
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-            Feasibility &amp; Score
+            Schedule Health
           </span>
           <span
             className={`text-xs font-bold ${
@@ -122,10 +123,12 @@ export function KpiStrip({ snapshot, onJumpToVolunteers, onOpenValidation }: Kpi
           </span>
         </div>
         <div className="mt-1 text-base font-bold text-slate-900 dark:text-slate-50">
-          {score.total} / 100 pts
+          {validation.valid
+            ? '0 violations'
+            : `${violationCount} issue${violationCount === 1 ? '' : 's'}`}
         </div>
         <div className="mt-1 text-xs text-slate-700 dark:text-slate-300 underline decoration-dotted">
-          Click for breakdown
+          Click for constraint checks
         </div>
       </button>
     </section>

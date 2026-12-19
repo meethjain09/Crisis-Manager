@@ -101,14 +101,6 @@ function buildSnapshot(
       priorityScoreDelta: 0,
     },
     validation: { valid: true, violations: [] },
-    score: {
-      completedEvents: 0,
-      budgetEfficiency: 0,
-      resourceAllocation: 0,
-      disruptionAdaptation: 0,
-      consistency: 0,
-      total: 0,
-    },
     ...overrides,
   };
 }

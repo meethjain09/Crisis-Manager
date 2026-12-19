@@ -1,5 +1,5 @@
 import type { ChangeEvent } from 'react';
-import { generateSampleScenarioCsvTemplate } from '../../engine';
+import { generateSampleScenarioCsvTemplate, type CsvImportDefaults } from '../../engine';
 import { downloadTextFile } from '../../lib/csv';
 
 interface ImportTabPanelProps {
@@ -7,8 +7,18 @@ interface ImportTabPanelProps {
   onChangeText: (value: string) => void;
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => Promise<void>;
   onLoadPasted: () => void;
+  csvDefaults: CsvImportDefaults;
+  onChangeCsvDefaults: (next: CsvImportDefaults) => void;
   errorMsg: string | null;
   warnings: readonly string[];
+}
+
+const DEFAULT_INPUT_CLASS =
+  'w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs text-slate-900 dark:text-slate-100';
+
+function parseMinInt(raw: string, min: number, fallback: number): number {
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) ? Math.max(min, parsed) : fallback;
 }
 
 export function ImportTabPanel({
@@ -16,6 +26,8 @@ export function ImportTabPanel({
   onChangeText,
   onFileChange,
   onLoadPasted,
+  csvDefaults,
+  onChangeCsvDefaults,
   errorMsg,
   warnings,
 }: ImportTabPanelProps) {
@@ -63,6 +75,66 @@ export function ImportTabPanel({
           Load Sample CSV Into Editor
         </button>
       </div>
+
+      <details className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-2.5 text-xs">
+        <summary className="cursor-pointer font-semibold text-slate-800 dark:text-slate-200">
+          CSV Fallback Defaults (used if CSV omits budget/costs)
+        </summary>
+        <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label htmlFor="csv-default-budget" className="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-0.5">
+              Budget (INR)
+            </label>
+            <input
+              id="csv-default-budget"
+              type="number"
+              min={0}
+              value={csvDefaults.budget}
+              onChange={(e) => onChangeCsvDefaults({ ...csvDefaults, budget: parseMinInt(e.target.value, 0, csvDefaults.budget) })}
+              className={DEFAULT_INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label htmlFor="csv-default-vol-cost" className="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-0.5">
+              Volunteer Cost/Slot
+            </label>
+            <input
+              id="csv-default-vol-cost"
+              type="number"
+              min={0}
+              value={csvDefaults.volunteerCostPerSlot}
+              onChange={(e) => onChangeCsvDefaults({ ...csvDefaults, volunteerCostPerSlot: parseMinInt(e.target.value, 0, csvDefaults.volunteerCostPerSlot) })}
+              className={DEFAULT_INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label htmlFor="csv-default-overhead" className="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-0.5">
+              Fixed Overhead
+            </label>
+            <input
+              id="csv-default-overhead"
+              type="number"
+              min={0}
+              value={csvDefaults.fixedOverhead}
+              onChange={(e) => onChangeCsvDefaults({ ...csvDefaults, fixedOverhead: parseMinInt(e.target.value, 0, csvDefaults.fixedOverhead) })}
+              className={DEFAULT_INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label htmlFor="csv-default-capacity" className="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-0.5">
+              Default Room Capacity
+            </label>
+            <input
+              id="csv-default-capacity"
+              type="number"
+              min={1}
+              value={csvDefaults.defaultVenueCapacity}
+              onChange={(e) => onChangeCsvDefaults({ ...csvDefaults, defaultVenueCapacity: parseMinInt(e.target.value, 1, csvDefaults.defaultVenueCapacity) })}
+              className={DEFAULT_INPUT_CLASS}
+            />
+          </div>
+        </div>
+      </details>
 
       <div>
         <label

@@ -1,4 +1,5 @@
 import { parseCsvToRawScenario } from './csvImport.js';
+import { DEFAULT_SLOT_END, DEFAULT_SLOT_START, type CsvImportDefaults } from './defaults.js';
 import {
   asNumber,
   asStringArray,
@@ -16,7 +17,10 @@ import type { Scenario } from './types.js';
 
 export { parseInrAmount } from './normalizeHelpers.js';
 
-export function normalizeScenarioInput(rawInput: unknown): { scenario: Scenario; warnings: string[] } {
+export function normalizeScenarioInput(
+  rawInput: unknown,
+  csvDefaults?: Partial<CsvImportDefaults>,
+): { scenario: Scenario; warnings: string[] } {
   let root: unknown = rawInput;
   const warnings: string[] = [];
   if (typeof rawInput === 'string') {
@@ -29,7 +33,7 @@ export function normalizeScenarioInput(rawInput: unknown): { scenario: Scenario;
         throw new ScenarioInputError('PARSE_ERROR', `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`);
       }
     } else {
-      const csvParsed = parseCsvToRawScenario(rawInput);
+      const csvParsed = parseCsvToRawScenario(rawInput, csvDefaults);
       root = csvParsed.rawScenario;
       warnings.push(...csvParsed.warnings);
     }
@@ -66,8 +70,8 @@ export function normalizeScenarioInput(rawInput: unknown): { scenario: Scenario;
       id,
       index: indexVal ?? idx,
       day: asNumber(readProp(item, 'day').value) ?? 1,
-      start: typeof readProp(item, 'start').value === 'string' ? readProp(item, 'start').value : '09:00',
-      end: typeof readProp(item, 'end').value === 'string' ? readProp(item, 'end').value : '10:00',
+      start: typeof readProp(item, 'start').value === 'string' ? readProp(item, 'start').value : DEFAULT_SLOT_START,
+      end: typeof readProp(item, 'end').value === 'string' ? readProp(item, 'end').value : DEFAULT_SLOT_END,
     };
     const label = readProp(item, 'label').value;
     if (typeof label === 'string' && label.trim()) Reflect.set(slotOut, 'label', sanitizeText(label, 80));

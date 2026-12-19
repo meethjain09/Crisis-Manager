@@ -22,13 +22,7 @@ export interface Venue {
   closedSlotIds: SlotId[];  // initially unavailable slots
 }
 
-export type EventCategory =
-  | 'keynote'
-  | 'workshop'
-  | 'competition'
-  | 'cultural'
-  | 'talk'
-  | 'other';
+export type EventCategory = 'keynote' | 'workshop' | 'competition' | 'cultural' | 'talk' | 'other';
 
 export interface FestEvent {
   id: EventId;
@@ -276,15 +270,6 @@ export interface ValidationResult {
   violations: Violation[];
 }
 
-export interface RubricScore {
-  completedEvents: number;       // 0..30
-  budgetEfficiency: number;      // 0..20
-  resourceAllocation: number;    // 0..20
-  disruptionAdaptation: number;  // 0..20
-  consistency: number;           // 0..10
-  total: number;                 // 0..100
-}
-
 export interface Snapshot {
   step: number;                  // 0 = starting plan, k = after k-th update
   updateId: UpdateId | null;
@@ -301,7 +286,6 @@ export interface Snapshot {
   changeLog: ChangeLogEntry[];
   impact: Impact;
   validation: ValidationResult;
-  score: RubricScore;
 }
 
 export interface SolveResult {

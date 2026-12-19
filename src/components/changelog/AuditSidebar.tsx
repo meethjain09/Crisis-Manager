@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { ChangeLogEntry, Placement, Snapshot } from '../../engine';
-import { requestCrisisBriefing, type AiProviderUsed } from '../../lib/apiClient';
+import { formatProviderLabel, requestCrisisBriefing, type AiProviderUsed } from '../../lib/apiClient';
 import { formatInr, getActionBadgeClass } from '../../lib/format';
 
 interface AuditSidebarProps {
@@ -110,11 +110,7 @@ export function AuditSidebar({
           {briefing && briefing.step === activeSnapshot.step ? (
             <div className="mt-1.5 rounded-md border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/40 p-2 text-[11px] text-slate-900 dark:text-slate-100">
               <div className="mb-0.5 text-[10px] font-semibold text-blue-900 dark:text-blue-300">
-                {briefing.provider === 'gemini'
-                  ? 'Gemini'
-                  : briefing.provider === 'nvidia-nim'
-                    ? 'NVIDIA NIM'
-                    : 'Deterministic'}
+                {formatProviderLabel(briefing.provider)}
               </div>
               <p className="leading-snug">{briefing.text}</p>
             </div>

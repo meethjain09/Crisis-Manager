@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { sanitizeText, UpdateSchema, type Scenario, type Snapshot, type Update } from '../engine';
+import {
+  MAX_BRIEFING_SUMMARY_LENGTH,
+  MAX_PARSE_TEXT_LENGTH,
+  sanitizeText,
+  UpdateSchema,
+  type Scenario,
+  type Snapshot,
+  type Update,
+} from '../engine';
 
 export type AiProviderUsed = 'gemini' | 'nvidia-nim' | 'local-fallback';
 
@@ -60,7 +68,7 @@ export async function requestParsedDisruptions(
     const res = await fetch('/api/ai/parse-disruption', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: sanitizeText(text, 400), context }),
+      body: JSON.stringify({ text: sanitizeText(text, MAX_PARSE_TEXT_LENGTH), context }),
     });
     if (!res.ok) {
       return { ok: false, provider: 'local-fallback', cached: false, updates: [], error: `Server returned HTTP ${res.status}` };
@@ -90,23 +98,29 @@ export async function requestParsedDisruptions(
 export async function requestCrisisBriefing(
   snapshot: Snapshot,
 ): Promise<{ provider: AiProviderUsed; cached: boolean; summary: string }> {
+  const cancelledEvents = snapshot.assignments.filter((a) => a.status === 'cancelled').length;
+  const activeEvents = snapshot.assignments.length - cancelledEvents;
   const payload = {
     step: snapshot.step,
-    updateSummary: sanitizeText(snapshot.updateSummary, 360) || 'Step 0',
+    updateSummary: sanitizeText(snapshot.updateSummary, MAX_BRIEFING_SUMMARY_LENGTH) || 'Step 0',
     budgetBefore: snapshot.impact.budgetBefore,
     budgetAfter: snapshot.budget,
     totalSpend: snapshot.totalSpend,
     remainingFunds: snapshot.remainingFunds,
+    activeEvents,
+    cancelledEvents,
     eventsMoved: snapshot.impact.eventsMoved,
     eventsCancelledNow: snapshot.impact.eventsCancelledNow,
     eventsReinstated: snapshot.impact.eventsReinstated,
-    scoreTotal: snapshot.score.total,
     valid: snapshot.validation.valid,
   };
 
   const localFallback = (): string => {
     const validity = payload.valid ? 'all hard constraints pass' : 'violations remain';
-    return `Step ${payload.step} (${payload.updateSummary}) spends INR ${payload.totalSpend.toLocaleString('en-IN')} of INR ${payload.budgetAfter.toLocaleString('en-IN')} (INR ${payload.remainingFunds.toLocaleString('en-IN')} left); ${payload.eventsMoved} moved, ${payload.eventsCancelledNow} cancelled, ${validity} at ${payload.scoreTotal}/100.`;
+    return sanitizeText(
+      `Step ${payload.step} (${payload.updateSummary}) spends INR ${payload.totalSpend.toLocaleString('en-IN')} of INR ${payload.budgetAfter.toLocaleString('en-IN')} (INR ${payload.remainingFunds.toLocaleString('en-IN')} left), ${payload.activeEvents} active / ${payload.cancelledEvents} cancelled, ${payload.eventsMoved} moved, ${payload.eventsCancelledNow} newly cancelled; ${validity}.`,
+      MAX_BRIEFING_SUMMARY_LENGTH,
+    );
   };
 
   try {
@@ -126,7 +140,7 @@ export async function requestCrisisBriefing(
     return {
       provider: parsed.data.provider,
       cached: parsed.data.cached,
-      summary: sanitizeText(parsed.data.summary, 360),
+      summary: sanitizeText(parsed.data.summary, MAX_BRIEFING_SUMMARY_LENGTH),
     };
   } catch {
     return { provider: 'local-fallback', cached: false, summary: localFallback() };

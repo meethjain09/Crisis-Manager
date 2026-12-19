@@ -1,7 +1,13 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import {
-  assertSafeUploadPayload, normalizeScenarioInput, ScenarioInputError,
-  type Scenario, type Snapshot, type SolveResult, type WorldState,
+  DEFAULT_CSV_IMPORT_DEFAULTS,
+  normalizeScenarioInput,
+  ScenarioInputError,
+  type CsvImportDefaults,
+  type Scenario,
+  type Snapshot,
+  type SolveResult,
+  type WorldState,
 } from '../../engine';
 import {
   downloadTextFile, exportChangeLogToCsv, exportScheduleToCsv, exportSolveResultToJson,
@@ -32,6 +38,7 @@ export function ImportExportModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [exportedNote, setExportedNote] = useState<string | null>(null);
+  const [csvDefaults, setCsvDefaults] = useState<CsvImportDefaults>({ ...DEFAULT_CSV_IMPORT_DEFAULTS });
 
   useEffect(() => {
     if (!open) return;
@@ -48,8 +55,7 @@ export function ImportExportModal({
     setErrorMsg(null);
     setWarnings([]);
     try {
-      assertSafeUploadPayload(rawText);
-      const normalized = normalizeScenarioInput(rawText);
+      const normalized = normalizeScenarioInput(rawText, csvDefaults);
       setWarnings(normalized.warnings);
       onImportScenario(normalized.scenario, normalized.warnings);
       if (normalized.warnings.length === 0) onClose();
@@ -126,6 +132,8 @@ export function ImportExportModal({
             onChangeText={setPastedText}
             onFileChange={handleFileChange}
             onLoadPasted={() => processRawInput(pastedText)}
+            csvDefaults={csvDefaults}
+            onChangeCsvDefaults={setCsvDefaults}
             errorMsg={errorMsg}
             warnings={warnings}
           />

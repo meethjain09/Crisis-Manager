@@ -1,10 +1,13 @@
 import { parseFlatEventsCsv } from './csvFlatFormat.js';
+import {
+  DEFAULT_CSV_IMPORT_DEFAULTS,
+  DEFAULT_MAX_TEXT_LENGTH,
+  MAX_CSV_COLS,
+  MAX_CSV_ROWS,
+  type CsvImportDefaults,
+} from './defaults.js';
 import { parseInrAmount } from './normalizeHelpers.js';
 import { assertSafeUploadPayload, sanitizeText, ScenarioInputError } from './sanitize.js';
-
-const MAX_CSV_ROWS = 600;
-const MAX_CSV_COLS = 32;
-const DEFAULT_BUDGET = 500_000;
 
 function stripFormulaEscape(cell: string): string {
   if (cell.length >= 2 && cell.charAt(0) === "'") {
@@ -17,7 +20,7 @@ function stripFormulaEscape(cell: string): string {
 }
 
 function cleanCell(raw: string): string {
-  return sanitizeText(stripFormulaEscape(raw.trim()), 240);
+  return sanitizeText(stripFormulaEscape(raw.trim()), DEFAULT_MAX_TEXT_LENGTH);
 }
 
 function splitPipeList(raw: string): string[] {
@@ -86,13 +89,16 @@ function tokenizeCsvRows(rawCsv: string): string[][] {
   return rows;
 }
 
-function parseFormatA(rows: readonly string[][]): { rawScenario: Record<string, unknown>; warnings: string[] } {
+function parseFormatA(
+  rows: readonly string[][],
+  defaults: Readonly<CsvImportDefaults>,
+): { rawScenario: Record<string, unknown>; warnings: string[] } {
   const warnings: string[] = [];
   let name = 'Imported CSV Scenario';
   let budget: number | undefined;
   let totalAttendees: number | undefined;
-  let volunteerCostPerSlot = 0;
-  let fixedOverhead = 0;
+  let volunteerCostPerSlot = defaults.volunteerCostPerSlot;
+  let fixedOverhead = defaults.fixedOverhead;
   const slots: Record<string, unknown>[] = [];
   const venues: Record<string, unknown>[] = [];
   const volunteers: Record<string, unknown>[] = [];
@@ -110,23 +116,23 @@ function parseFormatA(rows: readonly string[][]): { rawScenario: Record<string, 
       if (id) name = id;
       if (col3) budget = parseInrAmount(col3);
       if (col4) totalAttendees = parseInrAmount(col4);
-      if (col5) volunteerCostPerSlot = parseInrAmount(col5) ?? 0;
-      if (col6) fixedOverhead = parseInrAmount(col6) ?? 0;
+      if (col5) volunteerCostPerSlot = parseInrAmount(col5) ?? defaults.volunteerCostPerSlot;
+      if (col6) fixedOverhead = parseInrAmount(col6) ?? defaults.fixedOverhead;
     } else if (kind === 'SLOT') {
       slots.push({
         id: id || `S${slots.length + 1}`,
         index: slots.length,
         day: Math.max(1, parseInrAmount(col3) ?? 1),
-        start: col4 || '09:00',
-        end: col5 || '11:00',
+        start: col4 || defaults.slotStart,
+        end: col5 || defaults.slotEnd,
         ...(col6 ? { label: col6 } : {}),
       });
     } else if (kind === 'VENUE') {
       venues.push({
         id: id || `V${venues.length + 1}`,
         name: col3 || id || `Venue ${venues.length + 1}`,
-        capacity: parseInrAmount(col4) ?? 100,
-        costPerSlot: parseInrAmount(col5) ?? 0,
+        capacity: parseInrAmount(col4) ?? defaults.defaultVenueCapacity,
+        costPerSlot: parseInrAmount(col5) ?? defaults.defaultVenueCostPerSlot,
         closedSlotIds: splitPipeList(col6),
       });
     } else if (kind === 'VOLUNTEER') {
@@ -191,7 +197,7 @@ function parseFormatA(rows: readonly string[][]): { rawScenario: Record<string, 
   const rawScenario: Record<string, unknown> = {
     name,
     currency: 'INR',
-    budget: budget ?? DEFAULT_BUDGET,
+    budget: budget ?? defaults.budget,
     slots,
     venues,
     events,
@@ -203,16 +209,20 @@ function parseFormatA(rows: readonly string[][]): { rawScenario: Record<string, 
   return { rawScenario, warnings };
 }
 
-export function parseCsvToRawScenario(rawCsv: string): { rawScenario: Record<string, unknown>; warnings: string[] } {
+export function parseCsvToRawScenario(
+  rawCsv: string,
+  overrides?: Partial<CsvImportDefaults>,
+): { rawScenario: Record<string, unknown>; warnings: string[] } {
+  const defaults: Readonly<CsvImportDefaults> = { ...DEFAULT_CSV_IMPORT_DEFAULTS, ...overrides };
   const rows = tokenizeCsvRows(rawCsv);
   if (rows.length < 2) {
     throw new ScenarioInputError('SCHEMA_INVALID', 'CSV must contain a header row and at least one data row');
   }
   const firstCol = ((rows.at(0) ?? []).at(0) ?? '').toLowerCase();
   if (firstCol === 'record_type' || firstCol === 'section' || firstCol === 'type') {
-    return parseFormatA(rows);
+    return parseFormatA(rows, defaults);
   }
-  return parseFlatEventsCsv(rows);
+  return parseFlatEventsCsv(rows, defaults);
 }
 
 export function generateSampleScenarioCsvTemplate(): string {

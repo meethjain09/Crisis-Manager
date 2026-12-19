@@ -1,3 +1,7 @@
+import { DEFAULT_MAX_TEXT_LENGTH, MAX_UPLOAD_BYTES } from './defaults.js';
+
+export { DEFAULT_MAX_TEXT_LENGTH, MAX_UPLOAD_BYTES } from './defaults.js';
+
 export type ScenarioInputErrorCode =
   | 'EMPTY_INPUT'
   | 'PAYLOAD_TOO_LARGE'
@@ -15,8 +19,6 @@ export class ScenarioInputError extends Error {
   }
 }
 
-export const MAX_UPLOAD_BYTES = 1_048_576;
-export const DEFAULT_MAX_TEXT_LENGTH = 240;
 const SANITIZE_INPUT_SLACK = 128;
 
 const DISGUISED_MARKUP_PREFIXES = [

@@ -50,6 +50,7 @@ function baseEnv(overrides: Partial<ServerEnv> = {}): ServerEnv {
     strictAuthLockdown: false,
     rateLimitMax: 60,
     rateLimitWindowMs: 60_000,
+    rateLimitMaxEntries: 2_000,
     allowedOrigins: ['https://crisis.example.com'],
     apiBearerToken: undefined,
     geminiApiKey: undefined,

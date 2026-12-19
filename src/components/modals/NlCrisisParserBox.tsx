@@ -17,6 +17,15 @@ export function NlCrisisParserBox({ scenario, onApplyUpdates }: NlCrisisParserBo
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Update[]>([]);
   const [provider, setProvider] = useState<AiProviderUsed | null>(null);
+  const v1 = scenario.venues.at(0)?.id;
+  const v2 = scenario.venues.at(1)?.id;
+  const s1 = scenario.slots.at(0)?.id;
+  const placeholderText =
+    v1 && v2 && s1
+      ? `e.g. Close ${v1} and ${v2} at ${s1} and drop budget by 30%`
+      : v1 && s1
+        ? `e.g. Close ${v1} at ${s1} and drop budget by 20%`
+        : 'e.g. Close a venue at the next slot and drop budget by 20%';
 
   const handleParse = async (): Promise<void> => {
     const trimmed = text.trim();
@@ -63,7 +72,7 @@ export function NlCrisisParserBox({ scenario, onApplyUpdates }: NlCrisisParserBo
           type="text"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="e.g. Close V04 and V07 at D2S1 and drop budget by 30%"
+          placeholder={placeholderText}
           className="flex-1 min-w-[200px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
         />
         <button

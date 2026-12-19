@@ -22,7 +22,6 @@ describe('buildInitialPlan', () => {
       const { snapshot } = buildInitialPlan(scenario);
       expect(snapshot.validation.valid).toBe(true);
       expect(snapshot.assignments.filter((a) => a.status === 'cancelled')).toHaveLength(0);
-      expect(snapshot.score.total).toBeGreaterThanOrEqual(97);
       for (const ev of scenario.events) {
         const assignment = snapshot.assignments.find((a) => a.eventId === ev.id);
         expect(assignment?.slotId).toBe(ev.scheduledSlotId);

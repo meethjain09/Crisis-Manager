@@ -59,14 +59,15 @@ describe('App requirements, accessibility, and Light/Dark theme', () => {
     expect(document.body.textContent ?? '').toContain('V_120');
   });
 
-  it('4. opens ValidationModal with 100-point rubric and closes on Escape', () => {
+  it('4. opens ValidationModal with hard constraint checks and closes on Escape', () => {
     render(<App />);
-    const scoreBtn = screen.getByRole('button', { name: /Feasibility & Score/i });
-    fireEvent.click(scoreBtn);
+    const healthBtn = screen.getByRole('button', { name: /Schedule Health/i });
+    fireEvent.click(healthBtn);
 
     const dialog = screen.getByRole('dialog');
-    expect(dialog.textContent ?? '').toContain('100-Point Case Rubric Breakdown');
-    expect(dialog.textContent ?? '').toContain('Completed Events');
+    expect(dialog.textContent ?? '').toContain('Hard Constraint Verification');
+    expect(dialog.textContent ?? '').toContain('Venue Capacities');
+    expect(dialog.textContent ?? '').not.toContain('100-Point');
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();

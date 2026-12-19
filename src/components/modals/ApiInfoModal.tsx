@@ -31,8 +31,9 @@ export function ApiInfoModal({ open, onClose }: ApiInfoModalProps) {
 
   if (!open) return null;
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
-  const curlSnippet = `curl -X POST "${origin}/api/solve" -H "Content-Type: application/json" -d @samples/demo-case.json`;
+  const origin = typeof window !== 'undefined' ? window.location.origin : '<YOUR_DEPLOYED_URL>';
+  const inlineBody = '{"name":"Mini Fest","budget":100000,"slots":[{"id":"S1","index":0,"day":1,"start":"09:00","end":"11:00"}],"venues":[{"id":"V1","name":"Main Hall","capacity":220,"costPerSlot":8000,"closedSlotIds":[]}],"events":[{"id":"E1","name":"AI Workshop","category":"workshop","priority":9,"expectedAttendance":200,"durationSlots":1,"minVolunteers":1,"baseCost":15000}],"volunteers":[{"id":"VOL1","name":"Asha","availableSlotIds":["S1"]}],"operatingCosts":{"volunteerCostPerSlot":250,"fixedOverhead":5000},"updates":[]}';
+  const curlSnippet = `curl -X POST "${origin}/api/solve" -H "Content-Type: application/json" -d '${inlineBody}'`;
 
   const handleCopy = async (): Promise<void> => {
     setCopyError(null);

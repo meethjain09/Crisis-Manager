@@ -3,23 +3,12 @@ import { buildInitialPlan } from './planner.js';
 import { isResourceFree } from './plannerBudget.js';
 import { bookActiveAssignment, setCancelledAssignment, type CausalNote, type StepContext } from './repairState.js';
 import { runStepRepair } from './repair.js';
-import { computeRubricScore } from './scorer.js';
 import { isSlotBeforeClock } from './slots.js';
 import { createVolunteerUsage } from './staffing.js';
 import { validateSnapshot } from './validator.js';
 import { getFrozenExpectedStatus } from './validatorConsistency.js';
 import { applyUpdateToWorldState, computeUnassignedVolunteers, describeUpdate, type WorldState } from './worldState.js';
-import type {
-  Assignment,
-  ChangeAction,
-  ChangeLogEntry,
-  FestEvent,
-  Placement,
-  Scenario,
-  Snapshot,
-  SolveResult,
-  Update,
-} from './types.js';
+import type { Assignment, ChangeAction, ChangeLogEntry, EventId, FestEvent, Placement, Scenario, Snapshot, SolveResult, Update } from './types.js';
 
 function placementOf(assignment: Assignment): Placement | null {
   if (assignment.status === 'cancelled') return null;
@@ -117,8 +106,8 @@ function servedTotals(world: WorldState, assignments: readonly Assignment[]): { 
 function processSingleUpdate(
   prevWorld: WorldState,
   prevSnap: Snapshot,
-  step0Snap: Snapshot,
   update: Update,
+  lastCancelCauseByEvent: Map<EventId, CausalNote>,
 ): { world: WorldState; snapshot: Snapshot } {
   const nextWorld = applyUpdateToWorldState(prevWorld, update);
   const prevByEvent = new Map(prevSnap.assignments.map((a) => [a.eventId, a]));
@@ -166,7 +155,8 @@ function processSingleUpdate(
           reason: isSpeaker ? `Speaker ${event.speakerId ?? ''} cancelled for ${eventId}` : `Event ${eventId} cancelled by update ${update.id}`,
         });
       } else {
-        setCancelledAssignment(ctx, event, { reasonCode: 'MANUAL_CANCEL', reason: 'Remains cancelled' }, 'cancelled_prev');
+        const cause = lastCancelCauseByEvent.get(eventId) ?? { reasonCode: 'MANUAL_CANCEL', reason: 'Remains cancelled' };
+        setCancelledAssignment(ctx, event, cause, 'cancelled_prev');
       }
       continue;
     }
@@ -176,7 +166,8 @@ function processSingleUpdate(
       continue;
     }
     if (prev.status === 'cancelled') {
-      setCancelledAssignment(ctx, event, { reasonCode: 'OVER_BUDGET', reason: 'Previously cancelled' }, 'cancelled_prev');
+      const cause = lastCancelCauseByEvent.get(eventId) ?? { reasonCode: 'MANUAL_CANCEL', reason: 'Previously cancelled' };
+      setCancelledAssignment(ctx, event, cause, 'cancelled_prev');
       continue;
     }
     const invalidCause = checkPreviousStillValid(ctx, event, prev);
@@ -225,18 +216,14 @@ function processSingleUpdate(
     else curr.disposition = 'unchanged';
 
     assignments.push(curr);
+    if (curr.status !== 'cancelled') lastCancelCauseByEvent.delete(eventId);
     if (changed) {
       const note = ctx.causalNotes.get(eventId);
       const action = classifyAction(prev, curr);
-      changeLog.push({
-        updateId: update.id,
-        eventId,
-        action,
-        from: prev !== undefined ? placementOf(prev) : null,
-        to: placementOf(curr),
-        reasonCode: note?.reasonCode ?? (action === 'cost_updated' ? 'COST_CHANGED' : 'INITIAL_PLAN'),
-        reason: note?.reason ?? `Updated ${eventId} (${action})`,
-      });
+      const reasonCode = note?.reasonCode ?? (action === 'cost_updated' ? 'COST_CHANGED' : 'INITIAL_PLAN');
+      const reason = note?.reason ?? `Updated ${eventId} (${action})`;
+      if (curr.status === 'cancelled') lastCancelCauseByEvent.set(eventId, { reasonCode, reason });
+      changeLog.push({ updateId: update.id, eventId, action, from: prev !== undefined ? placementOf(prev) : null, to: placementOf(curr), reasonCode, reason });
     }
   }
 
@@ -273,20 +260,24 @@ function processSingleUpdate(
       priorityScoreDelta: currTotals.prio - prevTotals.prio,
     },
     validation: { valid: true, violations: [] },
-    score: { completedEvents: 0, budgetEfficiency: 0, resourceAllocation: 0, disruptionAdaptation: 0, consistency: 0, total: 0 },
   };
   snapshot.validation = validateSnapshot(nextWorld, snapshot, prevSnap);
-  snapshot.score = computeRubricScore(nextWorld, snapshot, step0Snap);
   return { world: nextWorld, snapshot };
 }
 
 export function solveScenario(scenario: Scenario): SolveResult {
   const { world: w0, snapshot: snap0 } = buildInitialPlan(scenario);
+  const lastCancelCauseByEvent = new Map<EventId, CausalNote>();
+  for (const entry of snap0.changeLog) {
+    if (entry.action === 'cancelled') {
+      lastCancelCauseByEvent.set(entry.eventId, { reasonCode: entry.reasonCode, reason: entry.reason });
+    }
+  }
   const snapshots: Snapshot[] = [snap0];
   let prevWorld = w0;
   let prevSnap = snap0;
   for (const update of scenario.updates) {
-    const next = processSingleUpdate(prevWorld, prevSnap, snap0, update);
+    const next = processSingleUpdate(prevWorld, prevSnap, update, lastCancelCauseByEvent);
     snapshots.push(next.snapshot);
     prevWorld = next.world;
     prevSnap = next.snapshot;

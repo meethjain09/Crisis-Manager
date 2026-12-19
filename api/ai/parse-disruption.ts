@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
+import { MAX_PARSE_TEXT_LENGTH } from '../../src/engine/defaults.js';
 import { UpdateSchema } from '../../src/engine/schema.js';
 import { callAiJsonWithFailover } from '../_lib/aiProviders.js';
 import { parseServerEnv, type ServerEnv } from '../_lib/env.js';
@@ -13,7 +14,7 @@ import { SlidingWindowRateLimiter } from '../_lib/rateLimit.js';
 import { readJsonObjectBody, runApiPipeline } from '../_lib/security.js';
 
 const ParseRequestSchema = z.object({
-  text: z.string().trim().min(1).max(500),
+  text: z.string().trim().min(1).max(MAX_PARSE_TEXT_LENGTH),
   context: CrisisContextSchema,
 });
 
@@ -44,7 +45,7 @@ export function createParseDisruptionHandler(deps: ParseDisruptionHandlerDeps = 
       (() => {
         if (!defaultLimiter) {
           const env = resolvedEnv ?? parseServerEnv();
-          defaultLimiter = new SlidingWindowRateLimiter(env.rateLimitMax, env.rateLimitWindowMs);
+          defaultLimiter = new SlidingWindowRateLimiter(env.rateLimitMax, env.rateLimitWindowMs, env.rateLimitMaxEntries);
         }
         return defaultLimiter;
       })();

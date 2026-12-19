@@ -5,18 +5,17 @@ interface VolunteersEditorProps {
   onChange: (next: Scenario) => void;
 }
 
-type ShiftPreset = 'all' | 'day1' | 'day2' | 'first_half' | 'second_half';
-
 const CELL_INPUT_CLASS =
   'rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs text-slate-900 dark:text-slate-100';
 
-function slotsForPreset(slots: readonly Slot[], preset: ShiftPreset): string[] {
-  if (preset === 'day1') {
-    const ids = slots.filter((s) => s.day === 1).map((s) => s.id);
-    return ids.length > 0 ? ids : slots.map((s) => s.id);
-  }
-  if (preset === 'day2') {
-    const ids = slots.filter((s) => s.day === 2).map((s) => s.id);
+function getUniqueDays(slots: readonly Slot[]): number[] {
+  return Array.from(new Set(slots.map((s) => s.day))).sort((a, b) => a - b);
+}
+
+function slotsForPreset(slots: readonly Slot[], preset: string): string[] {
+  if (preset.startsWith('day:')) {
+    const dayNum = Number.parseInt(preset.slice(4), 10);
+    const ids = slots.filter((s) => s.day === dayNum).map((s) => s.id);
     return ids.length > 0 ? ids : slots.map((s) => s.id);
   }
   if (preset === 'first_half') {
@@ -34,8 +33,8 @@ function sameIdSet(a: readonly string[], b: readonly string[]): boolean {
   return a.every((id) => setB.has(id));
 }
 
-function detectPreset(slots: readonly Slot[], available: readonly string[]): ShiftPreset | 'custom' {
-  const candidates: readonly ShiftPreset[] = ['all', 'day1', 'day2', 'first_half', 'second_half'];
+function detectPreset(slots: readonly Slot[], days: readonly number[], available: readonly string[]): string {
+  const candidates = ['all', ...days.map((d) => `day:${d}`), 'first_half', 'second_half'];
   for (const preset of candidates) {
     if (sameIdSet(available, slotsForPreset(slots, preset))) return preset;
   }
@@ -71,6 +70,8 @@ function scrubVolunteerFromUpdates(updates: readonly Update[], removedId: string
 }
 
 export function VolunteersEditor({ scenario, onChange }: VolunteersEditorProps) {
+  const uniqueDays = getUniqueDays(scenario.slots);
+
   const handleAdd = (count: number): void => {
     onChange({ ...scenario, volunteers: [...scenario.volunteers, ...makeNewVolunteers(scenario, count)] });
   };
@@ -127,7 +128,7 @@ export function VolunteersEditor({ scenario, onChange }: VolunteersEditorProps) 
           </thead>
           <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
             {scenario.volunteers.map((vol) => {
-              const preset = detectPreset(scenario.slots, vol.availableSlotIds);
+              const preset = detectPreset(scenario.slots, uniqueDays, vol.availableSlotIds);
               return (
                 <tr key={vol.id}>
                   <td className="px-2 py-1.5 font-mono font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
@@ -148,7 +149,7 @@ export function VolunteersEditor({ scenario, onChange }: VolunteersEditorProps) 
                       value={preset}
                       onChange={(e) => {
                         const val = e.target.value;
-                        if (val === 'all' || val === 'day1' || val === 'day2' || val === 'first_half' || val === 'second_half') {
+                        if (val === 'all' || val === 'first_half' || val === 'second_half' || val.startsWith('day:')) {
                           handleUpdate(vol.id, { availableSlotIds: slotsForPreset(scenario.slots, val) });
                         }
                       }}
@@ -156,8 +157,9 @@ export function VolunteersEditor({ scenario, onChange }: VolunteersEditorProps) 
                     >
                       {preset === 'custom' ? <option value="custom">Custom ({vol.availableSlotIds.length})</option> : null}
                       <option value="all">All Slots</option>
-                      <option value="day1">Day 1 Only</option>
-                      <option value="day2">Day 2 Only</option>
+                      {uniqueDays.map((dayNum) => (
+                        <option key={dayNum} value={`day:${dayNum}`}>Day {dayNum} Only</option>
+                      ))}
                       <option value="first_half">First Half</option>
                       <option value="second_half">Second Half</option>
                     </select>

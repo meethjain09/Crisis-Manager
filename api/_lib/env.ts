@@ -6,6 +6,7 @@ export interface ServerEnv {
   strictAuthLockdown: boolean;
   rateLimitMax: number;
   rateLimitWindowMs: number;
+  rateLimitMaxEntries: number;
   allowedOrigins: string[];
   apiBearerToken: string | undefined;
   geminiApiKey: string | undefined;
@@ -15,6 +16,9 @@ export interface ServerEnv {
 const DEFAULT_PORT = 3000;
 const DEFAULT_RATE_LIMIT_MAX = 60;
 const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000;
+const DEFAULT_RATE_LIMIT_MAX_ENTRIES = 2_000;
+const MIN_RATE_LIMIT_ENTRIES = 100;
+const MAX_RATE_LIMIT_ENTRIES = 50_000;
 const MAX_PORT = 65_535;
 const MAX_RATE_LIMIT = 10_000;
 const MIN_WINDOW_MS = 1_000;
@@ -131,6 +135,7 @@ const serverEnvSchema = z.object({
   strictAuthLockdown: strictBooleanSchema,
   rateLimitMax: z.number().int().min(1).max(MAX_RATE_LIMIT),
   rateLimitWindowMs: z.number().int().min(MIN_WINDOW_MS).max(MAX_WINDOW_MS),
+  rateLimitMaxEntries: z.number().int().min(MIN_RATE_LIMIT_ENTRIES).max(MAX_RATE_LIMIT_ENTRIES),
   allowedOrigins: allowedOriginsSchema,
   apiBearerToken: optionalSecretSchema,
   geminiApiKey: optionalSecretSchema,
@@ -158,6 +163,13 @@ export function parseServerEnv(
       DEFAULT_RATE_LIMIT_WINDOW_MS,
       MIN_WINDOW_MS,
       MAX_WINDOW_MS,
+    ),
+    rateLimitMaxEntries: parseBoundedInt(
+      readEnv(rawEnv, 'RATE_LIMIT_MAX_ENTRIES'),
+      'RATE_LIMIT_MAX_ENTRIES',
+      DEFAULT_RATE_LIMIT_MAX_ENTRIES,
+      MIN_RATE_LIMIT_ENTRIES,
+      MAX_RATE_LIMIT_ENTRIES,
     ),
     allowedOrigins: readEnv(rawEnv, 'ALLOWED_ORIGINS'),
     apiBearerToken: readEnv(rawEnv, 'API_BEARER_TOKEN'),

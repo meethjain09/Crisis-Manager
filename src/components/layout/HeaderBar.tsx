@@ -59,10 +59,8 @@ export function HeaderBar({
               id="preset-select"
               value={presetId}
               onChange={(e) => {
-                const value = e.target.value;
-                if (value === 'default' || value === 'demo' || value === 'cascade') {
-                  onSelectPreset(value);
-                }
+                const match = SCENARIO_PRESETS.find((p) => p.id === e.target.value);
+                if (match) onSelectPreset(match.id);
               }}
               className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-medium text-slate-900 dark:text-slate-100 max-w-[260px] sm:max-w-none"
             >

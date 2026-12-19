@@ -1,3 +1,4 @@
+import { bookingKey } from './plannerBudget.js';
 import { getOccupiedSlots, isSlotBeforeClock } from './slots.js';
 import { getFrozenExpectedStatus, validateConsistencyAndLocks } from './validatorConsistency.js';
 import type { WorldState } from './worldState.js';
@@ -231,7 +232,7 @@ export function validateSnapshot(
 
     for (const sId of assignment.slotIds) {
       if (assignment.venueId !== null) {
-        const vKey = `${assignment.venueId}::${sId}`;
+        const vKey = bookingKey(assignment.venueId, sId);
         const existing = venueSlotOwner.get(vKey);
         if (existing) {
           violations.push({
@@ -245,7 +246,7 @@ export function validateSnapshot(
       }
 
       if (event.speakerId !== undefined) {
-        const spKey = `${event.speakerId}::${sId}`;
+        const spKey = bookingKey(event.speakerId, sId);
         const existing = speakerSlotOwner.get(spKey);
         if (existing) {
           violations.push({
@@ -259,7 +260,7 @@ export function validateSnapshot(
       }
 
       for (const volId of assignment.volunteerIds) {
-        const volKey = `${volId}::${sId}`;
+        const volKey = bookingKey(volId, sId);
         const existing = volunteerSlotOwner.get(volKey);
         if (existing && existing !== assignment.eventId) {
           violations.push({

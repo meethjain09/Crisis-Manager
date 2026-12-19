@@ -44,8 +44,8 @@ for (const file of SAMPLE_FILES) {
     const finActive = fin.assignments.filter((a) => a.status !== 'cancelled').length;
     const finCancelled = fin.assignments.length - finActive;
     console.log(
-      `${file.padEnd(24)} | S0: ${s0Active}/${step0.assignments.length} spend=${formatINR(step0.totalSpend)} rem=${formatINR(step0.remainingFunds)} ${step0.validation.valid ? 'VALID' : 'INVALID'} ${step0.score.total}/100` +
-      ` | Final(S${fin.step}): ${finActive} act/${finCancelled} cxl spend=${formatINR(fin.totalSpend)} rem=${formatINR(fin.remainingFunds)} ${allValid ? 'VALID' : 'INVALID'} ${fin.score.total}/100`,
+      `${file.padEnd(24)} | S0: ${s0Active}/${step0.assignments.length} spend=${formatINR(step0.totalSpend)} rem=${formatINR(step0.remainingFunds)} ${step0.validation.valid ? 'VALID' : 'INVALID'}` +
+      ` | Final(S${fin.step}): ${finActive} act/${finCancelled} cxl spend=${formatINR(fin.totalSpend)} rem=${formatINR(fin.remainingFunds)} ${allValid ? 'VALID' : 'INVALID'}`,
     );
     if (!allValid) {
       failed = true;

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Scenario } from '../../engine';
+import { formatInr } from '../../lib/format';
 import { EventsEditor } from './EventsEditor';
 import { GlobalsAndSlotsEditor } from './GlobalsAndSlotsEditor';
 import { VenuesEditor } from './VenuesEditor';
@@ -29,11 +30,15 @@ export function ScenarioEditorView({
     { id: 'volunteers', label: `Volunteers (${scenario.volunteers.length})` },
   ];
 
+  const attendees =
+    scenario.totalAttendees ??
+    scenario.events.reduce((sum, ev) => sum + ev.expectedAttendance, 0);
+
   return (
     <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-4">
       <div className="rounded-lg border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/40 p-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-blue-950 dark:text-blue-200 leading-relaxed max-w-xl">
-          Defaults match the problem statement (5,000 attendees, 50 volunteers, 10 venues, 30 events, ₹5,00,000). Edit any field below to re-solve live.
+          Active setup: {attendees.toLocaleString('en-IN')} attendees, {scenario.volunteers.length} volunteers, {scenario.venues.length} venues, {scenario.events.length} events, {formatInr(scenario.budget)}. Edit any field below to re-solve live.
         </p>
         <div className="flex flex-wrap gap-2">
           <button

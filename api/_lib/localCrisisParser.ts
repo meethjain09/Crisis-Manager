@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_BRIEFING_SUMMARY_LENGTH, MAX_PARSE_TEXT_LENGTH } from '../../src/engine/defaults.js';
 import { parseInrAmount } from '../../src/engine/normalizeHelpers.js';
 import { generateSecureId, sanitizeText } from '../../src/engine/sanitize.js';
 import { UpdateSchema } from '../../src/engine/schema.js';
@@ -22,15 +23,16 @@ export type CrisisContext = z.infer<typeof CrisisContextSchema>;
 
 export const BriefingInputSchema = z.object({
   step: z.number().int().min(0),
-  updateSummary: z.string().min(1).max(400),
+  updateSummary: z.string().min(1).max(MAX_BRIEFING_SUMMARY_LENGTH),
   budgetBefore: z.number().int().min(0),
   budgetAfter: z.number().int().min(0),
   totalSpend: z.number().int().min(0),
   remainingFunds: z.number().int(),
+  activeEvents: z.number().int().min(0),
+  cancelledEvents: z.number().int().min(0),
   eventsMoved: z.number().int().min(0),
   eventsCancelledNow: z.number().int().min(0),
   eventsReinstated: z.number().int().min(0),
-  scoreTotal: z.number().min(0).max(100),
   valid: z.boolean(),
 });
 
@@ -154,7 +156,7 @@ export function sanitizeUpdateStrings(update: Update): Update {
 }
 
 export function parseDisruptionLocally(text: string, context: CrisisContext): Update[] {
-  const clean = sanitizeText(text, 400);
+  const clean = sanitizeText(text, MAX_PARSE_TEXT_LENGTH);
   const lower = clean.toLowerCase();
   const atSlotId = context.slotIds.find((slotId) => matchesWord(lower, slotId.toLowerCase())) ?? null;
   const rawUpdates: unknown[] = [];
@@ -257,6 +259,6 @@ export function buildLocalBriefing(input: BriefingInput): string {
   const validity = input.valid ? 'all hard constraints pass' : 'constraint violations remain';
   const summary =
     `Step ${input.step} (${input.updateSummary}) keeps spend at ${spendText} against a ${budgetText} budget (${remText} remaining), ` +
-    `moving ${input.eventsMoved} event(s), cancelling ${input.eventsCancelledNow}, and reinstating ${input.eventsReinstated}; ${validity} at ${input.scoreTotal}/100.`;
-  return sanitizeText(summary, 360);
+    `running ${input.activeEvents} active / ${input.cancelledEvents} cancelled event(s) (${input.eventsMoved} moved, ${input.eventsCancelledNow} newly cancelled, ${input.eventsReinstated} reinstated); ${validity}.`;
+  return sanitizeText(summary, MAX_BRIEFING_SUMMARY_LENGTH);
 }

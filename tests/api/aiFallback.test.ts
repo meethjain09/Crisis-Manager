@@ -28,6 +28,7 @@ function baseEnv(overrides: Partial<ServerEnv> = {}): ServerEnv {
     strictAuthLockdown: false,
     rateLimitMax: 60,
     rateLimitWindowMs: 60_000,
+    rateLimitMaxEntries: 2_000,
     allowedOrigins: [],
     apiBearerToken: undefined,
     geminiApiKey: undefined,
@@ -187,10 +188,11 @@ describe('Optional AI failover & prompt-injection defense', () => {
         budgetAfter: 350000,
         totalSpend: 335750,
         remainingFunds: 14250,
+        activeEvents: 5,
+        cancelledEvents: 1,
         eventsMoved: 1,
         eventsCancelledNow: 0,
         eventsReinstated: 0,
-        scoreTotal: 97,
         valid: true,
       }),
     });
@@ -199,6 +201,8 @@ describe('Optional AI failover & prompt-injection defense', () => {
     expect(body.ok).toBe(true);
     expect(body.provider).toBe('local-fallback');
     expect(body.summary).toContain('3,35,750');
+    expect(body.summary).toContain('5 active / 1 cancelled');
+    expect(body.summary).not.toContain('/100');
     expect(body.summary).not.toContain('<script>');
   });
 

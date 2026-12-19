@@ -1,7 +1,6 @@
+import { DEFAULT_CSV_IMPORT_DEFAULTS, type CsvImportDefaults } from './defaults.js';
 import { parseInrAmount } from './normalizeHelpers.js';
 
-const DEFAULT_FLAT_BUDGET = 500_000;
-const DEFAULT_FLAT_VENUE_COST = 5_000;
 const DEFAULT_SLOT_DEFS: ReadonlyArray<readonly [string, string]> = [
   ['09:00', '11:00'],
   ['11:00', '13:00'],
@@ -11,7 +10,9 @@ const DEFAULT_SLOT_DEFS: ReadonlyArray<readonly [string, string]> = [
 
 export function parseFlatEventsCsv(
   rows: readonly string[][],
+  overrides?: Partial<CsvImportDefaults>,
 ): { rawScenario: Record<string, unknown>; warnings: string[] } {
+  const defaults: Readonly<CsvImportDefaults> = { ...DEFAULT_CSV_IMPORT_DEFAULTS, ...overrides };
   const warnings: string[] = [
     'CSV: detected flat events timetable; synthesized missing festival metadata',
   ];
@@ -52,9 +53,9 @@ export function parseFlatEventsCsv(
         name: venueId,
         capacity: Math.max(
           att,
-          parseInrAmount(get(row, 'venue_capacity', 'room_capacity')) ?? Math.max(att, 250),
+          parseInrAmount(get(row, 'venue_capacity', 'room_capacity')) ?? Math.max(att, defaults.defaultVenueCapacity),
         ),
-        costPerSlot: parseInrAmount(get(row, 'venue_cost', 'room_cost')) ?? DEFAULT_FLAT_VENUE_COST,
+        costPerSlot: parseInrAmount(get(row, 'venue_cost', 'room_cost')) ?? defaults.defaultVenueCostPerSlot,
         closedSlotIds: [],
       });
     }
@@ -80,8 +81,8 @@ export function parseFlatEventsCsv(
           id: sId,
           index: idx,
           day: 1,
-          start: DEFAULT_SLOT_DEFS.at(idx % DEFAULT_SLOT_DEFS.length)?.at(0) ?? '09:00',
-          end: DEFAULT_SLOT_DEFS.at(idx % DEFAULT_SLOT_DEFS.length)?.at(1) ?? '11:00',
+          start: DEFAULT_SLOT_DEFS.at(idx % DEFAULT_SLOT_DEFS.length)?.at(0) ?? defaults.slotStart,
+          end: DEFAULT_SLOT_DEFS.at(idx % DEFAULT_SLOT_DEFS.length)?.at(1) ?? defaults.slotEnd,
         }))
       : DEFAULT_SLOT_DEFS.map(([start, end], idx) => ({
           id: `S${idx + 1}`,
@@ -95,11 +96,11 @@ export function parseFlatEventsCsv(
     venueMap.set('V_MAIN', {
       id: 'V_MAIN',
       name: 'Main Hall',
-      capacity: 500,
-      costPerSlot: DEFAULT_FLAT_VENUE_COST,
+      capacity: Math.max(defaults.defaultVenueCapacity, 500),
+      costPerSlot: defaults.defaultVenueCostPerSlot,
       closedSlotIds: [],
     });
-    warnings.push('CSV: synthesized default venue V_MAIN (capacity 500)');
+    warnings.push(`CSV: synthesized default venue V_MAIN (capacity ${Math.max(defaults.defaultVenueCapacity, 500)})`);
   }
 
   const slotIds = slots.map((s) => s.id);
@@ -110,19 +111,20 @@ export function parseFlatEventsCsv(
     availableSlotIds: slotIds,
   }));
   warnings.push(
-    `CSV: synthesized ${volCount} volunteers available across ${slots.length} slots; budget INR ${firstBudget ?? DEFAULT_FLAT_BUDGET}`,
+    `CSV: synthesized ${volCount} volunteers available across ${slots.length} slots; budget INR ${firstBudget ?? defaults.budget}`,
   );
 
   return {
     rawScenario: {
       name: 'Flat CSV Timetable Import',
       currency: 'INR',
-      budget: firstBudget ?? DEFAULT_FLAT_BUDGET,
+      totalAttendees: defaults.totalAttendees,
+      budget: firstBudget ?? defaults.budget,
       slots,
       venues: Array.from(venueMap.values()),
       events,
       volunteers,
-      operatingCosts: { volunteerCostPerSlot: 250, fixedOverhead: 20000 },
+      operatingCosts: { volunteerCostPerSlot: defaults.volunteerCostPerSlot, fixedOverhead: defaults.fixedOverhead },
       updates: [],
     },
     warnings,

@@ -37,6 +37,10 @@ function isEventCategory(value: string): value is EventCategory {
 }
 
 export function EventsEditor({ scenario, onChange }: EventsEditorProps) {
+  const slotsByDay = new Map<number, number>();
+  for (const s of scenario.slots) slotsByDay.set(s.day, (slotsByDay.get(s.day) ?? 0) + 1);
+  const maxDuration = Math.max(1, ...Array.from(slotsByDay.values()));
+
   const handleAddEvent = (): void => {
     const id = nextEventId(scenario.events);
     const newEvent: FestEvent = {
@@ -158,10 +162,10 @@ export function EventsEditor({ scenario, onChange }: EventsEditorProps) {
                   <input
                     type="number"
                     min={1}
-                    max={3}
+                    max={maxDuration}
                     aria-label={`Event ${ev.id} duration slots`}
                     value={ev.durationSlots}
-                    onChange={(e) => handleUpdateEvent(ev.id, { durationSlots: clampInt(e.target.value, 1, 3, ev.durationSlots) })}
+                    onChange={(e) => handleUpdateEvent(ev.id, { durationSlots: clampInt(e.target.value, 1, maxDuration, ev.durationSlots) })}
                     className={`${CELL_INPUT_CLASS} w-12`}
                   />
                 </td>

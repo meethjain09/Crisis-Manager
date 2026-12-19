@@ -11,7 +11,6 @@ import {
   isResourceFree,
   type DraftEntry,
 } from './plannerBudget.js';
-import { computeRubricScore } from './scorer.js';
 import { getOccupiedSlots } from './slots.js';
 import { allocateVolunteersForEvent, commitVolunteers, createVolunteerUsage } from './staffing.js';
 import { validateSnapshot } from './validator.js';
@@ -223,9 +222,7 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
       priorityScoreDelta: 0,
     },
     validation: { valid: true, violations: [] },
-    score: { completedEvents: 0, budgetEfficiency: 0, resourceAllocation: 0, disruptionAdaptation: 0, consistency: 0, total: 0 },
   };
   snapshot.validation = validateSnapshot(world, snapshot, null);
-  snapshot.score = computeRubricScore(world, snapshot, null);
   return { world, snapshot };
 }

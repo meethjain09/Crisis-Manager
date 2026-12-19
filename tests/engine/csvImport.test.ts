@@ -25,6 +25,7 @@ function testEnv(): ServerEnv {
     strictAuthLockdown: false,
     rateLimitMax: 60,
     rateLimitWindowMs: 60_000,
+    rateLimitMaxEntries: 2_000,
     allowedOrigins: [],
     apiBearerToken: undefined,
     geminiApiKey: undefined,
@@ -57,7 +58,7 @@ describe('CSV scenario importer (Format A, Format B, security bounds & /api/solv
     expect(result.final.validation.valid).toBe(true);
   });
 
-  it('3. strips XSS in CSV, rejects disguised <svg>, and rejects > 600 rows', () => {
+  it('3. strips XSS in CSV, rejects disguised <svg>, and rejects > 2000 rows', () => {
     const xssCsv = [
       'id,name,priority,attendance,min_staff,base_cost,slot,venue,venue_capacity',
       'E1,AI <script>alert(1)</script> Lab,9,100,2,5000,S1,V1,150',
@@ -81,7 +82,7 @@ describe('CSV scenario importer (Format A, Format B, security bounds & /api/solv
     const header = 'id,name,priority,attendance,min_staff,base_cost,slot,venue,venue_capacity';
     const manyRows = [
       header,
-      ...Array.from({ length: 605 }, (_, i) => `E${i},Ev ${i},5,50,1,1000,S1,V1,100`),
+      ...Array.from({ length: 2_005 }, (_, i) => `E${i},Ev ${i},5,50,1,1000,S1,V1,100`),
     ].join('\n');
     expectCode(manyRows, 'PAYLOAD_TOO_LARGE');
   });

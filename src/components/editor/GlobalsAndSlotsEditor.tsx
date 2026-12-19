@@ -1,4 +1,4 @@
-import { sanitizeText, type Scenario, type Slot, type Update } from '../../engine';
+import { DEFAULT_SLOT_END, DEFAULT_SLOT_START, sanitizeText, type Scenario, type Slot, type Update } from '../../engine';
 
 interface GlobalsAndSlotsEditorProps {
   scenario: Scenario;
@@ -55,8 +55,8 @@ export function GlobalsAndSlotsEditor({ scenario, onChange }: GlobalsAndSlotsEdi
       id,
       index: scenario.slots.length,
       day,
-      start: '09:00',
-      end: '10:30',
+      start: DEFAULT_SLOT_START,
+      end: DEFAULT_SLOT_END,
       label: `Day ${day} ${id}`,
     };
     onChange({ ...scenario, slots: [...scenario.slots, newSlot] });

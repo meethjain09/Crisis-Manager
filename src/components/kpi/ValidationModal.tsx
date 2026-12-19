@@ -35,15 +35,7 @@ export function ValidationModal({ open, snapshot, onClose }: ValidationModalProp
 
   if (!open) return null;
 
-  const { validation, score } = snapshot;
-
-  const rubricRows = [
-    { label: 'Completed Events', value: score.completedEvents, max: 30 },
-    { label: 'Budget Efficiency', value: score.budgetEfficiency, max: 20 },
-    { label: 'Resource Allocation', value: score.resourceAllocation, max: 20 },
-    { label: 'Disruption Adaptation', value: score.disruptionAdaptation, max: 20 },
-    { label: 'Consistency', value: score.consistency, max: 10 },
-  ];
+  const { validation } = snapshot;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
@@ -59,7 +51,7 @@ export function ValidationModal({ open, snapshot, onClose }: ValidationModalProp
               id="validation-modal-title"
               className="text-lg font-bold text-slate-900 dark:text-slate-50"
             >
-              Validation &amp; 100-Point Rubric Breakdown
+              Hard Constraint Verification
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
               Step {snapshot.step} · {snapshot.updateSummary}
@@ -106,26 +98,6 @@ export function ValidationModal({ open, snapshot, onClose }: ValidationModalProp
               </div>
             );
           })}
-        </div>
-
-        <div className="mt-5">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400 mb-2">
-            100-Point Case Rubric Breakdown
-          </h3>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800">
-            {rubricRows.map((row) => (
-              <div key={row.label} className="flex items-center justify-between px-3.5 py-2 text-sm">
-                <span className="text-slate-800 dark:text-slate-200">{row.label}</span>
-                <span className="font-mono font-semibold text-slate-900 dark:text-slate-50">
-                  {row.value} / {row.max}
-                </span>
-              </div>
-            ))}
-            <div className="flex items-center justify-between px-3.5 py-2.5 text-sm font-bold bg-slate-50 dark:bg-slate-800/60">
-              <span className="text-slate-900 dark:text-slate-50">Total</span>
-              <span className="font-mono text-blue-700 dark:text-blue-400">{score.total} / 100</span>
-            </div>
-          </div>
         </div>
       </div>
     </div>

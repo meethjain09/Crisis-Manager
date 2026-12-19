@@ -144,11 +144,11 @@ export function AddDisruptionModal({
 
           {type === 'VENUE_CLOSE' ? (
             <fieldset className="space-y-1">
-              <legend className="text-xs font-semibold text-slate-800 dark:text-slate-200">Select 1–2 Venues to Close</legend>
+              <legend className="text-xs font-semibold text-slate-800 dark:text-slate-200">Select Venue(s) to Close</legend>
               <div className="grid grid-cols-2 gap-1.5 max-h-36 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-800 p-2">
                 {scenario.venues.map((venue) => (
                   <label key={venue.id} htmlFor={`close-${venue.id}`} className="flex items-center gap-2 text-xs text-slate-800 dark:text-slate-200">
-                    <input id={`close-${venue.id}`} type="checkbox" checked={selectedVenues.includes(venue.id)} onChange={() => setSelectedVenues((prev) => toggleItem(prev, venue.id, 2))} />
+                    <input id={`close-${venue.id}`} type="checkbox" checked={selectedVenues.includes(venue.id)} onChange={() => setSelectedVenues((prev) => toggleItem(prev, venue.id))} />
                     <span>{venue.id} ({venue.capacity})</span>
                   </label>
                 ))}

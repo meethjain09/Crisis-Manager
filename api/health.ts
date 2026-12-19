@@ -19,7 +19,7 @@ export function createHealthHandler(deps: HealthHandlerDeps = {}) {
       (() => {
         if (!defaultLimiter) {
           const env = resolvedEnv ?? parseServerEnv();
-          defaultLimiter = new SlidingWindowRateLimiter(env.rateLimitMax, env.rateLimitWindowMs);
+          defaultLimiter = new SlidingWindowRateLimiter(env.rateLimitMax, env.rateLimitWindowMs, env.rateLimitMaxEntries);
         }
         return defaultLimiter;
       })();
