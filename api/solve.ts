@@ -1,10 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { normalizeScenarioInput } from '../src/engine/normalize';
-import { solveScenario } from '../src/engine/updates';
-import { parseServerEnv, type ServerEnv } from './_lib/env';
-import { sendJson } from './_lib/errors';
-import { SlidingWindowRateLimiter } from './_lib/rateLimit';
-import { readJsonObjectBody, runApiPipeline } from './_lib/security';
+import { normalizeScenarioInput } from '../src/engine/normalize.js';
+import { solveScenario } from '../src/engine/updates.js';
+import { parseServerEnv, type ServerEnv } from './_lib/env.js';
+import { sendJson } from './_lib/errors.js';
+import { SlidingWindowRateLimiter } from './_lib/rateLimit.js';
+import { readJsonObjectBody, runApiPipeline } from './_lib/security.js';
 
 export interface SolveHandlerDeps {
   env?: ServerEnv;

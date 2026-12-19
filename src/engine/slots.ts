@@ -1,4 +1,4 @@
-import type { Slot, SlotId } from './types';
+import type { Slot, SlotId } from './types.js';
 
 export function sortSlotsChronologically(slots: readonly Slot[]): Slot[] {
   return [...slots].sort((a, b) => a.index - b.index);

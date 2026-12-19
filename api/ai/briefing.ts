@@ -1,12 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
-import { sanitizeText } from '../../src/engine/sanitize';
-import { callAiJsonWithFailover } from '../_lib/aiProviders';
-import { parseServerEnv, type ServerEnv } from '../_lib/env';
-import { sendError, sendJson } from '../_lib/errors';
-import { BriefingInputSchema, buildLocalBriefing } from '../_lib/localCrisisParser';
-import { SlidingWindowRateLimiter } from '../_lib/rateLimit';
-import { readJsonObjectBody, runApiPipeline } from '../_lib/security';
+import { sanitizeText } from '../../src/engine/sanitize.js';
+import { callAiJsonWithFailover } from '../_lib/aiProviders.js';
+import { parseServerEnv, type ServerEnv } from '../_lib/env.js';
+import { sendError, sendJson } from '../_lib/errors.js';
+import { BriefingInputSchema, buildLocalBriefing } from '../_lib/localCrisisParser.js';
+import { SlidingWindowRateLimiter } from '../_lib/rateLimit.js';
+import { readJsonObjectBody, runApiPipeline } from '../_lib/security.js';
 
 const BriefingOutputSchema = z.object({
   summary: z.string().trim().min(1).max(500),

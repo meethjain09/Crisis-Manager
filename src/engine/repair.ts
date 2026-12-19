@@ -1,6 +1,6 @@
-import { computeActiveEventCost } from './cost';
-import { bookingKey, formatInr, isResourceFree } from './plannerBudget';
-import { compareEventPriority, enforceStepBudgetAndRecover } from './repairBudget';
+import { computeActiveEventCost } from './cost.js';
+import { bookingKey, formatInr, isResourceFree } from './plannerBudget.js';
+import { compareEventPriority, enforceStepBudgetAndRecover } from './repairBudget.js';
 import {
   bookActiveAssignment,
   currentStepSpend,
@@ -11,9 +11,9 @@ import {
   type CausalNote,
   type RepairCandidate,
   type StepContext,
-} from './repairState';
-import { getOccupiedSlots, isSlotBeforeClock } from './slots';
-import type { Assignment, FestEvent, ReasonCode, SlotId } from './types';
+} from './repairState.js';
+import { getOccupiedSlots, isSlotBeforeClock } from './slots.js';
+import type { Assignment, FestEvent, ReasonCode, SlotId } from './types.js';
 
 function restoreAssignment(ctx: StepContext, event: FestEvent, prev: Assignment, prevNote: CausalNote | undefined): void {
   const venue = prev.venueId !== null ? ctx.world.venues.get(prev.venueId) : undefined;

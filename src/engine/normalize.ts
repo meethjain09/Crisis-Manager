@@ -8,12 +8,12 @@ import {
   noteAlias,
   parseInrAmount,
   readProp,
-} from './normalizeHelpers';
-import { assertSafeUploadPayload, sanitizeText, ScenarioInputError } from './sanitize';
-import { safeParseScenarioStrict } from './schema';
-import type { Scenario } from './types';
+} from './normalizeHelpers.js';
+import { assertSafeUploadPayload, sanitizeText, ScenarioInputError } from './sanitize.js';
+import { safeParseScenarioStrict } from './schema.js';
+import type { Scenario } from './types.js';
 
-export { parseInrAmount } from './normalizeHelpers';
+export { parseInrAmount } from './normalizeHelpers.js';
 
 export function normalizeScenarioInput(rawInput: unknown): { scenario: Scenario; warnings: string[] } {
   let root: unknown = rawInput;

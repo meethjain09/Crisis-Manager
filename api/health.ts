@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { parseServerEnv, type ServerEnv } from './_lib/env';
-import { sendJson } from './_lib/errors';
-import { SlidingWindowRateLimiter } from './_lib/rateLimit';
-import { runApiPipeline } from './_lib/security';
+import { parseServerEnv, type ServerEnv } from './_lib/env.js';
+import { sendJson } from './_lib/errors.js';
+import { SlidingWindowRateLimiter } from './_lib/rateLimit.js';
+import { runApiPipeline } from './_lib/security.js';
 
 export interface HealthHandlerDeps {
   env?: ServerEnv;

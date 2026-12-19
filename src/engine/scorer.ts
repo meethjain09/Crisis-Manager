@@ -1,5 +1,5 @@
-import type { WorldState } from './worldState';
-import type { RubricScore, Snapshot, ViolationCode } from './types';
+import type { WorldState } from './worldState.js';
+import type { RubricScore, Snapshot, ViolationCode } from './types.js';
 
 const RESOURCE_CONFLICT_CODES = new Set<ViolationCode>([
   'CAPACITY',

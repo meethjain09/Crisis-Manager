@@ -1,8 +1,8 @@
-import { computeActiveEventCost, computeCancelledEventCost, computeTotalSpend } from './cost';
-import { releaseVolunteers } from './staffing';
-import type { VolunteerUsage } from './staffing';
-import type { Assignment, CostBreakdown, EventId, FestEvent, ReasonCode, SlotId, Venue, VenueId } from './types';
-import type { WorldState } from './worldState';
+import { computeActiveEventCost, computeCancelledEventCost, computeTotalSpend } from './cost.js';
+import { releaseVolunteers } from './staffing.js';
+import type { VolunteerUsage } from './staffing.js';
+import type { Assignment, CostBreakdown, EventId, FestEvent, ReasonCode, SlotId, Venue, VenueId } from './types.js';
+import type { WorldState } from './worldState.js';
 
 export interface DraftEntry {
   assignment: Assignment;

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { z } from 'zod';
-import type { ServerEnv } from './env';
+import type { ServerEnv } from './env.js';
 
 export type AiProviderUsed = 'gemini' | 'nvidia-nim' | 'local-fallback';
 

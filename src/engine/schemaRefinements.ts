@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { Scenario, Update } from './types';
+import type { Scenario, Update } from './types.js';
 
 function checkUniqueIds(
   items: readonly { id: string }[],

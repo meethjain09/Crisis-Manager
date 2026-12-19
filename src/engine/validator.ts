@@ -1,7 +1,7 @@
-import { getOccupiedSlots, isSlotBeforeClock } from './slots';
-import { getFrozenExpectedStatus, validateConsistencyAndLocks } from './validatorConsistency';
-import type { WorldState } from './worldState';
-import type { Assignment, Snapshot, ValidationResult, Violation } from './types';
+import { getOccupiedSlots, isSlotBeforeClock } from './slots.js';
+import { getFrozenExpectedStatus, validateConsistencyAndLocks } from './validatorConsistency.js';
+import type { WorldState } from './worldState.js';
+import type { Assignment, Snapshot, ValidationResult, Violation } from './types.js';
 
 function overlapsSet(slotIds: readonly string[], blocked: ReadonlySet<string> | undefined): boolean {
   if (!blocked) return false;

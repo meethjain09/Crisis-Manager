@@ -3,19 +3,19 @@ import {
   computeCancelledEventCost,
   computeLockedSpend,
   computeTotalSpend,
-} from './cost';
+} from './cost.js';
 import {
   bookResource,
   enforceInitialBudget,
   formatInr,
   isResourceFree,
   type DraftEntry,
-} from './plannerBudget';
-import { computeRubricScore } from './scorer';
-import { getOccupiedSlots } from './slots';
-import { allocateVolunteersForEvent, commitVolunteers, createVolunteerUsage } from './staffing';
-import { validateSnapshot } from './validator';
-import { computeUnassignedVolunteers, createInitialWorldState, type WorldState } from './worldState';
+} from './plannerBudget.js';
+import { computeRubricScore } from './scorer.js';
+import { getOccupiedSlots } from './slots.js';
+import { allocateVolunteersForEvent, commitVolunteers, createVolunteerUsage } from './staffing.js';
+import { validateSnapshot } from './validator.js';
+import { computeUnassignedVolunteers, createInitialWorldState, type WorldState } from './worldState.js';
 import type {
   Assignment,
   ChangeLogEntry,
@@ -30,7 +30,7 @@ import type {
   Venue,
   VenueId,
   VolunteerId,
-} from './types';
+} from './types.js';
 
 interface CandidatePlacement {
   slot: Slot;

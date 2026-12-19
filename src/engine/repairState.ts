@@ -1,7 +1,7 @@
-import { computeActiveEventCost, computeCancelledEventCost, computeTotalSpend } from './cost';
-import { bookResource, isResourceFree, releaseResource } from './plannerBudget';
-import { getOccupiedSlots, isSlotBeforeClock } from './slots';
-import { allocateVolunteersForEvent, commitVolunteers, releaseVolunteers, type VolunteerUsage } from './staffing';
+import { computeActiveEventCost, computeCancelledEventCost, computeTotalSpend } from './cost.js';
+import { bookResource, isResourceFree, releaseResource } from './plannerBudget.js';
+import { getOccupiedSlots, isSlotBeforeClock } from './slots.js';
+import { allocateVolunteersForEvent, commitVolunteers, releaseVolunteers, type VolunteerUsage } from './staffing.js';
 import type {
   Assignment,
   CostBreakdown,
@@ -14,8 +14,8 @@ import type {
   Venue,
   VenueId,
   VolunteerId,
-} from './types';
-import type { WorldState } from './worldState';
+} from './types.js';
+import type { WorldState } from './worldState.js';
 
 export interface CausalNote {
   reasonCode: ReasonCode;

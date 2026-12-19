@@ -3,10 +3,10 @@ import {
   computeCancelledEventCost,
   computeLockedSpend,
   computeTotalSpend,
-} from './cost';
-import { classifyEventLockAtClock } from './slots';
-import { computeUnassignedVolunteers, type WorldState } from './worldState';
-import type { Assignment, CostBreakdown, Placement, Snapshot, Violation } from './types';
+} from './cost.js';
+import { classifyEventLockAtClock } from './slots.js';
+import { computeUnassignedVolunteers, type WorldState } from './worldState.js';
+import type { Assignment, CostBreakdown, Placement, Snapshot, Violation } from './types.js';
 
 function sameStringArray(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((val, idx) => val === b.at(idx));

@@ -78,6 +78,15 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 ---
 
 ## 08 — Optional Server-Only AI Crisis Parser & Executive Briefing (Gemini -> NVIDIA NIM -> Offline Fallback)
-- **Prompt:** [`docs/prompts/08-optional-ai-crisis-layer.md`](docs/prompts/08-optional-ai-crisis-layer.md)
+- **Prompt:** [`docs/prompts/08-optional-ai-crisis-layer.md`](docs/prompts/08-optional-ai-crisis-layer.md) · **Report:** [`docs/reports/08-report.md`](docs/reports/08-report.md)
+- **Tested:** Pulled `8edbb11`, ran all 6 local gates (`typecheck`, `lint` 0 warnings, `test` 74/74 passing, `check-data`, `build` 820ms, `npm audit --omit=dev` 0 vulnerabilities), AND smoke-tested the live Vercel deployment (`https://crisis-manager-six.vercel.app/`).
+- **Revised (Live Vercel Smoke-Test Catch):**
+  - Live SPA returned `200 OK` with `X-Frame-Options: DENY`, while `/api/health` and `/api/solve` returned Vercel `FUNCTION_INVOCATION_FAILED` because `package.json` sets `"type": "module"` and Node ESM on Vercel requires explicit `.js` extensions on relative imports across `api/` and `src/engine/`.
+  - Added `.js` extensions to all relative imports in `api/**/*.ts` and `src/engine/**/*.ts`, verified all 74 tests + `typecheck` + `lint` + `build` green locally, and pushed for live Vercel re-verification.
+
+---
+
+## 09 — Automated Security & Quality Audit Suite (`securityAudit.test.ts`) + Judge-Ready `README.md`
+- **Prompt:** [`docs/prompts/09-final-audit-and-docs.md`](docs/prompts/09-final-audit-and-docs.md)
 - **Tested:** _pending Writer execution_
 - **Revised:** _pending Orchestrator review_

@@ -1,9 +1,9 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { ScenarioInputError } from '../../src/engine/sanitize';
-import { parseServerEnv, type ServerEnv } from './env';
-import { sendError, type ApiErrorCode } from './errors';
-import { normalizeClientIp, SlidingWindowRateLimiter } from './rateLimit';
+import { ScenarioInputError } from '../../src/engine/sanitize.js';
+import { parseServerEnv, type ServerEnv } from './env.js';
+import { sendError, type ApiErrorCode } from './errors.js';
+import { normalizeClientIp, SlidingWindowRateLimiter } from './rateLimit.js';
 
 export const MAX_API_BODY_BYTES = 1_048_576;
 const MIN_BEARER_LENGTH = 8;

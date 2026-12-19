@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { refineScenarioReferences, refineUpdatePayload } from './schemaRefinements';
-import type { EventCategory, Scenario } from './types';
+import { refineScenarioReferences, refineUpdatePayload } from './schemaRefinements.js';
+import type { EventCategory, Scenario } from './types.js';
 
 const idSchema = z.string().trim().min(1).max(64);
 const timeSchema = z.string().regex(/^\d{2}:\d{2}$/, 'Expected HH:MM time format');

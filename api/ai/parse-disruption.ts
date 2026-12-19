@@ -1,16 +1,16 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
-import { UpdateSchema } from '../../src/engine/schema';
-import { callAiJsonWithFailover } from '../_lib/aiProviders';
-import { parseServerEnv, type ServerEnv } from '../_lib/env';
-import { sendError, sendJson } from '../_lib/errors';
+import { UpdateSchema } from '../../src/engine/schema.js';
+import { callAiJsonWithFailover } from '../_lib/aiProviders.js';
+import { parseServerEnv, type ServerEnv } from '../_lib/env.js';
+import { sendError, sendJson } from '../_lib/errors.js';
 import {
   CrisisContextSchema,
   parseDisruptionLocally,
   sanitizeUpdateStrings,
-} from '../_lib/localCrisisParser';
-import { SlidingWindowRateLimiter } from '../_lib/rateLimit';
-import { readJsonObjectBody, runApiPipeline } from '../_lib/security';
+} from '../_lib/localCrisisParser.js';
+import { SlidingWindowRateLimiter } from '../_lib/rateLimit.js';
+import { readJsonObjectBody, runApiPipeline } from '../_lib/security.js';
 
 const ParseRequestSchema = z.object({
   text: z.string().trim().min(1).max(500),

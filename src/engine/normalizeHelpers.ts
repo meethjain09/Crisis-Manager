@@ -1,5 +1,5 @@
-import { sanitizeText } from './sanitize';
-import type { EventCategory } from './types';
+import { sanitizeText } from './sanitize.js';
+import type { EventCategory } from './types.js';
 
 const INR_SUFFIXES: ReadonlyArray<readonly [string, number]> = [
   ['thousand', 1_000],

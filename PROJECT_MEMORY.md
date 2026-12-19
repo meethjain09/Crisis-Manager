@@ -52,5 +52,5 @@ docs/reports/        01-report.md .. 09-report.md
 - [x] P05 — Hardened `/api/health` & `/api/solve` pipeline (headers, CORS, rate limit, lockdown, redaction), Vite dev parity, `vercel.json`
 - [x] P06 — Simple Light + Dark operational UI (`ErrorBoundary`, Header, Stepper, KPIs, Schedule Table, Venue×Slot Grid, Volunteers, Audit Rail)
 - [x] P07 — JSON/CSV Import & formula-safe CSV Export, Live Disruption Injector modal, API modal, UI & theme tests
-- [ ] P08 — Optional AI crisis parser & executive briefing (Gemini -> NIM -> offline fallback, untrusted-data boundary)
+- [x] P08 — Optional AI crisis parser & executive briefing (Gemini -> NIM -> offline fallback, untrusted-data boundary) + Vercel ESM `.js` relative import fix
 - [ ] P09 — Full automated security audit (`tests/security/securityAudit.test.ts`), final docs (`README.md`, `PROMPTS.md`), live deploy verification

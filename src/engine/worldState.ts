@@ -1,4 +1,4 @@
-import { buildSlotIndex, sortSlotsChronologically } from './slots';
+import { buildSlotIndex, sortSlotsChronologically } from './slots.js';
 import type {
   Assignment,
   EventId,
@@ -12,7 +12,7 @@ import type {
   VenueId,
   Volunteer,
   VolunteerId,
-} from './types';
+} from './types.js';
 
 export interface WorldState {
   step: number;                                      // 0 = initial, k = after k-th update

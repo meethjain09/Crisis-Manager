@@ -1,5 +1,5 @@
-import { computeActiveEventCost, computeCancelledEventCost } from './cost';
-import { bookResource, formatInr, isResourceFree, releaseResource } from './plannerBudget';
+import { computeActiveEventCost, computeCancelledEventCost } from './cost.js';
+import { bookResource, formatInr, isResourceFree, releaseResource } from './plannerBudget.js';
 import {
   bookActiveAssignment,
   currentStepSpend,
@@ -8,8 +8,8 @@ import {
   tryCandidateAt,
   type RepairCandidate,
   type StepContext,
-} from './repairState';
-import type { Assignment, CostBreakdown, FestEvent, Venue, VenueId } from './types';
+} from './repairState.js';
+import type { Assignment, CostBreakdown, FestEvent, Venue, VenueId } from './types.js';
 
 export function compareEventPriority(a: FestEvent, b: FestEvent): number {
   if (a.priority !== b.priority) return b.priority - a.priority;

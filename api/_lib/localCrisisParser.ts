@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { parseInrAmount } from '../../src/engine/normalizeHelpers';
-import { generateSecureId, sanitizeText } from '../../src/engine/sanitize';
-import { UpdateSchema } from '../../src/engine/schema';
-import type { Update } from '../../src/engine/types';
+import { parseInrAmount } from '../../src/engine/normalizeHelpers.js';
+import { generateSecureId, sanitizeText } from '../../src/engine/sanitize.js';
+import { UpdateSchema } from '../../src/engine/schema.js';
+import type { Update } from '../../src/engine/types.js';
 
 export const CrisisContextSchema = z.object({
   slotIds: z.array(z.string().trim().min(1).max(64)).max(200),

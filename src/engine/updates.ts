@@ -1,14 +1,14 @@
-import { computeActiveEventCost, computeLockedSpend, computeTotalSpend } from './cost';
-import { buildInitialPlan } from './planner';
-import { isResourceFree } from './plannerBudget';
-import { bookActiveAssignment, setCancelledAssignment, type CausalNote, type StepContext } from './repairState';
-import { runStepRepair } from './repair';
-import { computeRubricScore } from './scorer';
-import { isSlotBeforeClock } from './slots';
-import { createVolunteerUsage } from './staffing';
-import { validateSnapshot } from './validator';
-import { getFrozenExpectedStatus } from './validatorConsistency';
-import { applyUpdateToWorldState, computeUnassignedVolunteers, describeUpdate, type WorldState } from './worldState';
+import { computeActiveEventCost, computeLockedSpend, computeTotalSpend } from './cost.js';
+import { buildInitialPlan } from './planner.js';
+import { isResourceFree } from './plannerBudget.js';
+import { bookActiveAssignment, setCancelledAssignment, type CausalNote, type StepContext } from './repairState.js';
+import { runStepRepair } from './repair.js';
+import { computeRubricScore } from './scorer.js';
+import { isSlotBeforeClock } from './slots.js';
+import { createVolunteerUsage } from './staffing.js';
+import { validateSnapshot } from './validator.js';
+import { getFrozenExpectedStatus } from './validatorConsistency.js';
+import { applyUpdateToWorldState, computeUnassignedVolunteers, describeUpdate, type WorldState } from './worldState.js';
 import type {
   Assignment,
   ChangeAction,
@@ -19,7 +19,7 @@ import type {
   Snapshot,
   SolveResult,
   Update,
-} from './types';
+} from './types.js';
 
 function placementOf(assignment: Assignment): Placement | null {
   if (assignment.status === 'cancelled') return null;

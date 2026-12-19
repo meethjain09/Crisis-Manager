@@ -1,4 +1,4 @@
-import type { Assignment, CostBreakdown, FestEvent, OperatingCosts, Venue } from './types';
+import type { Assignment, CostBreakdown, FestEvent, OperatingCosts, Venue } from './types.js';
 
 export const ZERO_COST: Readonly<CostBreakdown> = Object.freeze({
   base: 0,

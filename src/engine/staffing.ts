@@ -1,5 +1,5 @@
-import type { WorldState } from './worldState';
-import type { Assignment, FestEvent, SlotId, Volunteer, VolunteerId } from './types';
+import type { WorldState } from './worldState.js';
+import type { Assignment, FestEvent, SlotId, Volunteer, VolunteerId } from './types.js';
 
 export interface VolunteerUsage {
   busyBySlot: Map<SlotId, Set<VolunteerId>>;
