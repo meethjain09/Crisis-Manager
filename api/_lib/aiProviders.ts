@@ -170,20 +170,6 @@ export async function callAiJsonWithFailover<T>(
   const wrappedPrompt = buildWrappedUserPrompt(params.userData);
   const fetchFn = params.fetchImpl ?? fetch;
 
-  if (params.env.geminiApiKey) {
-    const geminiResult = await tryGemini(
-      systemPrompt,
-      wrappedPrompt,
-      params.schema,
-      params.env.geminiApiKey,
-      fetchFn,
-    );
-    if (geminiResult !== null) {
-      writeCache(cacheKey, { provider: 'gemini', data: geminiResult });
-      return { data: geminiResult, provider: 'gemini', cached: false };
-    }
-  }
-
   if (params.env.nvidiaNimApiKey) {
     const nimResult = await tryNvidiaNim(
       systemPrompt,
@@ -195,6 +181,20 @@ export async function callAiJsonWithFailover<T>(
     if (nimResult !== null) {
       writeCache(cacheKey, { provider: 'nvidia-nim', data: nimResult });
       return { data: nimResult, provider: 'nvidia-nim', cached: false };
+    }
+  }
+
+  if (params.env.geminiApiKey) {
+    const geminiResult = await tryGemini(
+      systemPrompt,
+      wrappedPrompt,
+      params.schema,
+      params.env.geminiApiKey,
+      fetchFn,
+    );
+    if (geminiResult !== null) {
+      writeCache(cacheKey, { provider: 'gemini', data: geminiResult });
+      return { data: geminiResult, provider: 'gemini', cached: false };
     }
   }
 

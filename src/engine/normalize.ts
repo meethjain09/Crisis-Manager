@@ -1,3 +1,4 @@
+import { parseCsvToRawScenario } from './csvImport.js';
 import {
   asNumber,
   asStringArray,
@@ -17,19 +18,25 @@ export { parseInrAmount } from './normalizeHelpers.js';
 
 export function normalizeScenarioInput(rawInput: unknown): { scenario: Scenario; warnings: string[] } {
   let root: unknown = rawInput;
+  const warnings: string[] = [];
   if (typeof rawInput === 'string') {
     assertSafeUploadPayload(rawInput);
-    try {
-      root = JSON.parse(rawInput) as unknown;
-    } catch (err) {
-      throw new ScenarioInputError('PARSE_ERROR', `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`);
+    const trimmed = (rawInput.startsWith('\uFEFF') ? rawInput.slice(1) : rawInput).trimStart();
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      try {
+        root = JSON.parse(rawInput) as unknown;
+      } catch (err) {
+        throw new ScenarioInputError('PARSE_ERROR', `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    } else {
+      const csvParsed = parseCsvToRawScenario(rawInput);
+      root = csvParsed.rawScenario;
+      warnings.push(...csvParsed.warnings);
     }
   }
   if (!isRecord(root)) {
     throw new ScenarioInputError('SCHEMA_INVALID', 'Scenario root must be a JSON object');
   }
-
-  const warnings: string[] = [];
   const nameRaw = readProp(root, 'name', 'title').value;
   if (nameRaw === undefined) warnings.push('Root: defaulted name to "Imported Festival Scenario"');
   const attProp = readProp(root, 'totalAttendees', 'attendees', 'festivalAttendees');

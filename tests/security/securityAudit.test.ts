@@ -19,6 +19,7 @@ const TEST_CANARY_FILES = new Set([
   'docs/prompts/05-api-endpoints-and-dev-parity.md',
   'docs/prompts/08-optional-ai-crisis-layer.md',
   'docs/prompts/09-final-audit-and-docs.md',
+  'docs/prompts/10-nim-first-and-csv-import.md',
   'docs/reports/05-report.md',
   'docs/reports/08-report.md',
   'docs/reports/09-report.md',

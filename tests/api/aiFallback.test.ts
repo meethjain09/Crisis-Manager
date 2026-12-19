@@ -201,4 +201,84 @@ describe('Optional AI failover & prompt-injection defense', () => {
     expect(body.summary).toContain('3,35,750');
     expect(body.summary).not.toContain('<script>');
   });
+
+  it('5. prioritizes NVIDIA NIM before Gemini and fails over to Gemini when NIM returns 503', async () => {
+    const nimKey = 'nvapi-test-valid-key';
+    const gemKey = 'AIzaSyTestValidKey';
+    let callsA = 0;
+    const stubA: typeof fetch = async (input, init) => {
+      callsA++;
+      const url = String(input);
+      expect(url).toContain('integrate.api.nvidia.com');
+      expect(url).not.toContain('generativelanguage.googleapis.com');
+      expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${nimKey}`);
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  updates: [{ id: 'U_NIM_1', type: 'VENUE_CLOSE', atSlotId: 'D2S1', venueIds: ['V04'], description: 'Closed via NIM' }],
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    };
+
+    const baseA = await startAiServer(baseEnv({ nvidiaNimApiKey: nimKey, geminiApiKey: gemKey }), stubA);
+    const resA = await fetch(`${baseA}/api/ai/parse-disruption`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'NIM priority test close V04 at D2S1', context: SAMPLE_CONTEXT }),
+    });
+    const bodyA = (await resA.json()) as { provider: string };
+    expect(resA.status).toBe(200);
+    expect(bodyA.provider).toBe('nvidia-nim');
+    expect(callsA).toBe(1);
+
+    await new Promise<void>((resolve, reject) => activeServer!.close((err) => (err ? reject(err) : resolve())));
+    activeServer = undefined;
+
+    let callsB = 0;
+    const stubB: typeof fetch = async (input) => {
+      callsB++;
+      const url = String(input);
+      if (url.includes('integrate.api.nvidia.com')) {
+        return new Response('overloaded', { status: 503 });
+      }
+      expect(url).toContain('generativelanguage.googleapis.com');
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      updates: [{ id: 'U_GEM_2', type: 'VENUE_CLOSE', atSlotId: 'D2S1', venueIds: ['V07'], description: 'Closed via Gemini fallback' }],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    };
+
+    const baseB = await startAiServer(baseEnv({ nvidiaNimApiKey: nimKey, geminiApiKey: gemKey }), stubB);
+    const resB = await fetch(`${baseB}/api/ai/parse-disruption`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'NIM 503 failover test close V07 at D2S1', context: SAMPLE_CONTEXT }),
+    });
+    const bodyB = (await resB.json()) as { provider: string };
+    expect(resB.status).toBe(200);
+    expect(bodyB.provider).toBe('gemini');
+    expect(callsB).toBe(2);
+  });
 });

@@ -13,3 +13,4 @@ export * from './normalize.js';
 export * from './repairState.js';
 export * from './repair.js';
 export * from './updates.js';
+export { parseCsvToRawScenario, generateSampleScenarioCsvTemplate } from './csvImport.js';

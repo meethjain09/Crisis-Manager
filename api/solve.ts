@@ -68,18 +68,25 @@ export function createSolveHandler(deps: SolveHandlerDeps = {}) {
             endpoint: '/api/solve',
             methods: ['GET', 'POST'],
             accepts:
-              'Canonical Scenario JSON or aliased JSON (wrapped in { scenario } or root object)',
+              'Canonical Scenario JSON, aliased JSON (wrapped in { scenario } or root object), or CSV ({ csv: "<CSV string>" })',
             examplePayload: EXAMPLE_PAYLOAD,
+            csvExamplePayload: { csv: 'record_type,id,name,col4,col5,col6...' },
             requestId,
           });
           return;
         }
 
         const body = await readJsonObjectBody(req);
+        const rawCsv = Object.hasOwn(body, 'csv') ? Reflect.get(body, 'csv') : undefined;
         const wrappedScenario = Object.hasOwn(body, 'scenario')
           ? Reflect.get(body, 'scenario')
           : undefined;
-        const rawPayload = wrappedScenario !== undefined ? wrappedScenario : body;
+        const rawPayload =
+          typeof rawCsv === 'string'
+            ? rawCsv
+            : wrappedScenario !== undefined
+              ? wrappedScenario
+              : body;
         const { scenario, warnings } = normalizeScenarioInput(rawPayload);
         const result = solveScenario(scenario);
 
