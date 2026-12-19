@@ -32,16 +32,16 @@ Build a planner for a fictional college festival: **5,000 attendees, 50 voluntee
 
 ## 3. Target Directory Map
 ```text
-api/                 health.ts, solve.ts, ai/{parse-disruption,briefing}.ts, _lib/{env,http,aiProviders,localCrisisParser}.ts
-src/engine/          types.ts, schema.ts, schemaRefinements.ts, sanitize.ts, slots.ts, cost.ts, worldState.ts, validator.ts, validatorConsistency.ts, scorer.ts, staffing.ts, planner.ts, normalize.ts, repair.ts, updates.ts, index.ts
+api/                 health.ts, solve.ts, auth/{signup,signin}.ts, plans/sync.ts, ai/{parse-disruption,briefing}.ts, _lib/{env,http,security,rateLimit,aiProviders,localCrisisParser,sessionToken,supabaseClient}.ts
+src/engine/          defaults.ts, types.ts, schema.ts, schemaRefinements.ts, sanitize.ts, slots.ts, cost.ts, worldState.ts, validator.ts, validatorConsistency.ts, stepAccounting.ts, staffing.ts, planner.ts, plannerBudget.ts, plannerSwaps.ts, budgetExchange.ts, normalize.ts, normalizeHelpers.ts, normalizeStrict.ts, csvImport.ts, csvFlatFormat.ts, localCrisisParser.ts, repair.ts, repairState.ts, repairBudget.ts, updates.ts, index.ts
 src/data/            presets.ts
-src/lib/             theme.ts, format.ts, csv.ts, apiClient.ts
-src/components/      common/ErrorBoundary.tsx, layout/, timeline/, kpi/, schedule/, volunteers/, changelog/, modals/
+src/lib/             theme.ts, format.ts, csv.ts, apiClient.ts, useModalFocusTrap.ts, auth/, workspace/{scenarioStore,planDraftStore,useWorkspaceSolve,syncManager,useCloudSync}.ts
+src/components/      common/ErrorBoundary.tsx, auth/, layout/, timeline/, kpi/, schedule/, volunteers/, changelog/, editor/, modals/
 samples/             default-scenario.json, demo-case.json, cascade-recovery.json, README.md
 scripts/             build-samples.ts, check-data.ts, samples/
-tests/               engine/, api/, ui/, security/securityAudit.test.ts
-docs/prompts/        01-*.md .. 09-*.md
-docs/reports/        01-report.md .. 09-report.md
+tests/               engine/, api/, lib/, ui/, security/securityAudit.test.ts
+docs/prompts/        01-*.md .. 20-*.md
+docs/reports/        01-report.md .. 20-report.md
 ```
 
 ## 4. Build Status
@@ -64,4 +64,4 @@ docs/reports/        01-report.md .. 09-report.md
 - [x] P17 — Import fidelity (`csv-120`, `csv-fifth-slot`, `csv-shift`, `json-invalid-cost`, conflicting CSV rows), sequential reference validation (`unknown-room`), & physical time-overlap enforcement (`time-overlap`, `time-reversed`, `time-adjacent`) (`110/110` tests, `27/37` kit judge checks)
 - [x] P18 — Running-event interruption (`running-closure/staff/speaker`), historical immutability (`completed-conflict`, `clock-regression`, `add-event`, `shift-limit-idle`), snapshot-delta accounting (`₹1,26,800` exact + 4/4 consistency probes), & recovery optimization (`prune-refill`, `prune-vs-reslot`, `scarce-staff`, 1-for-2 exchange: `289/300` Step-2 exact match) (`116/116` tests, `36/37` kit judge checks)
 - [x] P19 — Isolated per-plan storage & recoverable drafts (`ui-review.mjs --strict` exit 0), import preview with synthesized-data disclosure, & delayed-response LWW sync concurrency (`sync-review.mjs --strict` exit 0, `judge.mjs --strict` **`37/37`** `failed: []`, `121/121` tests)
-- [ ] P20 — Multi-clause offline/online NL crisis parser (order, per-clause clock, grant vs cut vs set/drops-to, ambiguity block), full-steps event history navigation, baseline labels, resource/staffing labels, & modal focus containment
+- [x] P20 — Multi-clause offline/online NL crisis parser (order, per-clause clock, grant vs cut vs set/drops-to, ambiguity block), full-steps event history navigation, baseline labels, resource/staffing labels, modal focus containment, & 1-for-2 volunteer load fix (`127/127` tests across `24` files; all 4 strict kit scripts exit `0`; live Vercel `3a72503` verified)
