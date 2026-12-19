@@ -9,7 +9,10 @@ interface UpdateStepperProps {
 export function UpdateStepper({ snapshots, activeStep, onSelectStep }: UpdateStepperProps) {
   const maxStep = Math.max(0, snapshots.length - 1);
   const current = snapshots.at(activeStep) ?? snapshots.at(0);
-  const lockedCount = current ? current.assignments.filter((a) => a.locked).length : 0;
+  const completedCount = current ? current.assignments.filter((a) => a.status === 'completed').length : 0;
+  const inProgressCount = current ? current.assignments.filter((a) => a.status === 'in_progress').length : 0;
+  const scheduledCount = current ? current.assignments.filter((a) => a.status === 'scheduled').length : 0;
+  const cancelledCount = current ? current.assignments.filter((a) => a.status === 'cancelled').length : 0;
   const pct = maxStep > 0 ? Math.round((activeStep / maxStep) * 100) : 100;
 
   return (
@@ -79,7 +82,7 @@ export function UpdateStepper({ snapshots, activeStep, onSelectStep }: UpdateSte
               <polyline points="12 6 12 12 16 14" />
             </svg>
             {current?.clockSlotId
-              ? `Clock: ${current.clockSlotId} · ${lockedCount} locked`
+              ? `Clock: ${current.clockSlotId} · ${completedCount} completed · ${inProgressCount > 0 ? `${inProgressCount} running · ` : ''}${scheduledCount} scheduled · ${cancelledCount} cancelled`
               : `Pre-Fest · Step ${activeStep} / ${maxStep}`}
           </span>
         </div>

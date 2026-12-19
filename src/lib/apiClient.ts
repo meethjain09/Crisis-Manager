@@ -114,6 +114,9 @@ export async function requestParsedDisruptions(
 export async function requestCrisisBriefing(
   snapshot: Snapshot,
 ): Promise<{ provider: AiProviderUsed; cached: boolean; summary: string }> {
+  const completedEvents = snapshot.assignments.filter((a) => a.status === 'completed').length;
+  const inProgressEvents = snapshot.assignments.filter((a) => a.status === 'in_progress').length;
+  const scheduledEvents = snapshot.assignments.filter((a) => a.status === 'scheduled').length;
   const cancelledEvents = snapshot.assignments.filter((a) => a.status === 'cancelled').length;
   const activeEvents = snapshot.assignments.length - cancelledEvents;
   const payload = {
@@ -124,6 +127,9 @@ export async function requestCrisisBriefing(
     totalSpend: snapshot.totalSpend,
     remainingFunds: snapshot.remainingFunds,
     activeEvents,
+    completedEvents,
+    inProgressEvents,
+    scheduledEvents,
     cancelledEvents,
     eventsMoved: snapshot.impact.eventsMoved,
     eventsCancelledNow: snapshot.impact.eventsCancelledNow,
@@ -133,8 +139,9 @@ export async function requestCrisisBriefing(
 
   const localFallback = (): string => {
     const validity = payload.valid ? 'all hard constraints pass' : 'violations remain';
+    const runningText = payload.inProgressEvents > 0 ? `${payload.inProgressEvents} running / ` : '';
     return sanitizeText(
-      `Step ${payload.step} (${payload.updateSummary}) spends INR ${payload.totalSpend.toLocaleString('en-IN')} of INR ${payload.budgetAfter.toLocaleString('en-IN')} (INR ${payload.remainingFunds.toLocaleString('en-IN')} left), ${payload.activeEvents} active / ${payload.cancelledEvents} cancelled, ${payload.eventsMoved} moved, ${payload.eventsCancelledNow} newly cancelled; ${validity}.`,
+      `Step ${payload.step} (${payload.updateSummary}) spends INR ${payload.totalSpend.toLocaleString('en-IN')} of INR ${payload.budgetAfter.toLocaleString('en-IN')} (INR ${payload.remainingFunds.toLocaleString('en-IN')} left), ${payload.completedEvents} completed / ${runningText}${payload.scheduledEvents} scheduled / ${payload.cancelledEvents} cancelled, ${payload.eventsMoved} moved, ${payload.eventsCancelledNow} newly cancelled; ${validity}.`,
       MAX_BRIEFING_SUMMARY_LENGTH,
     );
   };

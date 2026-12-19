@@ -34,6 +34,9 @@ const CHANGELOG_HEADERS = [
   'To Room',
   'Reason Code',
   'Reason',
+  'Cost Before (INR)',
+  'Cost After (INR)',
+  'Cost Delta (INR)',
 ] as const;
 
 function toCsvRow(cells: readonly (string | number | boolean | null | undefined)[]): string {
@@ -56,8 +59,8 @@ export function exportScheduleToCsv(world: WorldState, snapshot: Snapshot): stri
         assignment.eventId,
         event?.name ?? assignment.eventId,
         event?.category ?? 'other',
-        event?.priority ?? '',
-        event?.expectedAttendance ?? '',
+        assignment.effectivePriority ?? event?.priority ?? '',
+        assignment.effectiveAttendance ?? event?.expectedAttendance ?? '',
         assignment.status,
         assignment.locked ? 'true' : 'false',
         assignment.disposition,
@@ -83,6 +86,10 @@ export function exportScheduleToCsv(world: WorldState, snapshot: Snapshot): stri
   lines.push(summaryRow('Total Spend', snapshot.totalSpend));
   lines.push(summaryRow('Revised Budget', snapshot.budget));
   lines.push(summaryRow('Remaining Funds', snapshot.remainingFunds));
+  const completedCount = snapshot.assignments.filter((a) => a.status === 'completed').length;
+  const inProgressCount = snapshot.assignments.filter((a) => a.status === 'in_progress').length;
+  const scheduledCount = snapshot.assignments.filter((a) => a.status === 'scheduled').length;
+  const cancelledCount = snapshot.assignments.filter((a) => a.status === 'cancelled').length;
   lines.push(
     toCsvRow([
       'SUMMARY',
@@ -90,6 +97,10 @@ export function exportScheduleToCsv(world: WorldState, snapshot: Snapshot): stri
       snapshot.unassignedVolunteerIds.join(' | '),
     ]),
   );
+  lines.push(summaryRow('Completed Events', completedCount));
+  lines.push(summaryRow('In-Progress Events', inProgressCount));
+  lines.push(summaryRow('Scheduled Events', scheduledCount));
+  lines.push(summaryRow('Cancelled Events', cancelledCount));
 
   return `${lines.join('\n')}\n`;
 }
@@ -110,6 +121,9 @@ export function exportChangeLogToCsv(snapshot: Snapshot): string {
         entry.to?.venueId ?? '',
         entry.reasonCode,
         entry.reason,
+        entry.costBefore ?? '',
+        entry.costAfter ?? '',
+        entry.costDelta ?? '',
       ]),
     );
   }

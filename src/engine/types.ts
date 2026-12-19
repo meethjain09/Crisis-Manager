@@ -168,6 +168,8 @@ export interface Assignment {
   disposition: StepDisposition;
   locked: boolean;
   cost: CostBreakdown;
+  effectiveAttendance?: number;
+  effectivePriority?: number;
 }
 
 export type ChangeAction =

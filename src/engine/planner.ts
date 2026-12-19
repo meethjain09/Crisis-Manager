@@ -174,6 +174,11 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
     const draft = draftByEvent.get(eventId);
     if (!draft) continue;
     const a = draft.assignment;
+    const ev = world.events.get(eventId);
+    if (ev) {
+      a.effectiveAttendance = ev.expectedAttendance;
+      a.effectivePriority = ev.priority;
+    }
     assignments.push(a);
     changeLog.push({
       updateId: null,
@@ -183,6 +188,9 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
       to: a.status === 'cancelled' ? null : { slotId: a.slotId, venueId: a.venueId, volunteerIds: a.volunteerIds },
       reasonCode: draft.reasonCode,
       reason: draft.reason,
+      costBefore: 0,
+      costAfter: a.cost.total,
+      costDelta: a.cost.total,
     });
   }
 

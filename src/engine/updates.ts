@@ -1,73 +1,15 @@
 import { computeActiveEventCost, computeLockedSpend, computeTotalSpend } from './cost.js';
 import { buildInitialPlan } from './planner.js';
-import { isResourceFree } from './plannerBudget.js';
 import { bookActiveAssignment, setCancelledAssignment, type CausalNote, type StepContext } from './repairState.js';
 import { runStepRepair } from './repair.js';
-import { classifyEventLockAtClock, isClockAtOrAfter, isSlotBeforeClock } from './slots.js';
+import { classifyEventLockAtClock, isClockAtOrAfter, isSlotRemainingAtClock } from './slots.js';
 import { createVolunteerUsage } from './staffing.js';
 import { buildReconciledChangeLogEntry, sameStringSetOrderInsensitive } from './stepAccounting.js';
+import { checkPreviousStillValid, formatSlotTime } from './updateChecks.js';
 import { validateSnapshot } from './validator.js';
 import { getFrozenExpectedStatus } from './validatorConsistency.js';
-import { applyUpdateToWorldState, computeUnassignedVolunteers, describeUpdate, type WorldState } from './worldState.js';
-import type { Assignment, ChangeLogEntry, EventId, FestEvent, Scenario, Snapshot, SolveResult, Update } from './types.js';
-
-function checkPreviousStillValid(ctx: StepContext, event: FestEvent, prev: Assignment): CausalNote | null {
-  if (prev.slotId === null || prev.venueId === null) return { reasonCode: 'NO_SLOT', reason: 'Missing previous slot or venue' };
-  if (ctx.world.clockSlotId !== null && isSlotBeforeClock(ctx.world.slotMap, prev.slotId, ctx.world.clockSlotId)) {
-    return { reasonCode: 'NO_SLOT', reason: `Previous slot ${prev.slotId} is before clock ${ctx.world.clockSlotId}` };
-  }
-  if (event.allowedSlotIds !== undefined && !event.allowedSlotIds.includes(prev.slotId)) {
-    return { reasonCode: 'NO_SLOT', reason: `Previous slot ${prev.slotId} is no longer in allowedSlotIds` };
-  }
-  const venue = ctx.world.venues.get(prev.venueId);
-  if (!venue) return { reasonCode: 'VENUE_CLOSED', reason: `Venue ${prev.venueId} no longer exists` };
-  if (venue.capacity < event.expectedAttendance) {
-    return { reasonCode: 'ATTENDANCE_CHANGED', reason: `Attendance rose to ${event.expectedAttendance}, exceeding ${venue.id} capacity ${venue.capacity}` };
-  }
-  const closedHit = prev.slotIds.find((sId) => venue.closedSlotIds.includes(sId));
-  if (closedHit !== undefined) return { reasonCode: 'VENUE_CLOSED', reason: `Venue ${venue.id} closed in slot ${closedHit}` };
-  if (!isResourceFree(ctx.venueBusy, venue.id, prev.slotIds, ctx.world.slotOverlaps)) return { reasonCode: 'VENUE_CLOSED', reason: `Venue ${venue.id} occupied by a locked event` };
-
-  const evBlocked = ctx.world.eventUnavailableSlots.get(event.id);
-  if (evBlocked && prev.slotIds.some((sId) => evBlocked.has(sId))) {
-    return { reasonCode: 'SPEAKER_CANCELLED', reason: `Event ${event.id} speaker unavailable in assigned slots` };
-  }
-  if (event.speakerId !== undefined) {
-    const spkBlocked = ctx.world.speakerUnavailableSlots.get(event.speakerId);
-    if (spkBlocked && prev.slotIds.some((sId) => spkBlocked.has(sId))) {
-      return { reasonCode: 'SPEAKER_CANCELLED', reason: `Speaker ${event.speakerId} unavailable in assigned slots` };
-    }
-    if (!isResourceFree(ctx.speakerBusy, event.speakerId, prev.slotIds, ctx.world.slotOverlaps)) {
-      return { reasonCode: 'SPEAKER_CANCELLED', reason: `Speaker ${event.speakerId} occupied by a locked event` };
-    }
-  }
-  if (prev.volunteerIds.length < event.minVolunteers) {
-    return { reasonCode: 'VOLUNTEER_UNAVAILABLE', reason: `Staff count ${prev.volunteerIds.length} below required ${event.minVolunteers}` };
-  }
-
-  const skillUnion = new Set<string>();
-  const seenVols = new Set<string>();
-  for (const volId of prev.volunteerIds) {
-    if (seenVols.has(volId)) return { reasonCode: 'VOLUNTEER_UNAVAILABLE', reason: `Duplicate volunteer ${volId}` };
-    seenVols.add(volId);
-    const vol = ctx.world.volunteers.get(volId);
-    if (!vol) return { reasonCode: 'VOLUNTEER_UNAVAILABLE', reason: `Volunteer ${volId} no longer exists` };
-    const missingSlot = prev.slotIds.find((sId) => !vol.availableSlotIds.includes(sId));
-    if (missingSlot !== undefined) return { reasonCode: 'VOLUNTEER_UNAVAILABLE', reason: `Volunteer ${volId} unavailable in ${missingSlot}` };
-    const busyHit = prev.slotIds.find((sId) =>
-      (ctx.world.slotOverlaps.get(sId) ?? [sId]).some((oId) => ctx.volUsage.busyBySlot.get(oId)?.has(volId)),
-    );
-    if (busyHit !== undefined) return { reasonCode: 'VOLUNTEER_UNAVAILABLE', reason: `Volunteer ${volId} busy in locked event at ${busyHit}` };
-    const used = ctx.volUsage.assignedSlotCount.get(volId) ?? 0;
-    if (vol.maxSlots !== undefined && used + prev.slotIds.length > vol.maxSlots) {
-      return { reasonCode: 'VOLUNTEER_UNAVAILABLE', reason: `Volunteer ${volId} exceeds maxSlots (${vol.maxSlots})` };
-    }
-    for (const sk of vol.skills ?? []) skillUnion.add(sk);
-  }
-  const missingSkill = event.requiredSkills?.find((sk) => !skillUnion.has(sk));
-  if (missingSkill !== undefined) return { reasonCode: 'NO_STAFF', reason: `Assigned staff missing skill "${missingSkill}"` };
-  return null;
-}
+import { applyUpdateToWorldState, computeUnassignedVolunteers, createInitialWorldState, describeUpdate, type WorldState } from './worldState.js';
+import type { Assignment, ChangeLogEntry, EventId, Scenario, Snapshot, SolveResult, Update } from './types.js';
 
 function servedTotals(world: WorldState, assignments: readonly Assignment[]): { att: number; prio: number } {
   let att = 0;
@@ -75,11 +17,29 @@ function servedTotals(world: WorldState, assignments: readonly Assignment[]): { 
   for (const a of assignments) {
     if (a.status === 'cancelled') continue;
     const ev = world.events.get(a.eventId);
-    if (!ev) continue;
-    att += ev.expectedAttendance;
-    prio += ev.priority;
+    att += a.effectiveAttendance ?? ev?.expectedAttendance ?? 0;
+    prio += a.effectivePriority ?? ev?.priority ?? 0;
   }
   return { att, prio };
+}
+
+function advanceWorldForUpdate(prevWorld: WorldState, prevSnap: Snapshot | undefined, update: Update): WorldState {
+  let nextClockSlotId = prevWorld.clockSlotId;
+  if (update.atSlotId !== null) {
+    const updSlot = prevWorld.slotMap.get(update.atSlotId);
+    const prevClock = prevWorld.clockSlotId !== null ? prevWorld.slotMap.get(prevWorld.clockSlotId) : undefined;
+    if (updSlot && (prevClock === undefined || isClockAtOrAfter(updSlot, prevClock))) nextClockSlotId = updSlot.id;
+  }
+  const completedBeforeUpdate = new Set<EventId>();
+  if (prevSnap) {
+    for (const prev of prevSnap.assignments) {
+      if (prev.status === 'cancelled') continue;
+      const done = prev.status === 'completed' || prevWorld.explicitlyCompletedIds.has(prev.eventId) ||
+        (prev.slotIds.length > 0 && classifyEventLockAtClock(prevWorld.slotMap, prev.slotIds, nextClockSlotId) === 'completed');
+      if (done) completedBeforeUpdate.add(prev.eventId);
+    }
+  }
+  return applyUpdateToWorldState(prevWorld, update, completedBeforeUpdate);
 }
 
 function processSingleUpdate(
@@ -88,20 +48,7 @@ function processSingleUpdate(
   update: Update,
   lastCancelCauseByEvent: Map<EventId, CausalNote>,
 ): { world: WorldState; snapshot: Snapshot } {
-  let nextClockSlotId = prevWorld.clockSlotId;
-  if (update.atSlotId !== null) {
-    const updSlot = prevWorld.slotMap.get(update.atSlotId);
-    const prevClock = prevWorld.clockSlotId !== null ? prevWorld.slotMap.get(prevWorld.clockSlotId) : undefined;
-    if (updSlot && (prevClock === undefined || isClockAtOrAfter(updSlot, prevClock))) nextClockSlotId = updSlot.id;
-  }
-  const completedBeforeUpdate = new Set<EventId>();
-  for (const prev of prevSnap.assignments) {
-    if (prev.status === 'cancelled') continue;
-    const done = prev.status === 'completed' || prevWorld.explicitlyCompletedIds.has(prev.eventId) ||
-      (prev.slotIds.length > 0 && classifyEventLockAtClock(prevWorld.slotMap, prev.slotIds, nextClockSlotId) === 'completed');
-    if (done) completedBeforeUpdate.add(prev.eventId);
-  }
-  const nextWorld = applyUpdateToWorldState(prevWorld, update, completedBeforeUpdate);
+  const nextWorld = advanceWorldForUpdate(prevWorld, prevSnap, update);
   const prevByEvent = new Map(prevSnap.assignments.map((a) => [a.eventId, a]));
   const ctx: StepContext = {
     world: nextWorld,
@@ -127,7 +74,7 @@ function processSingleUpdate(
     const note: CausalNote | undefined = prev.locked
       ? undefined
       : { reasonCode: 'EVENT_COMPLETED_LOCKED', reason: `Event locked as ${frozenStatus} at clock ${nextWorld.clockSlotId ?? 'start'}` };
-    bookActiveAssignment(ctx, ev, { slot, slotIds: prev.slotIds, venue, volunteerIds: prev.volunteerIds, cost: { ...prev.cost } }, frozenStatus, true, note);
+    bookActiveAssignment(ctx, ev, { slot, slotIds: [...prev.slotIds], venue, volunteerIds: [...prev.volunteerIds], cost: { ...prev.cost } }, frozenStatus, true, note);
   }
 
   // Step B: classify remaining events in deterministic eventOrder.
@@ -145,10 +92,20 @@ function processSingleUpdate(
       if (prev && prev.status !== 'cancelled') {
         ctx.brokenEventIds.push(eventId);
         const isSpeaker = update.type === 'SPEAKER_CANCEL' || speakerDead;
+        const clockSlot = nextWorld.clockSlotId !== null ? nextWorld.slotMap.get(nextWorld.clockSlotId) : undefined;
+        const remWindow = wasRunning
+          ? prev.slotIds
+              .filter((sId) => {
+                const sl = nextWorld.slotMap.get(sId);
+                return sl !== undefined && isSlotRemainingAtClock(sl, clockSlot);
+              })
+              .map((sId) => formatSlotTime(nextWorld.slotMap, sId))
+              .join(', ')
+          : '';
         const base = isSpeaker ? `Speaker ${event.speakerId ?? ''} cancelled for ${eventId}` : `Event ${eventId} cancelled by update ${update.id}`;
         ctx.causalNotes.set(eventId, {
           reasonCode: isSpeaker ? 'SPEAKER_CANCELLED' : 'MANUAL_CANCEL',
-          reason: wasRunning ? `Interrupted running event ${eventId}: ${base}` : base,
+          reason: wasRunning ? `Interrupted running event ${eventId} (${remWindow || 'remaining slots'}): ${base}` : base,
         });
       } else {
         const cause = lastCancelCauseByEvent.get(eventId) ?? { reasonCode: 'MANUAL_CANCEL', reason: 'Remains cancelled' };
@@ -166,7 +123,7 @@ function processSingleUpdate(
       setCancelledAssignment(ctx, event, cause, 'cancelled_prev');
       continue;
     }
-    const invalidCause = checkPreviousStillValid(ctx, event, prev);
+    const invalidCause = checkPreviousStillValid(ctx, event, prev, wasRunning);
     if (wasRunning) {
       ctx.hardCancelledIds.add(eventId);
       ctx.brokenEventIds.push(eventId);
@@ -217,6 +174,16 @@ function processSingleUpdate(
     else if (!sameStringSetOrderInsensitive(prev.volunteerIds, curr.volunteerIds)) curr.disposition = 'restaffed';
     else curr.disposition = 'unchanged';
 
+    const evMeta = nextWorld.events.get(eventId);
+    if (evMeta) {
+      if (curr.status === 'completed' && prev !== undefined) {
+        curr.effectiveAttendance = prev.effectiveAttendance ?? evMeta.expectedAttendance;
+        curr.effectivePriority = prev.effectivePriority ?? evMeta.priority;
+      } else {
+        curr.effectiveAttendance = evMeta.expectedAttendance;
+        curr.effectivePriority = evMeta.priority;
+      }
+    }
     assignments.push(curr);
     if (curr.status !== 'cancelled') lastCancelCauseByEvent.delete(eventId);
     if (changed) {
@@ -268,6 +235,17 @@ function processSingleUpdate(
   };
   snapshot.validation = validateSnapshot(nextWorld, snapshot, prevSnap);
   return { world: nextWorld, snapshot };
+}
+
+export function buildStepWorlds(scenario: Scenario, result: SolveResult): WorldState[] {
+  const worlds: WorldState[] = [createInitialWorldState(scenario)];
+  for (let idx = 0; idx < scenario.updates.length; idx++) {
+    const prevWorld = worlds.at(-1);
+    const update = scenario.updates.at(idx);
+    if (!prevWorld || !update) continue;
+    worlds.push(advanceWorldForUpdate(prevWorld, result.snapshots.at(idx), update));
+  }
+  return worlds;
 }
 
 export function solveScenario(scenario: Scenario): SolveResult {

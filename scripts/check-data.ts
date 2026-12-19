@@ -41,11 +41,12 @@ for (const file of SAMPLE_FILES) {
     }
     const allValid = result.snapshots.every((s) => s.validation.valid);
     const s0Active = step0.assignments.filter((a) => a.status !== 'cancelled').length;
-    const finActive = fin.assignments.filter((a) => a.status !== 'cancelled').length;
-    const finCancelled = fin.assignments.length - finActive;
+    const finCompleted = fin.assignments.filter((a) => a.status === 'completed').length;
+    const finScheduled = fin.assignments.filter((a) => a.status === 'scheduled' || a.status === 'in_progress').length;
+    const finCancelled = fin.assignments.filter((a) => a.status === 'cancelled').length;
     console.log(
       `${file.padEnd(24)} | S0: ${s0Active}/${step0.assignments.length} spend=${formatINR(step0.totalSpend)} rem=${formatINR(step0.remainingFunds)} ${step0.validation.valid ? 'VALID' : 'INVALID'}` +
-      ` | Final(S${fin.step}): ${finActive} act/${finCancelled} cxl spend=${formatINR(fin.totalSpend)} rem=${formatINR(fin.remainingFunds)} ${allValid ? 'VALID' : 'INVALID'}`,
+      ` | Final(S${fin.step}): ${finCompleted} done/${finScheduled} sched/${finCancelled} cxl spend=${formatINR(fin.totalSpend)} rem=${formatINR(fin.remainingFunds)} ${allValid ? 'VALID' : 'INVALID'}`,
     );
     if (!allValid) {
       failed = true;

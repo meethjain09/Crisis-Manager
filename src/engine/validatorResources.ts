@@ -21,11 +21,14 @@ export function validateAssignmentResources(params: {
 
   // Always check structural capacity, minimum staffing, duplicate/unknown staff, and required skills
   // on every non-cancelled assignment (including frozen completed/in_progress records).
-  if (venue && venue.capacity < event.expectedAttendance) {
+  const effAtt = assignment.status === 'completed'
+    ? (assignment.effectiveAttendance ?? event.expectedAttendance)
+    : event.expectedAttendance;
+  if (venue && venue.capacity < effAtt) {
     violations.push({
       code: 'CAPACITY',
       eventId: assignment.eventId,
-      message: `Venue "${venue.id}" capacity ${venue.capacity} is below attendance ${event.expectedAttendance} for "${event.id}"`,
+      message: `Venue "${venue.id}" capacity ${venue.capacity} is below attendance ${effAtt} for "${event.id}"`,
     });
   }
 

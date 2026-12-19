@@ -87,6 +87,9 @@ function buildSnapshot(
       to: a.status === 'cancelled' ? null : { slotId: a.slotId, venueId: a.venueId, volunteerIds: a.volunteerIds },
       reasonCode: 'INITIAL_PLAN',
       reason: 'test',
+      costBefore: 0,
+      costAfter: a.cost.total,
+      costDelta: a.cost.total,
     })),
     impact: {
       budgetBefore: scenario.budget,
@@ -258,8 +261,17 @@ describe('validateSnapshot', () => {
             to: { slotId: 'D1S1', venueId: 'V220', volunteerIds: ['VOL1', 'VOL2'] },
             reasonCode: 'EVENT_COMPLETED_LOCKED',
             reason: 'Completed before D2S1',
+            costBefore: e1Cost.total,
+            costAfter: e1Cost.total,
+            costDelta: 0,
           },
         ],
+        impact: {
+          budgetBefore: scenario.budget, budgetAfter: w1.budget,
+          eventsCompletedLocked: 1, eventsKept: 1, eventsMoved: 0,
+          eventsCancelledNow: 0, eventsReinstated: 0,
+          spendDelta: 0, attendanceServedDelta: 0, priorityScoreDelta: 0,
+        },
       },
     );
     expect(validateSnapshot(w1, snap1Valid, snap0)).toEqual({ valid: true, violations: [] });

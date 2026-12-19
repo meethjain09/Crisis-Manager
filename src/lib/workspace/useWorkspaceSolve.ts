@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import {
-  applyUpdateToWorldState,
+  buildStepWorlds,
   createInitialWorldState,
   solveScenario,
   type Scenario,
@@ -25,11 +25,13 @@ export function useWorkspaceSolve(params: {
 } {
   const { scenario, fallbackScenario, activeDraft, activeStep } = params;
 
-  const solveResult = useMemo(() => {
+  const { solveResult, stepWorlds } = useMemo(() => {
     try {
-      return solveScenario(scenario);
+      const result = solveScenario(scenario);
+      return { solveResult: result, stepWorlds: buildStepWorlds(scenario, result) };
     } catch {
-      return solveScenario(fallbackScenario);
+      const result = solveScenario(fallbackScenario);
+      return { solveResult: result, stepWorlds: buildStepWorlds(fallbackScenario, result) };
     }
   }, [scenario, fallbackScenario]);
 
@@ -53,20 +55,10 @@ export function useWorkspaceSolve(params: {
     };
   }, [baseSnapshot, activeDraft]);
 
-  const activeWorld = useMemo(() => {
-    const buildWorld = (target: Scenario): WorldState => {
-      let world = createInitialWorldState(target);
-      for (const update of target.updates.slice(0, clampedStep)) {
-        world = applyUpdateToWorldState(world, update);
-      }
-      return world;
-    };
-    try {
-      return buildWorld(scenario);
-    } catch {
-      return buildWorld(fallbackScenario);
-    }
-  }, [scenario, fallbackScenario, clampedStep]);
+  const activeWorld = useMemo(
+    () => stepWorlds.at(clampedStep) ?? createInitialWorldState(fallbackScenario),
+    [stepWorlds, clampedStep, fallbackScenario],
+  );
 
   return { solveResult, maxStep, clampedStep, activeSnapshot, prevSnapshot, activeWorld };
 }

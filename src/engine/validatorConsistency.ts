@@ -17,6 +17,14 @@ function samePlacement(a: Placement | null, b: Placement | null): boolean {
   return a.slotId === b.slotId && a.venueId === b.venueId && sameStringSetOrderInsensitive(a.volunteerIds, b.volunteerIds);
 }
 
+function assignmentAttendance(world: WorldState, a: Assignment): number {
+  return a.effectiveAttendance ?? world.events.get(a.eventId)?.expectedAttendance ?? 0;
+}
+
+function assignmentPriority(world: WorldState, a: Assignment): number {
+  return a.effectivePriority ?? world.events.get(a.eventId)?.priority ?? 0;
+}
+
 function canInProgressContinue(world: WorldState, prev: Assignment): boolean {
   const clock = world.clockSlotId !== null ? world.slotMap.get(world.clockSlotId) : undefined;
   const remSlots = prev.slotIds.filter((sId) => {
@@ -174,6 +182,23 @@ export function validateConsistencyAndLocks(world: WorldState, snapshot: Snapsho
   for (const curr of snapshot.assignments) {
     const entry = logByEvent.get(curr.eventId);
     const expectedTo = placementOf(curr);
+    const prev = prevSnapshot !== null ? prevByEvent.get(curr.eventId) : undefined;
+    if (entry) {
+      const expectedCostBefore = prev?.cost.total ?? 0;
+      const expectedCostAfter = curr.cost.total;
+      const expectedCostDelta = expectedCostAfter - expectedCostBefore;
+      if (
+        (entry.costBefore !== undefined && entry.costBefore !== expectedCostBefore) ||
+        (entry.costAfter !== undefined && entry.costAfter !== expectedCostAfter) ||
+        (entry.costDelta !== undefined && entry.costDelta !== expectedCostDelta)
+      ) {
+        violations.push({
+          code: 'COST_MISMATCH',
+          eventId: curr.eventId,
+          message: `changeLog cost fields mismatch for "${curr.eventId}" (expected before=${expectedCostBefore}, after=${expectedCostAfter}, delta=${expectedCostDelta})`,
+        });
+      }
+    }
     if (prevSnapshot === null) {
       const expectedAction = curr.locked ? 'locked' : curr.status === 'cancelled' ? 'cancelled' : 'scheduled';
       if (!entry || !samePlacement(entry.to, expectedTo)) {
@@ -183,7 +208,6 @@ export function validateConsistencyAndLocks(world: WorldState, snapshot: Snapsho
       }
       continue;
     }
-    const prev = prevByEvent.get(curr.eventId);
     const expectedFrom = prev !== undefined ? placementOf(prev) : null;
     const changed =
       prev === undefined || prev.status !== curr.status || prev.slotId !== curr.slotId ||
@@ -201,14 +225,42 @@ export function validateConsistencyAndLocks(world: WorldState, snapshot: Snapsho
     }
   }
 
-  const impactOk = prevSnapshot === null
-    ? snapshot.impact.budgetBefore === snapshot.budget && snapshot.impact.budgetAfter === snapshot.budget && snapshot.impact.spendDelta === 0
-    : snapshot.impact.budgetBefore === prevSnapshot.budget &&
-      snapshot.impact.budgetAfter === snapshot.budget &&
-      snapshot.impact.spendDelta === snapshot.totalSpend - prevSnapshot.totalSpend &&
-      snapshot.impact.eventsMoved === snapshot.assignments.filter((a) => a.disposition === 'moved').length &&
-      snapshot.impact.eventsCancelledNow === snapshot.assignments.filter((a) => a.disposition === 'cancelled_now').length &&
-      snapshot.impact.eventsReinstated === snapshot.assignments.filter((a) => a.disposition === 'reinstated').length;
+  let logCostDeltaSum = 0;
+  for (const entry of snapshot.changeLog) {
+    const currCost = currByEvent.get(entry.eventId)?.cost.total ?? 0;
+    const prevCost = prevSnapshot !== null ? (prevByEvent.get(entry.eventId)?.cost.total ?? 0) : 0;
+    logCostDeltaSum += entry.costDelta ?? (currCost - prevCost);
+  }
+  const overheadDelta = prevSnapshot === null ? snapshot.fixedOverhead : snapshot.fixedOverhead - prevSnapshot.fixedOverhead;
+  const spendDeltaActual = prevSnapshot === null ? snapshot.totalSpend : snapshot.totalSpend - prevSnapshot.totalSpend;
+  if (logCostDeltaSum + overheadDelta !== spendDeltaActual) {
+    violations.push({
+      code: 'COST_MISMATCH',
+      message: `changeLog cost deltas (${logCostDeltaSum}) + overhead delta (${overheadDelta}) do not equal spend delta (${spendDeltaActual})`,
+    });
+  }
+
+  const currServedAtt = snapshot.assignments.reduce((sum, a) => sum + (a.status === 'cancelled' ? 0 : assignmentAttendance(world, a)), 0);
+  const currServedPrio = snapshot.assignments.reduce((sum, a) => sum + (a.status === 'cancelled' ? 0 : assignmentPriority(world, a)), 0);
+  const prevServedAtt = prevSnapshot === null ? currServedAtt : prevSnapshot.assignments.reduce((sum, a) => sum + (a.status === 'cancelled' ? 0 : assignmentAttendance(world, a)), 0);
+  const prevServedPrio = prevSnapshot === null ? currServedPrio : prevSnapshot.assignments.reduce((sum, a) => sum + (a.status === 'cancelled' ? 0 : assignmentPriority(world, a)), 0);
+  const expectedKept = prevSnapshot === null
+    ? snapshot.assignments.filter((a) => a.status !== 'cancelled').length
+    : snapshot.assignments.filter((a) => a.disposition === 'unchanged' || a.disposition === 'restaffed').length;
+  const expectedCancelledNow = prevSnapshot === null
+    ? snapshot.assignments.filter((a) => a.status === 'cancelled').length
+    : snapshot.assignments.filter((a) => a.disposition === 'cancelled_now').length;
+  const impactOk =
+    snapshot.impact.eventsCompletedLocked === snapshot.assignments.filter((a) => a.status === 'completed').length &&
+    snapshot.impact.eventsKept === expectedKept &&
+    snapshot.impact.eventsMoved === (prevSnapshot === null ? 0 : snapshot.assignments.filter((a) => a.disposition === 'moved').length) &&
+    snapshot.impact.eventsCancelledNow === expectedCancelledNow &&
+    snapshot.impact.eventsReinstated === (prevSnapshot === null ? 0 : snapshot.assignments.filter((a) => a.disposition === 'reinstated').length) &&
+    snapshot.impact.spendDelta === (prevSnapshot === null ? 0 : snapshot.totalSpend - prevSnapshot.totalSpend) &&
+    snapshot.impact.attendanceServedDelta === (prevSnapshot === null ? 0 : currServedAtt - prevServedAtt) &&
+    snapshot.impact.priorityScoreDelta === (prevSnapshot === null ? 0 : currServedPrio - prevServedPrio) &&
+    snapshot.impact.budgetBefore === (prevSnapshot === null ? snapshot.budget : prevSnapshot.budget) &&
+    snapshot.impact.budgetAfter === snapshot.budget;
   if (!impactOk) {
     violations.push({ code: 'CHANGELOG_INCONSISTENT', message: 'Snapshot impact metrics do not reconcile with snapshot state' });
   }

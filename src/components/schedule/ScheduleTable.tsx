@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import type { Assignment, ChangeLogEntry, Snapshot, WorldState } from '../../engine';
 import { formatInr, formatSlotShort, getStatusMeta } from '../../lib/format';
 
-type ScheduleFilter = 'all' | 'changed' | 'active' | 'completed' | 'cancelled';
+type ScheduleFilter = 'all' | 'changed' | 'completed' | 'scheduled' | 'cancelled';
 
 interface ScheduleTableProps {
   world: WorldState;
@@ -16,8 +16,8 @@ interface ScheduleTableProps {
 const FILTER_OPTIONS: ReadonlyArray<{ id: ScheduleFilter; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'changed', label: 'Changed' },
-  { id: 'active', label: 'Active' },
   { id: 'completed', label: 'Completed' },
+  { id: 'scheduled', label: 'Scheduled' },
   { id: 'cancelled', label: 'Cancelled' },
 ];
 
@@ -53,7 +53,7 @@ export function ScheduleTable({
       const event = world.events.get(assignment.eventId);
       if (!event) return false;
       if (filter === 'changed' && !changeByEvent.has(assignment.eventId)) return false;
-      if (filter === 'active' && assignment.status === 'cancelled') return false;
+      if (filter === 'scheduled' && assignment.status !== 'scheduled' && assignment.status !== 'in_progress') return false;
       if (filter === 'completed' && assignment.status !== 'completed') return false;
       if (filter === 'cancelled' && assignment.status !== 'cancelled') return false;
       if (!needle) return true;
@@ -144,6 +144,8 @@ export function ScheduleTable({
                 const changeEntry = changeByEvent.get(a.eventId);
                 const isExpanded = expandedEventId === a.eventId;
                 const isSelected = selectedEventId === a.eventId;
+                const att = a.effectiveAttendance ?? event.expectedAttendance;
+                const prio = a.effectivePriority ?? event.priority;
 
                 return (
                   <Fragment key={a.eventId}>
@@ -167,7 +169,7 @@ export function ScheduleTable({
                             {event.name}
                           </div>
                           <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                            <span className="font-mono">{a.eventId}</span> · P{event.priority} · {event.expectedAttendance} seats
+                            <span className="font-mono">{a.eventId}</span> · P{prio} · {att} seats
                           </div>
                         </button>
                       </td>
@@ -232,7 +234,7 @@ export function ScheduleTable({
                             <div>
                               <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Capacity Utilization</div>
                               <div className="mt-0.5 text-slate-900 dark:text-slate-100">
-                                {venue ? `${event.expectedAttendance} / ${venue.capacity} seats` : 'Unassigned'}
+                                {venue ? `${att} / ${venue.capacity} seats` : 'Unassigned'}
                               </div>
                             </div>
                             <div>
