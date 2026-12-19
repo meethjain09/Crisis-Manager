@@ -141,3 +141,11 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 - **Prompt:** [`docs/prompts/15-supabase-cloud-api-and-schema.md`](docs/prompts/15-supabase-cloud-api-and-schema.md) · **Report:** [`docs/reports/15-report.md`](docs/reports/15-report.md)
 - **Tested:** Pulled `8c9fa07` and passed all 6 local gates (`typecheck`, `lint` 0 warnings, `test` **99/99 passing** across 20 test files in 2.49s, `check-data`, `build` 888ms, `npm audit --omit=dev` 0 vulnerabilities). Verified default-deny RLS SQL (`docs/supabase-schema.sql`), HMAC-SHA256 `timingSafeEqual` session tokens blocking `demo-workspace` (`403`), PBKDF2 password verification, LWW merge + tombstones (`limit <= 50`), and graceful `503` when Supabase is unconfigured/unreachable.
 - **Revised:** Zero defects found; Writer also reused existing ASCII `compareIds` to eliminate 15 ICU `localeCompare` calls under 20-worker parallel Vitest load without altering any test threshold or solver output.
+
+---
+
+## 16 — Hybrid Offline-First Client Sync, Cloud Auth Integration & Sync Status Pill
+- **Goal:** Connect the browser SPA to `/api/auth/{signup,signin}` and `/api/plans/sync` with strict Demo Workspace local-only isolation (zero network calls), zero wrong-password bypass on `401`, offline-first `localStorage` queue + tombstones with automatic reconnect flush, and a calm sync status pill in `HeaderBar`.
+- **Prompt:** [`docs/prompts/16-hybrid-offline-first-client-sync.md`](docs/prompts/16-hybrid-offline-first-client-sync.md) · **Report:** [`docs/reports/16-report.md`](docs/reports/16-report.md)
+- **Tested:** Pulled `3845493`, passed all 6 local gates (`typecheck`, `lint` 0 warnings, `test` **102/102 passing** across 20 test files in 2.00s, `check-data`, `build` 877ms with `sourcemap: false`, `npm audit --omit=dev` 0 vulnerabilities), and verified live Vercel `/api/health` (`200 OK`, `X-Frame-Options: DENY`, `cloudStorageConfigured` flag active).
+- **Revised:** Zero defects found; every `.ts`/`.tsx` file stays strictly under 300 lines.

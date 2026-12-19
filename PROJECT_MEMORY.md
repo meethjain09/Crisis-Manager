@@ -60,4 +60,4 @@ docs/reports/        01-report.md .. 09-report.md
 - [x] P13 — Multi-user PBKDF2 login system (+ 1-click Judge Demo Workspace), per-user multi-scenario storage & switcher, and `+ New Plan` creation wizard (`94/94` tests)
 - [x] P14 — Calm, decluttered Light + Dark UI redesign (minimal header, 3-card summary, full-width 5-tab layout with Changes tab & expandable event details) + final audit & README sync (`95/95` tests, live Vercel verified)
 - [x] P15 — Server-only Supabase PostgREST proxy (`docs/supabase-schema.sql`, `api/_lib/{sessionToken,supabaseClient}.ts`, `api/auth/{signup,signin}.ts`, `api/plans/sync.ts`) with strict demo isolation & LWW merge (`99/99` tests)
-- [ ] P16 — Hybrid offline-first client sync (`src/lib/workspace/{syncManager,useCloudSync}.ts`, cloud+offline `authService.ts`, HeaderBar sync status pill, demo-is-local-only tests)
+- [x] P16 — Hybrid offline-first client sync (`src/lib/workspace/{syncManager,useCloudSync}.ts`, cloud+offline `authService.ts`, HeaderBar sync status pill, demo-is-local-only tests) (`102/102` tests, live Vercel verified)
