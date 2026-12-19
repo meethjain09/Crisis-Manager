@@ -89,6 +89,26 @@ function tokenizeCsvRows(rawCsv: string): string[][] {
   return rows;
 }
 
+function csvInt(cell: string, field: string, fallback?: number): number | undefined {
+  const trimmed = cell.trim();
+  if (trimmed === '') return fallback;
+  const parsed = parseInrAmount(trimmed);
+  if (parsed === undefined) {
+    throw new ScenarioInputError('SCHEMA_INVALID', `CSV invalid ${field}: "${trimmed}"`);
+  }
+  return parsed;
+}
+
+function csvNumber(cell: string, field: string, fallback?: number): number | undefined {
+  const trimmed = cell.trim();
+  if (trimmed === '') return fallback;
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed)) {
+    throw new ScenarioInputError('SCHEMA_INVALID', `CSV invalid ${field}: "${trimmed}"`);
+  }
+  return parsed;
+}
+
 function parseFormatA(
   rows: readonly string[][],
   defaults: Readonly<CsvImportDefaults>,
@@ -114,15 +134,15 @@ function parseFormatA(
     const col6 = row.at(5) ?? '';
     if (kind === 'META') {
       if (id) name = id;
-      if (col3) budget = parseInrAmount(col3);
-      if (col4) totalAttendees = parseInrAmount(col4);
-      if (col5) volunteerCostPerSlot = parseInrAmount(col5) ?? defaults.volunteerCostPerSlot;
-      if (col6) fixedOverhead = parseInrAmount(col6) ?? defaults.fixedOverhead;
+      if (col3) budget = csvInt(col3, 'META.budget');
+      if (col4) totalAttendees = csvInt(col4, 'META.totalAttendees');
+      if (col5) volunteerCostPerSlot = csvInt(col5, 'META.volunteerCostPerSlot', defaults.volunteerCostPerSlot) ?? defaults.volunteerCostPerSlot;
+      if (col6) fixedOverhead = csvInt(col6, 'META.fixedOverhead', defaults.fixedOverhead) ?? defaults.fixedOverhead;
     } else if (kind === 'SLOT') {
       slots.push({
         id: id || `S${slots.length + 1}`,
         index: slots.length,
-        day: Math.max(1, parseInrAmount(col3) ?? 1),
+        day: Math.max(1, csvInt(col3, `SLOT(${id}).day`, 1) ?? 1),
         start: col4 || defaults.slotStart,
         end: col5 || defaults.slotEnd,
         ...(col6 ? { label: col6 } : {}),
@@ -131,18 +151,22 @@ function parseFormatA(
       venues.push({
         id: id || `V${venues.length + 1}`,
         name: col3 || id || `Venue ${venues.length + 1}`,
-        capacity: parseInrAmount(col4) ?? defaults.defaultVenueCapacity,
-        costPerSlot: parseInrAmount(col5) ?? defaults.defaultVenueCostPerSlot,
+        capacity: csvInt(col4, `VENUE(${id}).capacity`, defaults.defaultVenueCapacity) ?? defaults.defaultVenueCapacity,
+        costPerSlot: csvInt(col5, `VENUE(${id}).costPerSlot`, defaults.defaultVenueCostPerSlot) ?? defaults.defaultVenueCostPerSlot,
         closedSlotIds: splitPipeList(col6),
       });
     } else if (kind === 'VOLUNTEER') {
-      const avail = !col3 || col3 === '*' || col4 === '*' ? undefined : splitPipeList(col4);
+      const shiftCell = col4.trim();
+      const avail = shiftCell === '' || shiftCell === '*' ? undefined : splitPipeList(shiftCell);
+      if (shiftCell === '') {
+        warnings.push(`CSV Volunteer ${id || volunteers.length + 1}: blank shift column defaulted to all slots`);
+      }
       const skills = splitPipeList(col6);
       volunteers.push({
         id: id || `VOL${volunteers.length + 1}`,
         name: col3 || id || `Volunteer ${volunteers.length + 1}`,
-        ...(avail !== undefined && avail.length > 0 ? { availableSlotIds: avail } : {}),
-        ...(col5 ? { maxSlots: parseInrAmount(col5) } : {}),
+        ...(avail !== undefined ? { availableSlotIds: avail } : {}),
+        ...(col5 ? { maxSlots: csvInt(col5, `VOLUNTEER(${id}).maxSlots`) } : {}),
         ...(skills.length > 0 ? { skills } : {}),
       });
     } else if (kind === 'EVENT') {
@@ -150,11 +174,11 @@ function parseFormatA(
         id: id || `E${events.length + 1}`,
         name: col3 || id || `Event ${events.length + 1}`,
         category: col4 || 'other',
-        priority: Number(col5) || 5,
-        expectedAttendance: parseInrAmount(col6) ?? 0,
-        durationSlots: parseInrAmount(row.at(6) ?? '') ?? 1,
-        minVolunteers: parseInrAmount(row.at(7) ?? '') ?? 0,
-        baseCost: parseInrAmount(row.at(8) ?? '') ?? 0,
+        priority: csvNumber(col5, `EVENT(${id}).priority`, 5) ?? 5,
+        expectedAttendance: csvInt(col6, `EVENT(${id}).expectedAttendance`, 0) ?? 0,
+        durationSlots: csvInt(row.at(6) ?? '', `EVENT(${id}).durationSlots`, 1) ?? 1,
+        minVolunteers: csvInt(row.at(7) ?? '', `EVENT(${id}).minVolunteers`, 0) ?? 0,
+        baseCost: csvInt(row.at(8) ?? '', `EVENT(${id}).baseCost`, 0) ?? 0,
         ...(row.at(9) ? { scheduledSlotId: row.at(9) } : {}),
         ...(row.at(10) ? { scheduledVenueId: row.at(10) } : {}),
       });
@@ -169,10 +193,10 @@ function parseFormatA(
       if (uType === 'VENUE_CLOSE') Reflect.set(base, 'venueIds', splitPipeList(col5));
       else if (uType === 'VOLUNTEER_UNAVAILABLE') Reflect.set(base, 'volunteerIds', splitPipeList(col5));
       else if (uType === 'SPONSOR_WITHDRAW') {
-        if (col5.endsWith('%')) Reflect.set(base, 'percent', Number(col5.slice(0, -1).trim()));
-        else Reflect.set(base, 'amount', parseInrAmount(col5));
+        if (col5.endsWith('%')) Reflect.set(base, 'percent', csvNumber(col5.slice(0, -1), `UPDATE(${id}).percent`));
+        else Reflect.set(base, 'amount', csvInt(col5, `UPDATE(${id}).amount`));
       } else if (uType === 'BUDGET_CHANGE') {
-        const val = parseInrAmount(col5);
+        const val = csvInt(col5, `UPDATE(${id}).budget`);
         if (col5.startsWith('+') || col5.startsWith('-')) Reflect.set(base, 'delta', val);
         else Reflect.set(base, 'newBudget', val);
       } else if (uType === 'SPEAKER_CANCEL') {
@@ -182,7 +206,7 @@ function parseFormatA(
       else if (uType === 'ATTENDANCE_CHANGE') {
         const parts = col5.includes(':') ? col5.split(':') : col5.split('|');
         Reflect.set(base, 'eventId', (parts.at(0) ?? '').trim());
-        Reflect.set(base, 'expectedAttendance', parseInrAmount(parts.at(1) ?? col6));
+        Reflect.set(base, 'expectedAttendance', csvInt(parts.at(1) ?? col6, `UPDATE(${id}).expectedAttendance`));
       }
       updates.push(base);
     } else {

@@ -37,7 +37,7 @@ export function enforceStepBudgetAndRecover(ctx: StepContext): void {
       if (!event || !currVenue) continue;
       for (const alt of ctx.world.venues.values()) {
         if (alt.id === currVenue.id || alt.capacity < event.expectedAttendance || alt.costPerSlot >= currVenue.costPerSlot) continue;
-        if (assign.slotIds.some((sId) => alt.closedSlotIds.includes(sId)) || !isResourceFree(ctx.venueBusy, alt.id, assign.slotIds)) continue;
+        if (assign.slotIds.some((sId) => alt.closedSlotIds.includes(sId)) || !isResourceFree(ctx.venueBusy, alt.id, assign.slotIds, ctx.world.slotOverlaps, assign.eventId)) continue;
         const newCost = computeActiveEventCost(event, alt, assign.volunteerIds.length, ctx.world.operatingCosts);
         const savings = assign.cost.total - newCost.total;
         if (savings > 0 && (!best || savings > best.savings || (savings === best.savings && compareIds(event.id, best.event.id) < 0))) {

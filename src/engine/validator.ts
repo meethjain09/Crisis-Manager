@@ -2,7 +2,33 @@ import { bookingKey } from './plannerBudget.js';
 import { getOccupiedSlots, isSlotBeforeClock } from './slots.js';
 import { getFrozenExpectedStatus, validateConsistencyAndLocks } from './validatorConsistency.js';
 import type { WorldState } from './worldState.js';
-import type { Assignment, Snapshot, ValidationResult, Violation } from './types.js';
+import type { Assignment, Snapshot, ValidationResult, Violation, ViolationCode } from './types.js';
+
+function recordOverlapCheck(
+  ownerMap: Map<string, string>,
+  overlaps: ReadonlyMap<string, readonly string[]>,
+  resourceId: string,
+  slotId: string,
+  eventId: string,
+  code: ViolationCode,
+  label: string,
+  violations: Violation[],
+): void {
+  const checkSlots = overlaps.get(slotId) ?? [slotId];
+  for (const overId of checkSlots) {
+    const existing = ownerMap.get(bookingKey(resourceId, overId));
+    if (existing && existing !== eventId) {
+      violations.push({
+        code,
+        eventId,
+        message: `${label} "${resourceId}" double-booked in "${slotId}" (overlaps "${overId}") by "${existing}" and "${eventId}"`,
+      });
+      break;
+    }
+  }
+  const ownKey = bookingKey(resourceId, slotId);
+  if (!ownerMap.has(ownKey)) ownerMap.set(ownKey, eventId);
+}
 
 function overlapsSet(slotIds: readonly string[], blocked: ReadonlySet<string> | undefined): boolean {
   if (!blocked) return false;
@@ -232,45 +258,13 @@ export function validateSnapshot(
 
     for (const sId of assignment.slotIds) {
       if (assignment.venueId !== null) {
-        const vKey = bookingKey(assignment.venueId, sId);
-        const existing = venueSlotOwner.get(vKey);
-        if (existing) {
-          violations.push({
-            code: 'VENUE_DOUBLE_BOOKED',
-            eventId: assignment.eventId,
-            message: `Venue "${assignment.venueId}" double-booked in "${sId}" by "${existing}" and "${assignment.eventId}"`,
-          });
-        } else {
-          venueSlotOwner.set(vKey, assignment.eventId);
-        }
+        recordOverlapCheck(venueSlotOwner, world.slotOverlaps, assignment.venueId, sId, assignment.eventId, 'VENUE_DOUBLE_BOOKED', 'Venue', violations);
       }
-
       if (event.speakerId !== undefined) {
-        const spKey = bookingKey(event.speakerId, sId);
-        const existing = speakerSlotOwner.get(spKey);
-        if (existing) {
-          violations.push({
-            code: 'SPEAKER_DOUBLE_BOOKED',
-            eventId: assignment.eventId,
-            message: `Speaker "${event.speakerId}" double-booked in "${sId}" by "${existing}" and "${assignment.eventId}"`,
-          });
-        } else {
-          speakerSlotOwner.set(spKey, assignment.eventId);
-        }
+        recordOverlapCheck(speakerSlotOwner, world.slotOverlaps, event.speakerId, sId, assignment.eventId, 'SPEAKER_DOUBLE_BOOKED', 'Speaker', violations);
       }
-
       for (const volId of assignment.volunteerIds) {
-        const volKey = bookingKey(volId, sId);
-        const existing = volunteerSlotOwner.get(volKey);
-        if (existing && existing !== assignment.eventId) {
-          violations.push({
-            code: 'VOLUNTEER_DOUBLE_BOOKED',
-            eventId: assignment.eventId,
-            message: `Volunteer "${volId}" double-booked in "${sId}" by "${existing}" and "${assignment.eventId}"`,
-          });
-        } else {
-          volunteerSlotOwner.set(volKey, assignment.eventId);
-        }
+        recordOverlapCheck(volunteerSlotOwner, world.slotOverlaps, volId, sId, assignment.eventId, 'VOLUNTEER_DOUBLE_BOOKED', 'Volunteer', violations);
         volunteerTotalSlots.set(volId, (volunteerTotalSlots.get(volId) ?? 0) + 1);
       }
     }

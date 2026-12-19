@@ -37,8 +37,21 @@ export function releaseResource(map: Map<string, EventId>, resourceId: string, s
   for (const sId of slotIds) map.delete(bookingKey(resourceId, sId));
 }
 
-export function isResourceFree(map: ReadonlyMap<string, EventId>, resourceId: string, slotIds: readonly SlotId[]): boolean {
-  return slotIds.every((sId) => !map.has(bookingKey(resourceId, sId)));
+export function isResourceFree(
+  map: ReadonlyMap<string, EventId>,
+  resourceId: string,
+  slotIds: readonly SlotId[],
+  slotOverlaps?: ReadonlyMap<SlotId, readonly SlotId[]>,
+  ignoreEventId?: EventId,
+): boolean {
+  for (const sId of slotIds) {
+    const checkSlots = slotOverlaps?.get(sId) ?? [sId];
+    for (const checkId of checkSlots) {
+      const owner = map.get(bookingKey(resourceId, checkId));
+      if (owner !== undefined && owner !== ignoreEventId) return false;
+    }
+  }
+  return true;
 }
 
 function currentSpend(draftByEvent: ReadonlyMap<EventId, DraftEntry>, world: WorldState): number {
@@ -76,7 +89,7 @@ export function enforceInitialBudget(
         if (altVenue.id === currVenue.id || altVenue.capacity < event.expectedAttendance) continue;
         if (altVenue.costPerSlot >= currVenue.costPerSlot) continue;
         if (assignment.slotIds.some((sId) => altVenue.closedSlotIds.includes(sId))) continue;
-        if (!isResourceFree(venueBusy, altVenue.id, assignment.slotIds)) continue;
+        if (!isResourceFree(venueBusy, altVenue.id, assignment.slotIds, world.slotOverlaps, assignment.eventId)) continue;
         const newCost = computeActiveEventCost(event, altVenue, assignment.volunteerIds.length, world.operatingCosts);
         const savings = assignment.cost.total - newCost.total;
         if (savings <= 0) continue;

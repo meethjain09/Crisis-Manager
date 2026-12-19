@@ -1,4 +1,4 @@
-import { buildSlotIndex, sortSlotsChronologically } from './slots.js';
+import { buildSlotIndex, buildSlotOverlapMap, sortSlotsChronologically } from './slots.js';
 import type {
   Assignment,
   EventId,
@@ -20,6 +20,7 @@ export interface WorldState {
   budget: number;                                    // current integer INR budget (>= 0)
   slots: Slot[];                                     // sorted chronologically 0..S-1
   slotMap: Map<SlotId, Slot>;
+  slotOverlaps: Map<SlotId, SlotId[]>;               // physically overlapping slot IDs per slot
   venues: Map<VenueId, Venue>;                       // deep-cloned Venue records
   events: Map<EventId, FestEvent>;                   // deep-cloned FestEvent records
   eventOrder: EventId[];                             // deterministic event output ordering
@@ -67,6 +68,7 @@ function addSlotsToMap(target: Map<string, Set<SlotId>>, key: string, slotIds: r
 export function createInitialWorldState(scenario: Scenario): WorldState {
   const slots = sortSlotsChronologically(scenario.slots);
   const slotMap = buildSlotIndex(slots);
+  const slotOverlaps = buildSlotOverlapMap(slots);
   const venues = new Map<VenueId, Venue>();
   for (const venue of scenario.venues) venues.set(venue.id, cloneVenue(venue));
   const events = new Map<EventId, FestEvent>();
@@ -78,7 +80,7 @@ export function createInitialWorldState(scenario: Scenario): WorldState {
   );
   return {
     step: 0, clockSlotId: null, budget: Math.round(scenario.budget),
-    slots, slotMap, venues, events, eventOrder: scenario.events.map((e) => e.id),
+    slots, slotMap, slotOverlaps, venues, events, eventOrder: scenario.events.map((e) => e.id),
     volunteers, operatingCosts: { ...scenario.operatingCosts },
     cancelledSpeakers: new Set(), speakerUnavailableSlots: new Map(),
     cancelledEventIds: new Set(), eventUnavailableSlots: new Map(), explicitlyCompletedIds,
@@ -88,6 +90,7 @@ export function createInitialWorldState(scenario: Scenario): WorldState {
 export function applyUpdateToWorldState(prev: WorldState, update: Update): WorldState {
   const slots = prev.slots.map((s) => ({ ...s }));
   const slotMap = buildSlotIndex(slots);
+  const slotOverlaps = buildSlotOverlapMap(slots);
   const venues = new Map<VenueId, Venue>();
   for (const [id, v] of prev.venues.entries()) venues.set(id, cloneVenue(v));
   const events = new Map<EventId, FestEvent>();
@@ -188,7 +191,7 @@ export function applyUpdateToWorldState(prev: WorldState, update: Update): World
   }
 
   return {
-    step: prev.step + 1, clockSlotId, budget, slots, slotMap, venues, events, eventOrder,
+    step: prev.step + 1, clockSlotId, budget, slots, slotMap, slotOverlaps, venues, events, eventOrder,
     volunteers, operatingCosts, cancelledSpeakers, speakerUnavailableSlots,
     cancelledEventIds, eventUnavailableSlots, explicitlyCompletedIds,
   };

@@ -37,7 +37,7 @@ function checkPreviousStillValid(ctx: StepContext, event: FestEvent, prev: Assig
   }
   const closedHit = prev.slotIds.find((sId) => venue.closedSlotIds.includes(sId));
   if (closedHit !== undefined) return { reasonCode: 'VENUE_CLOSED', reason: `Venue ${venue.id} closed in slot ${closedHit}` };
-  if (!isResourceFree(ctx.venueBusy, venue.id, prev.slotIds)) return { reasonCode: 'VENUE_CLOSED', reason: `Venue ${venue.id} occupied by a locked event` };
+  if (!isResourceFree(ctx.venueBusy, venue.id, prev.slotIds, ctx.world.slotOverlaps)) return { reasonCode: 'VENUE_CLOSED', reason: `Venue ${venue.id} occupied by a locked event` };
 
   const evBlocked = ctx.world.eventUnavailableSlots.get(event.id);
   if (evBlocked && prev.slotIds.some((sId) => evBlocked.has(sId))) {
@@ -48,7 +48,7 @@ function checkPreviousStillValid(ctx: StepContext, event: FestEvent, prev: Assig
     if (spkBlocked && prev.slotIds.some((sId) => spkBlocked.has(sId))) {
       return { reasonCode: 'SPEAKER_CANCELLED', reason: `Speaker ${event.speakerId} unavailable in assigned slots` };
     }
-    if (!isResourceFree(ctx.speakerBusy, event.speakerId, prev.slotIds)) {
+    if (!isResourceFree(ctx.speakerBusy, event.speakerId, prev.slotIds, ctx.world.slotOverlaps)) {
       return { reasonCode: 'SPEAKER_CANCELLED', reason: `Speaker ${event.speakerId} occupied by a locked event` };
     }
   }
@@ -65,7 +65,9 @@ function checkPreviousStillValid(ctx: StepContext, event: FestEvent, prev: Assig
     if (!vol) return { reasonCode: 'VOLUNTEER_UNAVAILABLE', reason: `Volunteer ${volId} no longer exists` };
     const missingSlot = prev.slotIds.find((sId) => !vol.availableSlotIds.includes(sId));
     if (missingSlot !== undefined) return { reasonCode: 'VOLUNTEER_UNAVAILABLE', reason: `Volunteer ${volId} unavailable in ${missingSlot}` };
-    const busyHit = prev.slotIds.find((sId) => ctx.volUsage.busyBySlot.get(sId)?.has(volId));
+    const busyHit = prev.slotIds.find((sId) =>
+      (ctx.world.slotOverlaps.get(sId) ?? [sId]).some((oId) => ctx.volUsage.busyBySlot.get(oId)?.has(volId)),
+    );
     if (busyHit !== undefined) return { reasonCode: 'VOLUNTEER_UNAVAILABLE', reason: `Volunteer ${volId} busy in locked event at ${busyHit}` };
     const used = ctx.volUsage.assignedSlotCount.get(volId) ?? 0;
     if (vol.maxSlots !== undefined && used + prev.slotIds.length > vol.maxSlots) {

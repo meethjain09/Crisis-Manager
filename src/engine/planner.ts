@@ -61,13 +61,13 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
     const venue = world.venues.get(venueId);
     if (!venue || venue.capacity < event.expectedAttendance) return null;
     if (slotIds.some((sId) => venue.closedSlotIds.includes(sId))) return null;
-    if (!isResourceFree(venueBusy, venue.id, slotIds)) return null;
+    if (!isResourceFree(venueBusy, venue.id, slotIds, world.slotOverlaps)) return null;
 
     if (event.speakerId !== undefined) {
       if (world.cancelledSpeakers.has(event.speakerId)) return null;
       const blocked = world.speakerUnavailableSlots.get(event.speakerId);
       if (blocked && slotIds.some((sId) => blocked.has(sId))) return null;
-      if (!isResourceFree(speakerBusy, event.speakerId, slotIds)) return null;
+      if (!isResourceFree(speakerBusy, event.speakerId, slotIds, world.slotOverlaps)) return null;
     }
 
     const volunteerIds = allocateVolunteersForEvent(world, event, slotIds, volUsage);

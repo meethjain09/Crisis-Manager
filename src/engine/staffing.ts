@@ -101,9 +101,11 @@ export function allocateVolunteersForEvent(
 ): VolunteerId[] | null {
   const eligible: Volunteer[] = [];
   for (const vol of world.volunteers.values()) {
-    const freeAll = occupiedSlotIds.every(
-      (sId) => vol.availableSlotIds.includes(sId) && !usage.busyBySlot.get(sId)?.has(vol.id),
-    );
+    const freeAll = occupiedSlotIds.every((sId) => {
+      if (!vol.availableSlotIds.includes(sId)) return false;
+      const overlapping = world.slotOverlaps.get(sId) ?? [sId];
+      return overlapping.every((oId) => !usage.busyBySlot.get(oId)?.has(vol.id));
+    });
     if (!freeAll) continue;
     const currentLoad = usage.assignedSlotCount.get(vol.id) ?? 0;
     if (vol.maxSlots !== undefined && currentLoad + occupiedSlotIds.length > vol.maxSlots) {

@@ -108,3 +108,39 @@ export function classifyEventLockAtClock(
 
   return 'upcoming';
 }
+
+const HHMM_RE = /^\d{2}:\d{2}$/;
+
+export function parseTimeMinutes(hhmm: string, allowEndOfDay24 = false): number | null {
+  if (!HHMM_RE.test(hhmm)) return null;
+  const hh = Number(hhmm.slice(0, 2));
+  const mm = Number(hhmm.slice(3, 5));
+  if (allowEndOfDay24 && hh === 24 && mm === 0) return 1440;
+  if (!Number.isInteger(hh) || !Number.isInteger(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+    return null;
+  }
+  return hh * 60 + mm;
+}
+
+export function doSlotsOverlap(a: Slot, b: Slot): boolean {
+  if (a.id === b.id) return true;
+  if (a.day !== b.day) return false;
+  const aStart = parseTimeMinutes(a.start, false);
+  const aEnd = parseTimeMinutes(a.end, true);
+  const bStart = parseTimeMinutes(b.start, false);
+  const bEnd = parseTimeMinutes(b.end, true);
+  if (aStart === null || aEnd === null || bStart === null || bEnd === null) return false;
+  return aStart < bEnd && bStart < aEnd;
+}
+
+export function buildSlotOverlapMap(slots: readonly Slot[]): Map<SlotId, SlotId[]> {
+  const map = new Map<SlotId, SlotId[]>();
+  for (const slot of slots) {
+    const overlapping: SlotId[] = [];
+    for (const other of slots) {
+      if (doSlotsOverlap(slot, other)) overlapping.push(other.id);
+    }
+    map.set(slot.id, overlapping);
+  }
+  return map;
+}

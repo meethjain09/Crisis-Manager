@@ -1,9 +1,17 @@
 import { z } from 'zod';
 import { refineScenarioReferences, refineUpdatePayload } from './schemaRefinements.js';
+import { parseTimeMinutes } from './slots.js';
 import type { EventCategory, Scenario } from './types.js';
 
 const idSchema = z.string().trim().min(1).max(64);
-const timeSchema = z.string().regex(/^\d{2}:\d{2}$/, 'Expected HH:MM time format');
+const startTimeSchema = z.string().refine(
+  (val) => parseTimeMinutes(val, false) !== null,
+  'Invalid HH:MM start time (expected 00:00..23:59)',
+);
+const endTimeSchema = z.string().refine(
+  (val) => parseTimeMinutes(val, true) !== null,
+  'Invalid HH:MM end time (expected 00:01..24:00)',
+);
 
 const EVENT_CATEGORIES: [EventCategory, ...EventCategory[]] = [
   'keynote',
@@ -14,14 +22,23 @@ const EVENT_CATEGORIES: [EventCategory, ...EventCategory[]] = [
   'other',
 ];
 
-export const SlotSchema = z.object({
-  id: idSchema,
-  index: z.number().int().min(0),
-  day: z.number().int().min(1),
-  start: timeSchema,
-  end: timeSchema,
-  label: z.string().optional(),
-});
+export const SlotSchema = z
+  .object({
+    id: idSchema,
+    index: z.number().int().min(0),
+    day: z.number().int().min(1),
+    start: startTimeSchema,
+    end: endTimeSchema,
+    label: z.string().optional(),
+  })
+  .refine(
+    (slot) => {
+      const s = parseTimeMinutes(slot.start, false);
+      const e = parseTimeMinutes(slot.end, true);
+      return s !== null && e !== null && s < e;
+    },
+    { message: 'Slot start time must be strictly before end time', path: ['end'] },
+  );
 
 export const VenueSchema = z.object({
   id: idSchema,

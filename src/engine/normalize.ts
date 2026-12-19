@@ -1,14 +1,14 @@
 import { parseCsvToRawScenario } from './csvImport.js';
 import { DEFAULT_SLOT_END, DEFAULT_SLOT_START, type CsvImportDefaults } from './defaults.js';
 import {
-  asNumber,
   asStringArray,
   isRecord,
   normalizeEvent,
   normalizeUpdate,
   normalizeVenue,
   noteAlias,
-  parseInrAmount,
+  parseStrictInrField,
+  parseStrictNumberField,
   readProp,
 } from './normalizeHelpers.js';
 import { assertSafeUploadPayload, sanitizeText, ScenarioInputError } from './sanitize.js';
@@ -64,12 +64,12 @@ export function normalizeScenarioInput(
   const slots = rawSlots.map((item, idx) => {
     if (!isRecord(item)) return {};
     const id = String(readProp(item, 'id', 'slotId').value ?? `S${idx + 1}`).trim();
-    const indexVal = asNumber(readProp(item, 'index', 'order').value);
+    const indexVal = parseStrictNumberField(readProp(item, 'index', 'order').value, `Slot ${id}.index`);
     if (indexVal === undefined) warnings.push(`Slot ${id}: auto-assigned index ${idx}`);
     const slotOut: Record<string, unknown> = {
       id,
       index: indexVal ?? idx,
-      day: asNumber(readProp(item, 'day').value) ?? 1,
+      day: parseStrictNumberField(readProp(item, 'day').value, `Slot ${id}.day`, 1) ?? 1,
       start: typeof readProp(item, 'start').value === 'string' ? readProp(item, 'start').value : DEFAULT_SLOT_START,
       end: typeof readProp(item, 'end').value === 'string' ? readProp(item, 'end').value : DEFAULT_SLOT_END,
     };
@@ -95,7 +95,7 @@ export function normalizeScenarioInput(
       name: sanitizeText(String(readProp(v, 'name').value ?? id), 100),
       availableSlotIds,
     };
-    const maxSlots = asNumber(readProp(v, 'maxSlots').value);
+    const maxSlots = parseStrictNumberField(readProp(v, 'maxSlots').value, `Volunteer ${id}.maxSlots`);
     if (maxSlots !== undefined) Reflect.set(volOut, 'maxSlots', maxSlots);
     const skills = asStringArray(readProp(v, 'skills').value);
     if (skills !== undefined) Reflect.set(volOut, 'skills', skills);
@@ -104,15 +104,15 @@ export function normalizeScenarioInput(
 
   const rawCosts = isRecord(costsProp.value) ? costsProp.value : {};
   const operatingCosts = {
-    volunteerCostPerSlot: parseInrAmount(readProp(rawCosts, 'volunteerCostPerSlot', 'staffCostPerSlot').value) ?? 0,
-    fixedOverhead: parseInrAmount(readProp(rawCosts, 'fixedOverhead', 'overhead').value) ?? 0,
+    volunteerCostPerSlot: parseStrictInrField(readProp(rawCosts, 'volunteerCostPerSlot', 'staffCostPerSlot').value, 'operatingCosts.volunteerCostPerSlot', 0) ?? 0,
+    fixedOverhead: parseStrictInrField(readProp(rawCosts, 'fixedOverhead', 'overhead').value, 'operatingCosts.fixedOverhead', 0) ?? 0,
   };
   const updates = (Array.isArray(updatesProp.value) ? updatesProp.value : []).map((u, i) => normalizeUpdate(u, i, warnings));
 
   const candidate: Record<string, unknown> = {
     name: sanitizeText(typeof nameRaw === 'string' && nameRaw.trim() ? nameRaw : 'Imported Festival Scenario', 160),
     currency: 'INR',
-    budget: parseInrAmount(budgetProp.value),
+    budget: parseStrictInrField(budgetProp.value, 'Root.budget'),
     slots,
     venues,
     events,
@@ -120,7 +120,7 @@ export function normalizeScenarioInput(
     operatingCosts,
     updates,
   };
-  const totalAttendees = asNumber(attProp.value);
+  const totalAttendees = parseStrictNumberField(attProp.value, 'Root.totalAttendees');
   if (totalAttendees !== undefined) Reflect.set(candidate, 'totalAttendees', Math.round(totalAttendees));
 
   const parsed = safeParseScenarioStrict(candidate);
@@ -130,5 +130,34 @@ export function normalizeScenarioInput(
       .join('; ');
     throw new ScenarioInputError('SCHEMA_INVALID', `Invalid normalized scenario: ${details}`);
   }
+
+  // Advisory warnings: unmatched speakerId and backdated clocks.
+  const knownSpeakers = new Set<string>();
+  for (const ev of parsed.data.events) if (ev.speakerId) knownSpeakers.add(ev.speakerId);
+  for (const upd of parsed.data.updates) {
+    if (upd.type === 'EVENT_ADD' && upd.event.speakerId) knownSpeakers.add(upd.event.speakerId);
+    if (upd.type === 'SPEAKER_CANCEL' && upd.speakerId && !knownSpeakers.has(upd.speakerId)) {
+      warnings.push(`Update ${upd.id}: speakerId "${upd.speakerId}" does not match any scheduled event speaker`);
+    }
+  }
+  const slotIndexMap = new Map(parsed.data.slots.map((s) => [s.id, s.index]));
+  let maxClockIndex = -1;
+  let maxClockSlotId = '';
+  for (const upd of parsed.data.updates) {
+    if (upd.atSlotId === null) {
+      if (maxClockIndex >= 0) {
+        warnings.push(`Update ${upd.id}: backdated atSlotId "null" precedes clock "${maxClockSlotId}"; clamped to "${maxClockSlotId}"`);
+      }
+      continue;
+    }
+    const idx = slotIndexMap.get(upd.atSlotId) ?? -1;
+    if (idx >= 0 && idx < maxClockIndex) {
+      warnings.push(`Update ${upd.id}: backdated atSlotId "${upd.atSlotId}" precedes clock "${maxClockSlotId}"; clamped to "${maxClockSlotId}"`);
+    } else if (idx >= maxClockIndex) {
+      maxClockIndex = idx;
+      maxClockSlotId = upd.atSlotId;
+    }
+  }
+
   return { scenario: parsed.data, warnings };
 }

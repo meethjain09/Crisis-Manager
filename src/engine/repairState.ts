@@ -134,7 +134,7 @@ export function tryCandidateAt(
   const venue = ctx.world.venues.get(venueId);
   if (!venue || venue.capacity < event.expectedAttendance) return null;
   if (slotIds.some((sId) => venue.closedSlotIds.includes(sId))) return null;
-  if (!isResourceFree(ctx.venueBusy, venue.id, slotIds)) return null;
+  if (!isResourceFree(ctx.venueBusy, venue.id, slotIds, ctx.world.slotOverlaps)) return null;
 
   if (ctx.world.cancelledEventIds.has(event.id)) return null;
   const evBlocked = ctx.world.eventUnavailableSlots.get(event.id);
@@ -144,7 +144,7 @@ export function tryCandidateAt(
     if (ctx.world.cancelledSpeakers.has(event.speakerId)) return null;
     const spkBlocked = ctx.world.speakerUnavailableSlots.get(event.speakerId);
     if (spkBlocked && slotIds.some((sId) => spkBlocked.has(sId))) return null;
-    if (!isResourceFree(ctx.speakerBusy, event.speakerId, slotIds)) return null;
+    if (!isResourceFree(ctx.speakerBusy, event.speakerId, slotIds, ctx.world.slotOverlaps)) return null;
   }
 
   const volunteerIds = allocateVolunteersForEvent(ctx.world, event, slotIds, ctx.volUsage, preferredVols);
@@ -162,7 +162,7 @@ export function listRejectedSmallRoomsNote(
   for (const venue of ctx.world.venues.values()) {
     if (venue.capacity >= event.expectedAttendance) continue;
     const open = slotIds.every((sId) => !venue.closedSlotIds.includes(sId));
-    if (open && isResourceFree(ctx.venueBusy, venue.id, slotIds)) {
+    if (open && isResourceFree(ctx.venueBusy, venue.id, slotIds, ctx.world.slotOverlaps)) {
       rejected.push(`${venue.id} (cap ${venue.capacity})`);
     }
   }

@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { parseTimeMinutes } from './slots.js';
 import type { Scenario, Update } from './types.js';
 
 function checkUniqueIds(
@@ -124,10 +125,29 @@ export function refineScenarioReferences(scenario: Scenario, ctx: z.RefinementCt
       });
       break;
     }
+    if (prevSlot && slot.day === prevSlot.day) {
+      const currStart = parseTimeMinutes(slot.start, false);
+      const prevStart = parseTimeMinutes(prevSlot.start, false);
+      if (currStart !== null && prevStart !== null && currStart < prevStart) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['slots'],
+          message: `Same-day slots must have non-decreasing start times; slot "${slot.id}" (${slot.start}) precedes "${prevSlot.id}" (${prevSlot.start})`,
+        });
+        break;
+      }
+    }
     prevSlot = slot;
   }
 
   const slotIdSet = new Set(scenario.slots.map((s) => s.id));
+  const knownVenueIds = new Set(scenario.venues.map((v) => v.id));
+  const knownEventIds = new Set(scenario.events.map((e) => e.id));
+  const knownVolunteerIds = new Set(scenario.volunteers.map((v) => v.id));
+  const addRefIssue = (path: (string | number)[], message: string): void => {
+    ctx.addIssue({ code: 'custom', path, message });
+  };
+
   scenario.venues.forEach((venue, vIdx) => {
     venue.closedSlotIds.forEach((sId, sIdx) =>
       checkSlotRef(slotIdSet, sId, ['venues', vIdx, 'closedSlotIds', sIdx], ctx),
@@ -142,6 +162,9 @@ export function refineScenarioReferences(scenario: Scenario, ctx: z.RefinementCt
     if (ev.scheduledSlotId !== undefined) {
       checkSlotRef(slotIdSet, ev.scheduledSlotId, ['events', eIdx, 'scheduledSlotId'], ctx);
     }
+    if (ev.scheduledVenueId !== undefined && !knownVenueIds.has(ev.scheduledVenueId)) {
+      addRefIssue(['events', eIdx, 'scheduledVenueId'], `Unknown scheduledVenueId "${ev.scheduledVenueId}"`);
+    }
     ev.allowedSlotIds?.forEach((sId, sIdx) =>
       checkSlotRef(slotIdSet, sId, ['events', eIdx, 'allowedSlotIds', sIdx], ctx),
     );
@@ -150,30 +173,49 @@ export function refineScenarioReferences(scenario: Scenario, ctx: z.RefinementCt
     if (upd.atSlotId !== null) {
       checkSlotRef(slotIdSet, upd.atSlotId, ['updates', uIdx, 'atSlotId'], ctx);
     }
-    if (
-      upd.type === 'SPEAKER_CANCEL' ||
-      upd.type === 'VENUE_CLOSE' ||
-      upd.type === 'VOLUNTEER_UNAVAILABLE'
-    ) {
+    upd.completedEventIds?.forEach((eId, cIdx) => {
+      if (!knownEventIds.has(eId)) {
+        addRefIssue(['updates', uIdx, 'completedEventIds', cIdx], `Unknown eventId "${eId}" in update "${upd.id}"`);
+      }
+    });
+    if (upd.type === 'SPEAKER_CANCEL' || upd.type === 'VENUE_CLOSE' || upd.type === 'VOLUNTEER_UNAVAILABLE') {
       upd.slotIds?.forEach((sId, sIdx) =>
         checkSlotRef(slotIdSet, sId, ['updates', uIdx, 'slotIds', sIdx], ctx),
       );
+    }
+    if (upd.type === 'VENUE_CLOSE') {
+      upd.venueIds.forEach((vId, vIdx) => {
+        if (!knownVenueIds.has(vId)) addRefIssue(['updates', uIdx, 'venueIds', vIdx], `Unknown venueId "${vId}" in update "${upd.id}"`);
+      });
+    } else if (upd.type === 'VOLUNTEER_UNAVAILABLE') {
+      upd.volunteerIds.forEach((volId, vIdx) => {
+        if (!knownVolunteerIds.has(volId)) addRefIssue(['updates', uIdx, 'volunteerIds', vIdx], `Unknown volunteerId "${volId}" in update "${upd.id}"`);
+      });
+    } else if (upd.type === 'ATTENDANCE_CHANGE' || upd.type === 'EVENT_CANCEL') {
+      if (!knownEventIds.has(upd.eventId)) addRefIssue(['updates', uIdx, 'eventId'], `Unknown eventId "${upd.eventId}" in update "${upd.id}"`);
+    } else if (upd.type === 'COST_CHANGE') {
+      if (upd.eventId !== undefined && !knownEventIds.has(upd.eventId)) addRefIssue(['updates', uIdx, 'eventId'], `Unknown eventId "${upd.eventId}" in update "${upd.id}"`);
+      if (upd.venueId !== undefined && !knownVenueIds.has(upd.venueId)) addRefIssue(['updates', uIdx, 'venueId'], `Unknown venueId "${upd.venueId}" in update "${upd.id}"`);
+    } else if (upd.type === 'SPEAKER_CANCEL') {
+      if (upd.eventId !== undefined && !knownEventIds.has(upd.eventId)) addRefIssue(['updates', uIdx, 'eventId'], `Unknown eventId "${upd.eventId}" in update "${upd.id}"`);
     } else if (upd.type === 'VENUE_ADD') {
       upd.venue.closedSlotIds.forEach((sId, sIdx) =>
         checkSlotRef(slotIdSet, sId, ['updates', uIdx, 'venue', 'closedSlotIds', sIdx], ctx),
       );
+      if (knownVenueIds.has(upd.venue.id)) addRefIssue(['updates', uIdx, 'venue', 'id'], `Duplicate venueId "${upd.venue.id}" in VENUE_ADD`);
+      else knownVenueIds.add(upd.venue.id);
     } else if (upd.type === 'EVENT_ADD') {
       if (upd.event.scheduledSlotId !== undefined) {
-        checkSlotRef(
-          slotIdSet,
-          upd.event.scheduledSlotId,
-          ['updates', uIdx, 'event', 'scheduledSlotId'],
-          ctx,
-        );
+        checkSlotRef(slotIdSet, upd.event.scheduledSlotId, ['updates', uIdx, 'event', 'scheduledSlotId'], ctx);
       }
       upd.event.allowedSlotIds?.forEach((sId, sIdx) =>
         checkSlotRef(slotIdSet, sId, ['updates', uIdx, 'event', 'allowedSlotIds', sIdx], ctx),
       );
+      if (knownEventIds.has(upd.event.id)) addRefIssue(['updates', uIdx, 'event', 'id'], `Duplicate eventId "${upd.event.id}" in EVENT_ADD`);
+      if (upd.event.scheduledVenueId !== undefined && !knownVenueIds.has(upd.event.scheduledVenueId)) {
+        addRefIssue(['updates', uIdx, 'event', 'scheduledVenueId'], `Unknown scheduledVenueId "${upd.event.scheduledVenueId}" in EVENT_ADD`);
+      }
+      knownEventIds.add(upd.event.id);
     }
   });
 }

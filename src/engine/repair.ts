@@ -52,8 +52,11 @@ function tryOneHopSwap(
   for (const targetVenue of targetVenues) {
     const blockers = new Set<string>();
     for (const sId of slotIds) {
-      const owner = ctx.venueBusy.get(bookingKey(targetVenue.id, sId));
-      if (owner !== undefined) blockers.add(owner);
+      const checkIds = ctx.world.slotOverlaps.get(sId) ?? [sId];
+      for (const checkId of checkIds) {
+        const owner = ctx.venueBusy.get(bookingKey(targetVenue.id, checkId));
+        if (owner !== undefined) blockers.add(owner);
+      }
     }
     if (blockers.size !== 1) continue;
     const occId = Array.from(blockers).at(0);
@@ -70,7 +73,7 @@ function tryOneHopSwap(
           v.id !== targetVenue.id &&
           v.capacity >= occEvent.expectedAttendance &&
           occ.slotIds.every((sId) => !v.closedSlotIds.includes(sId)) &&
-          isResourceFree(ctx.venueBusy, v.id, occ.slotIds),
+          isResourceFree(ctx.venueBusy, v.id, occ.slotIds, ctx.world.slotOverlaps),
       )
       .sort((a, b) => a.capacity - b.capacity || a.costPerSlot - b.costPerSlot || compareIds(a.id, b.id));
     if (altVenues.length === 0) continue;
