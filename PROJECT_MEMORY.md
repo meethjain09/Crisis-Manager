@@ -53,4 +53,4 @@ docs/reports/        01-report.md .. 09-report.md
 - [x] P06 — Simple Light + Dark operational UI (`ErrorBoundary`, Header, Stepper, KPIs, Schedule Table, Venue×Slot Grid, Volunteers, Audit Rail)
 - [x] P07 — JSON/CSV Import & formula-safe CSV Export, Live Disruption Injector modal, API modal, UI & theme tests
 - [x] P08 — Optional AI crisis parser & executive briefing (Gemini -> NIM -> offline fallback, untrusted-data boundary) + Vercel ESM `.js` relative import fix
-- [ ] P09 — Full automated security audit (`tests/security/securityAudit.test.ts`), final docs (`README.md`, `PROMPTS.md`), live deploy verification
+- [x] P09 — Full automated security audit (`tests/security/securityAudit.test.ts`), final docs (`README.md`, `PROMPTS.md`), live deploy verification (`https://crisis-manager-six.vercel.app/`)

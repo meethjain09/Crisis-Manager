@@ -151,7 +151,12 @@ export async function readJsonObjectBody(
   req: IncomingMessage,
   maxBytes = MAX_API_BODY_BYTES,
 ): Promise<Record<string, unknown>> {
-  const preParsed = Reflect.get(req, 'body') as unknown;
+  let preParsed: unknown;
+  try {
+    preParsed = Reflect.get(req, 'body') as unknown;
+  } catch {
+    throw new HttpRequestError(400, 'BAD_REQUEST', 'Malformed JSON request body');
+  }
   if (preParsed !== undefined) {
     if (typeof preParsed === 'string') {
       if (Buffer.byteLength(preParsed, 'utf8') > maxBytes) {

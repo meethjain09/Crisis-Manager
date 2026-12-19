@@ -90,4 +90,4 @@ npm audit --omit=dev # Production dependency vulnerability scan (0 vulns)
 ---
 
 - **Pre-Built Disclosure:** *None — built completely from scratch during Klymb AI Hackathon 2026 (Dec 18–20, 2026).*
-- **Deployed Commit:** `main` (exact final commit SHA recorded in `docs/reports/09-report.md` upon final push).
+- **Deployed Branch:** `main` (auto-deployed to `https://crisis-manager-six.vercel.app/`, verified live on `/`, `/api/health`, and `/api/solve`; full audit in [`PROMPTS.md`](PROMPTS.md) and [`docs/reports/09-report.md`](docs/reports/09-report.md)).

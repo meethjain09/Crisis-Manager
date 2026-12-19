@@ -87,6 +87,9 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 ---
 
 ## 09 — Automated Security & Quality Audit Suite (`securityAudit.test.ts`) + Judge-Ready `README.md`
-- **Prompt:** [`docs/prompts/09-final-audit-and-docs.md`](docs/prompts/09-final-audit-and-docs.md)
-- **Tested:** _pending Writer execution_
-- **Revised:** _pending Orchestrator review_
+- **Prompt:** [`docs/prompts/09-final-audit-and-docs.md`](docs/prompts/09-final-audit-and-docs.md) · **Report:** [`docs/reports/09-report.md`](docs/reports/09-report.md)
+- **Tested:** Pulled `8a5005f` and ran all 6 local gates (`typecheck`, `lint` 0 warnings with `eslint-plugin-security`, `test` **81/81 passing** across 17 test files including 7/7 automated security & quality audit checks, `check-data`, `build` 847ms, `npm audit --omit=dev` 0 vulnerabilities). Verified live Vercel production endpoints:
+  - `GET https://crisis-manager-six.vercel.app/` -> `200 OK`, `X-Frame-Options: DENY`.
+  - `GET https://crisis-manager-six.vercel.app/api/health` -> `200 OK`, `engine: "deterministic"`, `aiConfigured: { gemini: true, nvidiaNim: true }`, all 11 security headers & `X-Request-Id`.
+  - `POST https://crisis-manager-six.vercel.app/api/solve` with `samples/demo-case.json` -> `200 OK`, `totalSpend: 335750`, `remainingFunds: 14250`, `valid: true`, `score: 97/100`, `WS200` placed in `S3 / V_220`.
+- **Revised (Live Vercel Malformed-Body Catch):** Wrapped `Reflect.get(req, 'body')` in `api/_lib/security.ts` inside `try/catch` so Vercel's lazy `req.body` getter maps malformed JSON strictly to `400 BAD_REQUEST` instead of `500 INTERNAL_ERROR`.
