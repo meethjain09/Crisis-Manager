@@ -100,6 +100,15 @@ export default function App() {
     });
   }, []);
 
+  const handleAddUpdates = useCallback((updates: Update[]) => {
+    if (updates.length === 0) return;
+    setScenario((prev) => {
+      const nextUpdates = [...prev.updates, ...updates];
+      setActiveStep(nextUpdates.length);
+      return { ...prev, updates: nextUpdates };
+    });
+  }, []);
+
   const handleRemoveUpdate = useCallback((updateId: string) => {
     setScenario((prev) => {
       const nextUpdates = prev.updates.filter((u) => u.id !== updateId);
@@ -218,7 +227,7 @@ export default function App() {
       ) : null}
       {addDisruptionOpen ? (
         <Suspense fallback={null}>
-          <AddDisruptionModal key={`${presetId}-${scenario.name}`} open={addDisruptionOpen} scenario={scenario} onAddUpdate={handleAddUpdate} onRemoveUpdate={handleRemoveUpdate} onResetUpdates={handleResetUpdates} onClose={() => setAddDisruptionOpen(false)} />
+          <AddDisruptionModal key={`${presetId}-${scenario.name}`} open={addDisruptionOpen} scenario={scenario} onAddUpdate={handleAddUpdate} onAddUpdates={handleAddUpdates} onRemoveUpdate={handleRemoveUpdate} onResetUpdates={handleResetUpdates} onClose={() => setAddDisruptionOpen(false)} />
         </Suspense>
       ) : null}
       {apiInfoOpen ? (

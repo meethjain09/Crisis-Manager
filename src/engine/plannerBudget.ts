@@ -11,7 +11,18 @@ export interface DraftEntry {
 }
 
 export function formatInr(amount: number): string {
-  return `INR ${amount.toLocaleString('en-IN')}`;
+  const rounded = Math.round(amount);
+  const digits = String(Math.abs(rounded));
+  const prefix = rounded < 0 ? '-' : '';
+  if (digits.length <= 3) return `INR ${prefix}${digits}`;
+  const tail = digits.slice(-3);
+  let head = digits.slice(0, -3);
+  let grouped = tail;
+  while (head.length > 2) {
+    grouped = `${head.slice(-2)},${grouped}`;
+    head = head.slice(0, -2);
+  }
+  return `INR ${prefix}${head},${grouped}`;
 }
 
 export function bookingKey(resourceId: string, slotId: SlotId): string {

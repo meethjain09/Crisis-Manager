@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { ChangeLogEntry, Placement, Snapshot } from '../../engine';
+import { requestCrisisBriefing, type AiProviderUsed } from '../../lib/apiClient';
 import { formatInr, getActionBadgeClass } from '../../lib/format';
 
 interface AuditSidebarProps {
@@ -21,6 +22,15 @@ export function AuditSidebar({
   onSelectEvent,
 }: AuditSidebarProps) {
   const [scope, setScope] = useState<'step' | 'all'>('step');
+  const [briefing, setBriefing] = useState<{ step: number; provider: AiProviderUsed; text: string } | null>(null);
+  const [briefingLoading, setBriefingLoading] = useState(false);
+
+  const handleBriefing = async (): Promise<void> => {
+    setBriefingLoading(true);
+    const res = await requestCrisisBriefing(activeSnapshot);
+    setBriefing({ step: activeSnapshot.step, provider: res.provider, text: res.summary });
+    setBriefingLoading(false);
+  };
 
   const allLogs = useMemo(
     () =>
@@ -74,8 +84,20 @@ export function AuditSidebar({
         </div>
 
         <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-2.5 text-xs space-y-1">
-          <div className="font-semibold text-slate-900 dark:text-slate-100">
-            {activeSnapshot.updateSummary}
+          <div className="flex items-start justify-between gap-2">
+            <div className="font-semibold text-slate-900 dark:text-slate-100">
+              {activeSnapshot.updateSummary}
+            </div>
+            <button
+              type="button"
+              disabled={briefingLoading}
+              onClick={() => {
+                void handleBriefing();
+              }}
+              className="shrink-0 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+            >
+              {briefingLoading ? '...' : 'Briefing'}
+            </button>
           </div>
           <div className="text-[11px] text-slate-700 dark:text-slate-300">
             Budget: {formatInr(activeSnapshot.impact.budgetBefore)} →{' '}
@@ -85,6 +107,18 @@ export function AuditSidebar({
             Overhead: {formatInr(activeSnapshot.fixedOverhead)} · Locked Spend:{' '}
             {formatInr(activeSnapshot.lockedSpend)}
           </div>
+          {briefing && briefing.step === activeSnapshot.step ? (
+            <div className="mt-1.5 rounded-md border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/40 p-2 text-[11px] text-slate-900 dark:text-slate-100">
+              <div className="mb-0.5 text-[10px] font-semibold text-blue-900 dark:text-blue-300">
+                {briefing.provider === 'gemini'
+                  ? 'Gemini'
+                  : briefing.provider === 'nvidia-nim'
+                    ? 'NVIDIA NIM'
+                    : 'Deterministic'}
+              </div>
+              <p className="leading-snug">{briefing.text}</p>
+            </div>
+          ) : null}
         </div>
       </div>
 

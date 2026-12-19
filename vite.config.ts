@@ -2,12 +2,16 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { createBriefingHandler } from './api/ai/briefing';
+import { createParseDisruptionHandler } from './api/ai/parse-disruption';
 import { createHealthHandler } from './api/health';
 import { createSolveHandler } from './api/solve';
 
 function localApiParityPlugin(): Plugin {
   const healthHandler = createHealthHandler();
   const solveHandler = createSolveHandler();
+  const parseHandler = createParseDisruptionHandler();
+  const briefingHandler = createBriefingHandler();
 
   const middleware = (
     req: IncomingMessage,
@@ -21,6 +25,14 @@ function localApiParityPlugin(): Plugin {
     }
     if (pathname === '/api/solve') {
       void solveHandler(req, res).catch(next);
+      return;
+    }
+    if (pathname === '/api/ai/parse-disruption') {
+      void parseHandler(req, res).catch(next);
+      return;
+    }
+    if (pathname === '/api/ai/briefing') {
+      void briefingHandler(req, res).catch(next);
       return;
     }
     next();

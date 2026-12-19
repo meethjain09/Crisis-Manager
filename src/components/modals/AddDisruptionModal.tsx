@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Scenario, Update } from '../../engine';
 import { buildDisruptionUpdate, type DisruptionFormType } from './buildDisruptionUpdate';
+import { NlCrisisParserBox } from './NlCrisisParserBox';
 
 interface AddDisruptionModalProps {
   open: boolean;
   scenario: Scenario;
   onAddUpdate: (update: Update) => void;
+  onAddUpdates?: (updates: Update[]) => void;
   onRemoveUpdate: (updateId: string) => void;
   onResetUpdates: () => void;
   onClose: () => void;
@@ -18,6 +20,7 @@ export function AddDisruptionModal({
   open,
   scenario,
   onAddUpdate,
+  onAddUpdates,
   onRemoveUpdate,
   onResetUpdates,
   onClose,
@@ -102,6 +105,17 @@ export function AddDisruptionModal({
             Close
           </button>
         </div>
+
+        <NlCrisisParserBox
+          scenario={scenario}
+          onApplyUpdates={(updates) => {
+            if (onAddUpdates) onAddUpdates(updates);
+            else {
+              for (const u of updates) onAddUpdate(u);
+            }
+            onClose();
+          }}
+        />
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
