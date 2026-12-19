@@ -33,15 +33,15 @@ Build a planner for a fictional college festival: **5,000 attendees, 50 voluntee
 ## 3. Target Directory Map
 ```text
 api/                 health.ts, solve.ts, auth/{signup,signin}.ts, plans/sync.ts, ai/{parse-disruption,briefing}.ts, _lib/{env,http,security,rateLimit,aiProviders,localCrisisParser,sessionToken,supabaseClient}.ts
-src/engine/          defaults.ts, types.ts, schema.ts, schemaRefinements.ts, sanitize.ts, slots.ts, cost.ts, worldState.ts, validator.ts, validatorConsistency.ts, stepAccounting.ts, staffing.ts, planner.ts, plannerBudget.ts, plannerSwaps.ts, budgetExchange.ts, normalize.ts, normalizeHelpers.ts, normalizeStrict.ts, csvImport.ts, csvFlatFormat.ts, localCrisisParser.ts, repair.ts, repairState.ts, repairBudget.ts, updates.ts, index.ts
+src/engine/          defaults.ts, types.ts, schema.ts, schemaRefinements.ts, sanitize.ts, slots.ts, cost.ts, worldState.ts, validator.ts, validatorResources.ts, validatorConsistency.ts, stepAccounting.ts, staffing.ts, planner.ts, plannerBudget.ts, plannerSwaps.ts, plannerSwapsCross.ts, budgetExchange.ts, budgetOneForTwo.ts, normalize.ts, normalizeHelpers.ts, normalizeStrict.ts, csvImport.ts, csvFlatFormat.ts, localCrisisParser.ts, repair.ts, repairOneHop.ts, repairState.ts, repairBudget.ts, updateChecks.ts, updates.ts, index.ts
 src/data/            presets.ts
 src/lib/             theme.ts, format.ts, csv.ts, apiClient.ts, useModalFocusTrap.ts, auth/, workspace/{scenarioStore,planDraftStore,useWorkspaceSolve,syncManager,useCloudSync}.ts
 src/components/      common/ErrorBoundary.tsx, auth/, layout/, timeline/, kpi/, schedule/, volunteers/, changelog/, editor/, modals/
 samples/             default-scenario.json, demo-case.json, cascade-recovery.json, README.md
 scripts/             build-samples.ts, check-data.ts, samples/
 tests/               engine/, api/, lib/, ui/, security/securityAudit.test.ts
-docs/prompts/        01-*.md .. 20-*.md
-docs/reports/        01-report.md .. 20-report.md
+docs/prompts/        01-*.md .. 23-*.md
+docs/reports/        01-report.md .. 23-report.md
 ```
 
 ## 4. Build Status
@@ -67,4 +67,4 @@ docs/reports/        01-report.md .. 20-report.md
 - [x] P20 — Multi-clause offline/online NL crisis parser (order, per-clause clock, grant vs cut vs set/drops-to, ambiguity block), full-steps event history navigation, baseline labels, resource/staffing labels, modal focus containment, & 1-for-2 volunteer load fix (`127/127` tests across `24` files; all 4 strict kit scripts exit `0`; live Vercel `3a72503` verified)
 - [x] P21 — Physical `(day, start, end)` completion/running progress, multi-track `getOccupiedSlots`, overlap outage propagation across slot IDs, running-event capacity/staffing rechecks, & persistent `completed-conflict` validation (`132/132` tests across `25` files, `914003d`)
 - [x] P22 — True interruption causes with affected resource & physical time, post-move `ATTENDANCE_CHANGE` view/export parity (`buildStepWorlds` + `effectiveAttendance`), separated `completed / scheduled / cancelled` counts everywhere, & 18-figure single-mutation tamper detection (`136/136` tests across `26` files, `7741369`)
-- [ ] P23 — 100x contention speedup in `runOneForTwoExchange` (`baseCandMap` + `freedSlots`), cross-slot 1-hop augmenting relocation, targeted budget-unlocking refill, & varied invariance/exhaustive-reference benchmarks
+- [x] P23 — 76x contention speedup in `runOneForTwoExchange` (`3,272 ms -> 42.7 ms` median on 120 events via `baseCandMap`, `freedSlots`, and Pigeonhole volunteer bounds), cross-slot 1-hop augmenting relocation, targeted budget-unlocking refill, & reordered/renamed/exhaustive-reference invariance benchmarks (`140/140` tests across `27` files, `292/295/293` of 300 exact matches, `ee219a0`)

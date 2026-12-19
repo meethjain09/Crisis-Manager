@@ -204,3 +204,42 @@ At commit `23c3721`, all `102/102` repository tests across `20` files passed (`0
 ## 20 — Track 4: Clause-Ordered Offline/Online NL Parser, Full-Steps Event History, Exact KPI/Staffing Labels & Modal Focus Trap
 - **Prompt:** [`docs/prompts/20-nl-parser-ui-history-and-focus-trap.md`](docs/prompts/20-nl-parser-ui-history-and-focus-trap.md) · **Report:** [`docs/reports/20-report.md`](docs/reports/20-report.md)
 - **Tested:** Wrote failing regression suite `tests/ui/nlParserHistoryAndModals.test.tsx` first (`6/6` failing assertions reproduced), implemented fixes (`3a72503`), passed all 6 repo gates (**`24/24` test files, `127/127` tests**, `0` lint warnings, `0` audit vulns, every `.ts`/`.tsx` file `< 300` lines), passed all 4 unchanged `--strict` kit scripts (`judge.mjs --strict` `37/37`, `135/135` closure pairs `0` errors, `4/4` consistency probes, all `5/5` multi-clause/grant/drops-to parser checks, `offline.ok: true`, `ui-review.mjs --strict` exit `0`, `sync-review.mjs --strict` exit `0`, `api-review.mjs` exit `0`), passed `5/5` fresh held-out adversarial cases, and verified the live Vercel deployment (`https://crisis-manager-six.vercel.app/`, bundle `assets/index-DeDiGmPV.js`) on `csv-120`, `json-invalid-cost` (`400`), `default-scenario` (`costDelta` sum `-126800`), and `/api/ai/parse-disruption` (`"Budget drops to INR 3.5 lakh"` -> `newBudget: 350000`).
+
+---
+
+## Second Hardening Pass (`aff969a` -> `ee219a0`) — Physical Day/Time Progress, View/Export Parity & Contention Runtime
+
+Following an independent review of `aff969a`, we audited the codebase for deeper structural defects across physical time, running-event rechecks, post-move view/export agreement, single-figure tamper detection, and 120-event contention latency — executing Prompts 21–23 with failing-first regression suites and zero fixture-ID branching.
+
+## 21 — Physical Day+Time Event Progress, Physical Outage Propagation & Complete Running-Event Rechecks
+- **Prompt:** [`docs/prompts/21-physical-time-and-running-rechecks.md`](docs/prompts/21-physical-time-and-running-rechecks.md) · **Report:** [`docs/reports/21-report.md`](docs/reports/21-report.md)
+- **Root Causes Reproduced on `aff969a`:**
+  1. `classifyEventLockAtClock` and `isSlotBeforeClock` compared `slot.index` instead of physical `(day, startMin, endMin)`, granting false `completed` credit to a staggered `09:00–11:00` session at `10:00` and to a simultaneous `09:00–10:00` parallel track at `09:00`.
+  2. `getOccupiedSlots` picked `startSlot.index + 1` even when that slot overlapped `startSlot` on a multi-track grid.
+  3. Partial/clocked outages (`VENUE_CLOSE`, `VOLUNTEER_UNAVAILABLE`, `SPEAKER_CANCEL`) did not propagate across physically overlapping slot IDs (`S_MID` `10:00–11:00` failed to close `S_LONG` `09:00–11:00`).
+  4. `canInProgressContinue` and `validator.ts` skipped `CAPACITY` checks on `in_progress` events (allowing a running `ATTENDANCE_CHANGE` overflow to stay `VALID`), and `completed-conflict` turned `valid: true` at Step 1+ because `isFrozen` skipped structural checks.
+- **Tested (`914003d`):** Failing-first suite `tests/engine/physicalTimeAndRunningRecheck.test.ts` (`5/5` failed before fix -> `5/5` passed after); all 6 repo gates (`25/25` files, `132/132` tests) and all 4 unchanged strict kit scripts exited `0`.
+
+---
+
+## 22 — True Interruption Causes, Post-Move View/Export Parity & 18-Figure Tamper Detection
+- **Prompt:** [`docs/prompts/22-view-export-parity-and-tamper-detection.md`](docs/prompts/22-view-export-parity-and-tamper-detection.md) · **Report:** [`docs/reports/22-report.md`](docs/reports/22-report.md)
+- **Root Causes Reproduced on `914003d`:**
+  1. `checkPreviousStillValid` rejected `prev.slotId < clock` before inspecting remaining slots, masking EVERY running-event interruption cause with `'NO_SLOT: Previous slot S1 is before clock S2'`.
+  2. `useWorkspaceSolve.ts` rebuilt `activeWorld` without `completedBeforeUpdate` from solved snapshots, causing post-move `ATTENDANCE_CHANGE` updates to diverge between Solver JSON (`180`) and UI/CSV (`100`).
+  3. `UpdateStepper`, `ScheduleTable`, `VenueSlotGrid`, `csv.ts`, `buildLocalBriefing`, and `scripts/check-data.ts` still mixed `locked`/`active` counts in places instead of separating `completed`, `scheduled`, and `cancelled` everywhere.
+  4. `validatorConsistency.ts` did not flag single-figure mutations to `costBefore`, `costAfter`, `costDelta`, `eventsCompletedLocked`, `eventsKept`, `attendanceServedDelta`, or `priorityScoreDelta`.
+- **Rejected Shortcut & Self-Caught Regression:** Initial P22 draft applied `assignment.effectiveAttendance` to `in_progress` assignments in `validatorResources.ts`; our P21 Test 5 caught that a stale `effectiveAttendance` would mask a live `ATTENDANCE_CHANGE` overflow, so we restricted `effectiveAttendance` fallback strictly to `completed` assignments while checking live `event.expectedAttendance` on `in_progress`/`scheduled`.
+- **Tested (`7741369`):** Failing-first suite `tests/engine/viewExportParityAndTamper.test.ts` (`4/4` failed before fix -> `4/4` passed, including `18/18` single-figure tamper probes); all 6 repo gates (`26/26` files, `136/136` tests) and all 4 unchanged strict kit scripts exited `0`.
+
+---
+
+## 23 — 76x Contention Exchange Speedup, Cross-Slot 1-Hop Augmenting Relocation & Invariance Benchmarks
+- **Prompt:** [`docs/prompts/23-exchange-runtime-and-invariance-benchmarks.md`](docs/prompts/23-exchange-runtime-and-invariance-benchmarks.md) · **Report:** [`docs/reports/23-report.md`](docs/reports/23-report.md)
+- **Root Causes Reproduced on `7741369`:**
+  1. On 120-event (`4x`) room- and volunteer-saturated contention, `runOneForTwoExchange` spent `~3.2–6.3 s` repeatedly probing `O(|C|^2)` pairs outside `freedSlots` even when zero volunteer-slots or rooms were freed elsewhere.
+  2. 1-hop swaps (`tryInitialOneHopSwap` / `tryOneHopSwap`) only checked same-slot alternative rooms and missed cross-slot augmenting relocations.
+- **Measured Before (`aff969a`) vs. After (`ee219a0`):**
+  - **Runtime (`kit/judge.mjs`):** `4x` (120 events, 3 updates) dropped from **`3,271.6 ms` median (`3,490.6 ms` p95)** to **`42.7 ms` median (`57.0 ms` p95)** (**76.7x faster**) with `0` dropped events and `valid: true`; `2x` (60 events) dropped `6.43 ms -> 2.69 ms`; `Main` (30 events) stayed **`2.01 ms` median (`3.00 ms` p95)**; `History` (30 updates) stayed **`8.44 ms` median (`10.68 ms` p95)**.
+  - **300-Seed Exact Comparisons (`kit/judge.mjs`):** Missed-maximum counts dropped **`27 -> 8` (Step 0: `292/300`, `99.3%` optimal events)**, **`30 -> 5` (Step 1: `295/300`, `99.5%`)**, and **`11 -> 7` (Step 2: `293/300`, `99.2%`)**; Step-2 equal-count extra spend dropped `₹78,500 -> ₹52,500`; `0` invalid schedules.
+  - **Gates & Live Verification:** All 6 repo gates (`27/27` files, `140/140` tests, `0` lint warnings, `0` audit vulns, `0` files `>= 300` lines), all 4 unchanged `--strict` kit scripts (`37/37` named checks, `135/135` closure pairs `0` errors), and `5/5` fresh held-out cases exited `0`. Live Vercel production (`https://crisis-manager-six.vercel.app/`) verified serving matching `ee219a0` bundle (`assets/index-Ce5swkOc.js`, `200 OK`, `X-Frame-Options: DENY`).
