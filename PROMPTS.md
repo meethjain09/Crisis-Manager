@@ -93,3 +93,11 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
   - `GET https://crisis-manager-six.vercel.app/api/health` -> `200 OK`, `engine: "deterministic"`, `aiConfigured: { gemini: true, nvidiaNim: true }`, all 11 security headers & `X-Request-Id`.
   - `POST https://crisis-manager-six.vercel.app/api/solve` with `samples/demo-case.json` -> `200 OK`, `totalSpend: 335750`, `remainingFunds: 14250`, `valid: true`, `score: 97/100`, `WS200` placed in `S3 / V_220`.
 - **Revised (Live Vercel Malformed-Body Catch):** Wrapped `Reflect.get(req, 'body')` in `api/_lib/security.ts` inside `try/catch` so Vercel's lazy `req.body` getter maps malformed JSON strictly to `400 BAD_REQUEST` instead of `500 INTERNAL_ERROR`.
+
+---
+
+## 10 — NVIDIA NIM-First AI Failover + Full CSV Scenario Upload / Paste
+- **Goal:** Prioritize NVIDIA NIM before Gemini on optional AI endpoints (`NVIDIA NIM -> Gemini -> Offline`), and enable judges to upload or paste fresh test cases as **CSV** (both full multi-section CSV and flat events timetable CSV) alongside JSON.
+- **Prompt:** [`docs/prompts/10-nim-first-and-csv-import.md`](docs/prompts/10-nim-first-and-csv-import.md)
+- **Tested:** _pending Writer execution_
+- **Revised:** _pending Orchestrator review_

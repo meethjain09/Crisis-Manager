@@ -16,7 +16,7 @@ Build a planner for a fictional college festival: **5,000 attendees, 50 voluntee
 1. **Deterministic & Pure Core (`src/engine/`):** Pure TypeScript. Zero LLM calls, zero React/DOM/fetch, zero `Math.random()`, zero wall-clock nondeterminism, zero input mutation. Solve time `< 50 ms` for 30-event multi-update scenarios.
 2. **3-Way Consistency Invariant (`validator.ts` + `validatorConsistency.ts`):** Every snapshot verifies Schedule, Costs (`totalSpend = fixedOverhead + sum(cost.total)`), and `ChangeLog` (`from` and `to` 1:1 diff with previous step).
 3. **Secrets & Server Hardening (`api/`):**
-   - `GEMINI_API_KEY` and `NVIDIA_NIM_API_KEY` stay strictly server-side (`api/_lib/env.ts`, validated at startup with Zod ranges/booleans/allowlists). Never use `VITE_` / `NEXT_PUBLIC_` secret prefixes. App works 100% offline/keyless.
+   - `NVIDIA_NIM_API_KEY` (primary) and `GEMINI_API_KEY` (fallback) stay strictly server-side (`api/_lib/env.ts`, validated at startup with Zod ranges/booleans/allowlists). Never use `VITE_` / `NEXT_PUBLIC_` secret prefixes. Cascade order: **NVIDIA NIM -> Gemini -> Deterministic Offline Fallback**. App works 100% offline/keyless.
    - API endpoints enforce security headers (HSTS, CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`, mirrored in `vercel.json`), strict CORS origin allowlist (never `*` or `null`), IP sliding-window rate limit (`429` + `Retry-After`), body size cap (`413`), method check (`405`), optional `STRICT_AUTH_LOCKDOWN` (`timingSafeEqual` Bearer check), `X-Request-Id`, and secret-redacting error envelopes (zero stack traces, `sourcemap: false`, no `x-powered-by`).
 4. **Input, Output & AI Boundary Defense:**
    - Validate all boundaries (JSON/CSV user input, API body, `localStorage`, env, AI output) with Zod.
@@ -54,3 +54,5 @@ docs/reports/        01-report.md .. 09-report.md
 - [x] P07 — JSON/CSV Import & formula-safe CSV Export, Live Disruption Injector modal, API modal, UI & theme tests
 - [x] P08 — Optional AI crisis parser & executive briefing (Gemini -> NIM -> offline fallback, untrusted-data boundary) + Vercel ESM `.js` relative import fix
 - [x] P09 — Full automated security audit (`tests/security/securityAudit.test.ts`), final docs (`README.md`, `PROMPTS.md`), live deploy verification (`https://crisis-manager-six.vercel.app/`)
+- [ ] P10 — NVIDIA NIM-first AI failover (`NIM -> Gemini -> Offline`) + CSV scenario upload/paste & template (`csvImport.ts`, `/api/solve`, `ImportExportModal`)
+- [ ] P11 — Non-hardcoded interactive Quick-Form Scenario Editor (edit Budget, Attendees, Costs, Venues, Events, Volunteers, Slots live) + ARIA `tabpanel`/`progressbar` polish
