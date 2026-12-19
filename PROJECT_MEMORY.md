@@ -54,5 +54,5 @@ docs/reports/        01-report.md .. 09-report.md
 - [x] P07 — JSON/CSV Import & formula-safe CSV Export, Live Disruption Injector modal, API modal, UI & theme tests
 - [x] P08 — Optional AI crisis parser & executive briefing (Gemini -> NIM -> offline fallback, untrusted-data boundary) + Vercel ESM `.js` relative import fix
 - [x] P09 — Full automated security audit (`tests/security/securityAudit.test.ts`), final docs (`README.md`, `PROMPTS.md`), live deploy verification (`https://crisis-manager-six.vercel.app/`)
-- [ ] P10 — NVIDIA NIM-first AI failover (`NIM -> Gemini -> Offline`) + CSV scenario upload/paste & template (`csvImport.ts`, `/api/solve`, `ImportExportModal`)
+- [x] P10 — NVIDIA NIM-first AI failover (`NIM -> Gemini -> Offline`) + CSV scenario upload/paste & template (`csvImport.ts`, `/api/solve`, `ImportExportModal`)
 - [ ] P11 — Non-hardcoded interactive Quick-Form Scenario Editor (edit Budget, Attendees, Costs, Venues, Events, Volunteers, Slots live) + ARIA `tabpanel`/`progressbar` polish

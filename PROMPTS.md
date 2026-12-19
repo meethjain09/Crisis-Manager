@@ -98,6 +98,14 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 
 ## 10 — NVIDIA NIM-First AI Failover + Full CSV Scenario Upload / Paste
 - **Goal:** Prioritize NVIDIA NIM before Gemini on optional AI endpoints (`NVIDIA NIM -> Gemini -> Offline`), and enable judges to upload or paste fresh test cases as **CSV** (both full multi-section CSV and flat events timetable CSV) alongside JSON.
-- **Prompt:** [`docs/prompts/10-nim-first-and-csv-import.md`](docs/prompts/10-nim-first-and-csv-import.md)
+- **Prompt:** [`docs/prompts/10-nim-first-and-csv-import.md`](docs/prompts/10-nim-first-and-csv-import.md) · **Report:** [`docs/reports/10-report.md`](docs/reports/10-report.md)
+- **Tested:** Pulled `4b820dc` and ran all 6 local gates (`typecheck`, `lint` 0 warnings, `test` **86/86 passing** across 18 test files in 1.85s, `check-data`, `build` 795ms, `npm audit --omit=dev` 0 vulnerabilities). Verified NIM runs first (`calls === 1`) and fails over to Gemini on `503`, plus full & flat CSV import in UI and `POST /api/solve`.
+- **Revised:** Zero defects found; Writer cleanly extracted `csvFlatFormat.ts` and `ImportTabPanel.tsx` under 250 lines each.
+
+---
+
+## 11 — Non-Hardcoded Quick-Form Scenario Editor & Accessibility Polish
+- **Goal:** Ensure Budget, Attendees, Operating Costs, Time Slots, Venues, Events, and Volunteer Shifts default to the problem statement values yet remain 100% live-editable via a clean, lazy-loaded `Edit Scenario` tab, plus final ARIA `tabpanel`/`progressbar` polish and `README.md` sync.
+- **Prompt:** [`docs/prompts/11-interactive-scenario-editor-and-a11y-polish.md`](docs/prompts/11-interactive-scenario-editor-and-a11y-polish.md)
 - **Tested:** _pending Writer execution_
 - **Revised:** _pending Orchestrator review_
