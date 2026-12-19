@@ -4,40 +4,19 @@ import {
   computeLockedSpend,
   computeTotalSpend,
 } from './cost.js';
+import { bookResource, enforceInitialBudget, formatInr, type DraftEntry } from './plannerBudget.js';
 import {
-  bookResource,
-  enforceInitialBudget,
-  formatInr,
-  isResourceFree,
-  type DraftEntry,
-} from './plannerBudget.js';
+  applySkillSwapAt,
+  canPlaceAt,
+  tryInitialOneHopSwap,
+  type CandidatePlacement,
+  type PlannerState,
+} from './plannerSwaps.js';
 import { getOccupiedSlots } from './slots.js';
 import { allocateVolunteersForEvent, commitVolunteers, compareIds, createVolunteerUsage } from './staffing.js';
 import { validateSnapshot } from './validator.js';
 import { computeUnassignedVolunteers, createInitialWorldState, type WorldState } from './worldState.js';
-import type {
-  Assignment,
-  ChangeLogEntry,
-  CostBreakdown,
-  EventId,
-  FestEvent,
-  ReasonCode,
-  Scenario,
-  Slot,
-  SlotId,
-  Snapshot,
-  Venue,
-  VenueId,
-  VolunteerId,
-} from './types.js';
-
-interface CandidatePlacement {
-  slot: Slot;
-  slotIds: SlotId[];
-  venue: Venue;
-  volunteerIds: VolunteerId[];
-  cost: CostBreakdown;
-}
+import type { Assignment, ChangeLogEntry, EventId, FestEvent, ReasonCode, Scenario, Snapshot } from './types.js';
 
 function compareEventPriority(a: FestEvent, b: FestEvent): number {
   if (a.priority !== b.priority) return b.priority - a.priority;
@@ -47,34 +26,14 @@ function compareEventPriority(a: FestEvent, b: FestEvent): number {
 
 export function buildInitialPlan(scenario: Scenario): { world: WorldState; snapshot: Snapshot } {
   const world = createInitialWorldState(scenario);
-  const venueBusy = new Map<string, EventId>();
-  const speakerBusy = new Map<string, EventId>();
-  const volUsage = createVolunteerUsage();
-  const draftByEvent = new Map<EventId, DraftEntry>();
-
-  const canPlaceAt = (event: FestEvent, startSlotId: SlotId, venueId: VenueId): CandidatePlacement | null => {
-    if (event.allowedSlotIds !== undefined && !event.allowedSlotIds.includes(startSlotId)) return null;
-    const slot = world.slotMap.get(startSlotId);
-    if (!slot) return null;
-    const slotIds = getOccupiedSlots(world.slots, startSlotId, event.durationSlots);
-    if (slotIds === null) return null;
-    const venue = world.venues.get(venueId);
-    if (!venue || venue.capacity < event.expectedAttendance) return null;
-    if (slotIds.some((sId) => venue.closedSlotIds.includes(sId))) return null;
-    if (!isResourceFree(venueBusy, venue.id, slotIds, world.slotOverlaps)) return null;
-
-    if (event.speakerId !== undefined) {
-      if (world.cancelledSpeakers.has(event.speakerId)) return null;
-      const blocked = world.speakerUnavailableSlots.get(event.speakerId);
-      if (blocked && slotIds.some((sId) => blocked.has(sId))) return null;
-      if (!isResourceFree(speakerBusy, event.speakerId, slotIds, world.slotOverlaps)) return null;
-    }
-
-    const volunteerIds = allocateVolunteersForEvent(world, event, slotIds, volUsage);
-    if (volunteerIds === null) return null;
-    const cost = computeActiveEventCost(event, venue, volunteerIds.length, world.operatingCosts);
-    return { slot, slotIds, venue, volunteerIds, cost };
+  const state: PlannerState = {
+    world,
+    venueBusy: new Map<string, EventId>(),
+    speakerBusy: new Map<string, EventId>(),
+    volUsage: createVolunteerUsage(),
+    draftByEvent: new Map<EventId, DraftEntry>(),
   };
+  const { venueBusy, speakerBusy, volUsage, draftByEvent } = state;
 
   const commitDraft = (
     event: FestEvent,
@@ -103,7 +62,7 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
     });
   };
 
-  // Pass 1: honor feasible baseline timetable placements.
+  // Pass 1: honor feasible baseline placements; lock pre-completed conflicts as recorded.
   const baselineEvents = Array.from(world.events.values())
     .filter((e) => e.scheduledSlotId !== undefined && e.scheduledVenueId !== undefined)
     .sort((a, b) => {
@@ -114,9 +73,31 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
 
   for (const event of baselineEvents) {
     if (event.scheduledSlotId === undefined || event.scheduledVenueId === undefined) continue;
-    const placement = canPlaceAt(event, event.scheduledSlotId, event.scheduledVenueId);
-    if (!placement) continue;
     const isDone = world.explicitlyCompletedIds.has(event.id);
+    const placement =
+      canPlaceAt(state, event, event.scheduledSlotId, event.scheduledVenueId) ??
+      applySkillSwapAt(state, event, event.scheduledSlotId, event.scheduledVenueId);
+    if (!placement) {
+      if (event.initialStatus === 'completed') {
+        const slot = world.slotMap.get(event.scheduledSlotId);
+        const slotIds = slot ? (getOccupiedSlots(world.slots, event.scheduledSlotId, event.durationSlots) ?? [event.scheduledSlotId]) : [event.scheduledSlotId];
+        const venue = world.venues.get(event.scheduledVenueId);
+        if (venue) bookResource(venueBusy, venue.id, slotIds, event.id);
+        if (event.speakerId !== undefined) bookResource(speakerBusy, event.speakerId, slotIds, event.id);
+        const volunteerIds = slot && venue ? (allocateVolunteersForEvent(world, event, slotIds, volUsage) ?? []) : [];
+        if (volunteerIds.length > 0) commitVolunteers(volUsage, slotIds, volunteerIds);
+        const cost = venue ? computeActiveEventCost(event, venue, volunteerIds.length, world.operatingCosts) : computeCancelledEventCost(event);
+        draftByEvent.set(event.id, {
+          assignment: {
+            eventId: event.id, slotId: event.scheduledSlotId, slotIds, venueId: event.scheduledVenueId,
+            volunteerIds, status: 'completed', disposition: 'locked', locked: true, cost,
+          },
+          reasonCode: 'TIMETABLE_INFEASIBLE',
+          reason: `Historical record conflict for completed event ${event.id} in ${event.scheduledVenueId} — flagged for reconciliation`,
+        });
+      }
+      continue;
+    }
     const label = isDone ? 'Pre-completed' : 'Baseline scheduled';
     const reason = `${label} at ${placement.slot.id} in ${placement.venue.id} (${placement.venue.capacity} seats, ${placement.volunteerIds.length} staff, ${formatInr(placement.cost.total)})`;
     commitDraft(event, placement, isDone, isDone ? 'EVENT_COMPLETED_LOCKED' : 'INITIAL_PLAN', reason);
@@ -131,7 +112,7 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
     const candidates: CandidatePlacement[] = [];
     for (const slot of world.slots) {
       for (const venue of world.venues.values()) {
-        const candidate = canPlaceAt(event, slot.id, venue.id);
+        const candidate = canPlaceAt(state, event, slot.id, venue.id);
         if (candidate) candidates.push(candidate);
       }
     }
@@ -151,26 +132,40 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
         ? `Repaired infeasible baseline (${event.scheduledSlotId ?? 'none'} / ${event.scheduledVenueId ?? 'none'}) -> ${chosen.slot.id} in ${chosen.venue.id} (${chosen.venue.capacity} seats, ${chosen.volunteerIds.length} staff, ${formatInr(chosen.cost.total)})`
         : `Scheduled at ${chosen.slot.id} in ${chosen.venue.id} (${chosen.venue.capacity} seats, ${chosen.volunteerIds.length} staff, ${formatInr(chosen.cost.total)})`;
       commitDraft(event, chosen, false, hadBaseline ? 'TIMETABLE_INFEASIBLE' : 'INITIAL_PLAN', reason);
-    } else {
-      draftByEvent.set(event.id, {
-        assignment: {
-          eventId: event.id,
-          slotId: null,
-          slotIds: [],
-          venueId: null,
-          volunteerIds: [],
-          status: 'cancelled',
-          disposition: 'initial',
-          locked: false,
-          cost: computeCancelledEventCost(event),
-        },
-        reasonCode: hadBaseline ? 'TIMETABLE_INFEASIBLE' : 'NO_SLOT',
-        reason: `No feasible slot/venue/staff combination found for ${event.id} (${event.expectedAttendance} attendees, ${event.minVolunteers} staff)`,
-      });
+      continue;
     }
+
+    const orderedSlots = [...world.slots].sort((a, b) => (a.id === event.scheduledSlotId ? 0 : 1) - (b.id === event.scheduledSlotId ? 0 : 1) || a.index - b.index);
+    const orderedVenues = Array.from(world.venues.values()).sort((a, b) => a.capacity - b.capacity || a.costPerSlot - b.costPerSlot || compareIds(a.id, b.id));
+    let swapped: CandidatePlacement | null = null;
+    for (const slot of orderedSlots) {
+      if (swapped) break;
+      for (const venue of orderedVenues) {
+        swapped = applySkillSwapAt(state, event, slot.id, venue.id);
+        if (swapped) break;
+      }
+    }
+    if (swapped) {
+      commitDraft(event, swapped, false, 'INITIAL_PLAN', `Scheduled via volunteer skill swap at ${swapped.slot.id} in ${swapped.venue.id} (${formatInr(swapped.cost.total)})`);
+      continue;
+    }
+    let hopPlaced: CandidatePlacement | null = null;
+    for (const slot of orderedSlots) {
+      hopPlaced = tryInitialOneHopSwap(state, event, slot.id);
+      if (hopPlaced) break;
+    }
+    if (hopPlaced) {
+      commitDraft(event, hopPlaced, false, 'CHAIN_SWAPPED', `Scheduled via 1-hop room swap at ${hopPlaced.slot.id} in ${hopPlaced.venue.id} (${formatInr(hopPlaced.cost.total)})`);
+      continue;
+    }
+    draftByEvent.set(event.id, {
+      assignment: { eventId: event.id, slotId: null, slotIds: [], venueId: null, volunteerIds: [], status: 'cancelled', disposition: 'initial', locked: false, cost: computeCancelledEventCost(event) },
+      reasonCode: hadBaseline ? 'TIMETABLE_INFEASIBLE' : 'NO_SLOT',
+      reason: `No feasible slot/venue/staff combination found for ${event.id} (${event.expectedAttendance} attendees, ${event.minVolunteers} staff)`,
+    });
   }
 
-  // Pass 3: room downsizing then value-per-rupee pruning.
+  // Pass 3: downsizing, cross-slot relocation, pruning, refill, and 1-for-2 exchange.
   enforceInitialBudget(world, draftByEvent, venueBusy, speakerBusy, volUsage);
 
   const assignments: Assignment[] = [];
@@ -212,7 +207,7 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
     impact: {
       budgetBefore: world.budget,
       budgetAfter: world.budget,
-      eventsCompletedLocked: assignments.filter((a) => a.locked).length,
+      eventsCompletedLocked: assignments.filter((a) => a.status === 'completed').length,
       eventsKept: assignments.filter((a) => a.status !== 'cancelled').length,
       eventsMoved: 0,
       eventsCancelledNow: assignments.filter((a) => a.status === 'cancelled').length,

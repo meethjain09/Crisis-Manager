@@ -247,12 +247,21 @@ export function validateSnapshot(
       if (event.requiredSkills && event.requiredSkills.length > 0) {
         const missingSkill = event.requiredSkills.find((skill) => !skillUnion.has(skill));
         if (missingSkill) {
-          violations.push({
-            code: 'SKILL_MISMATCH',
-            eventId: assignment.eventId,
-            message: `Event "${event.id}" missing required skill "${missingSkill}"`,
-          });
+          violations.push({ code: 'SKILL_MISMATCH', eventId: assignment.eventId, message: `Event "${event.id}" missing required skill "${missingSkill}"` });
         }
+      }
+    } else if (assignment.status === 'in_progress') {
+      const clock = world.clockSlotId !== null ? world.slotMap.get(world.clockSlotId) : undefined;
+      const remSlots = assignment.slotIds.filter((sId) => { const sl = world.slotMap.get(sId); return !clock || (sl !== undefined && sl.index >= clock.index); });
+      const closedHit = venue ? remSlots.find((sId) => venue.closedSlotIds.includes(sId)) : undefined;
+      if (closedHit && venue) violations.push({ code: 'VENUE_CLOSED', eventId: assignment.eventId, message: `Running event "${event.id}" venue "${venue.id}" closed in remaining slot "${closedHit}"` });
+      if (world.cancelledEventIds.has(event.id) || overlapsSet(remSlots, world.eventUnavailableSlots.get(event.id)) || (event.speakerId !== undefined && (world.cancelledSpeakers.has(event.speakerId) || overlapsSet(remSlots, world.speakerUnavailableSlots.get(event.speakerId))))) {
+        violations.push({ code: 'SPEAKER_UNAVAILABLE', eventId: assignment.eventId, message: `Running event "${event.id}" speaker or event unavailable in remaining slots` });
+      }
+      for (const volId of assignment.volunteerIds) {
+        const vol = world.volunteers.get(volId);
+        const miss = vol ? remSlots.find((sId) => !vol.availableSlotIds.includes(sId)) : remSlots.at(0);
+        if (miss) violations.push({ code: 'VOLUNTEER_UNAVAILABLE', eventId: assignment.eventId, message: `Running event "${event.id}" volunteer "${volId}" unavailable in remaining slot "${miss}"` });
       }
     }
 

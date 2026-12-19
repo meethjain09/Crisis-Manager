@@ -148,15 +148,7 @@ export interface Scenario {
 
 export type EventStatus = 'completed' | 'in_progress' | 'scheduled' | 'cancelled';
 
-export type StepDisposition =
-  | 'initial'
-  | 'unchanged'
-  | 'moved'
-  | 'restaffed'
-  | 'locked'
-  | 'cancelled_now'
-  | 'cancelled_prev'
-  | 'reinstated';
+export type StepDisposition = 'initial' | 'added' | 'unchanged' | 'moved' | 'restaffed' | 'locked' | 'cancelled_now' | 'cancelled_prev' | 'reinstated';
 
 export interface CostBreakdown {
   base: number;
@@ -223,6 +215,9 @@ export interface ChangeLogEntry {
   to: Placement | null;
   reasonCode: ReasonCode;
   reason: string;
+  costBefore?: number;
+  costAfter?: number;
+  costDelta?: number;
 }
 
 export interface Impact {

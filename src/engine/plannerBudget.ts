@@ -1,7 +1,15 @@
-import { computeActiveEventCost, computeCancelledEventCost, computeTotalSpend } from './cost.js';
-import { compareIds, releaseVolunteers } from './staffing.js';
+import {
+  refillCancelledWithinBudget,
+  runCrossSlotRelocationForBudget,
+  runOneForTwoExchange,
+  runSameSlotDownsize,
+  runValuePerRupeePrune,
+  type BudgetState,
+} from './budgetExchange.js';
+import { computeCancelledEventCost, computeTotalSpend } from './cost.js';
+import { commitVolunteers, compareIds, releaseVolunteers } from './staffing.js';
 import type { VolunteerUsage } from './staffing.js';
-import type { Assignment, CostBreakdown, EventId, FestEvent, ReasonCode, SlotId, Venue, VenueId } from './types.js';
+import type { Assignment, EventId, FestEvent, ReasonCode, SlotId } from './types.js';
 import type { WorldState } from './worldState.js';
 
 export interface DraftEntry {
@@ -60,6 +68,12 @@ function currentSpend(draftByEvent: ReadonlyMap<EventId, DraftEntry>, world: Wor
   return computeTotalSpend(assignments, world.operatingCosts);
 }
 
+function compareInitialPriority(a: FestEvent, b: FestEvent): number {
+  if (a.priority !== b.priority) return b.priority - a.priority;
+  if (a.expectedAttendance !== b.expectedAttendance) return b.expectedAttendance - a.expectedAttendance;
+  return compareIds(a.id, b.id);
+}
+
 export function enforceInitialBudget(
   world: WorldState,
   draftByEvent: Map<EventId, DraftEntry>,
@@ -67,87 +81,77 @@ export function enforceInitialBudget(
   speakerBusy: Map<string, EventId>,
   volUsage: VolunteerUsage,
 ): void {
-  // Pass 3a: same-slot room downsizing before any cancellation.
-  while (currentSpend(draftByEvent, world) > world.budget) {
-    let bestSwap: {
-      entry: DraftEntry;
-      event: FestEvent;
-      oldVenueId: VenueId;
-      newVenue: Venue;
-      newCost: CostBreakdown;
-      savings: number;
-    } | undefined;
+  const unbookDraft = (ev: FestEvent): void => {
+    const entry = draftByEvent.get(ev.id);
+    if (!entry) return;
+    if (entry.assignment.status !== 'cancelled') {
+      if (entry.assignment.venueId !== null) releaseResource(venueBusy, entry.assignment.venueId, entry.assignment.slotIds);
+      if (ev.speakerId !== undefined) releaseResource(speakerBusy, ev.speakerId, entry.assignment.slotIds);
+      releaseVolunteers(volUsage, entry.assignment.slotIds, entry.assignment.volunteerIds);
+    }
+    draftByEvent.delete(ev.id);
+  };
 
-    for (const entry of draftByEvent.values()) {
-      const { assignment } = entry;
-      if (assignment.status === 'cancelled' || assignment.locked || assignment.venueId === null) continue;
-      const event = world.events.get(assignment.eventId);
-      const currVenue = world.venues.get(assignment.venueId);
-      if (!event || !currVenue) continue;
-
-      for (const altVenue of world.venues.values()) {
-        if (altVenue.id === currVenue.id || altVenue.capacity < event.expectedAttendance) continue;
-        if (altVenue.costPerSlot >= currVenue.costPerSlot) continue;
-        if (assignment.slotIds.some((sId) => altVenue.closedSlotIds.includes(sId))) continue;
-        if (!isResourceFree(venueBusy, altVenue.id, assignment.slotIds, world.slotOverlaps, assignment.eventId)) continue;
-        const newCost = computeActiveEventCost(event, altVenue, assignment.volunteerIds.length, world.operatingCosts);
-        const savings = assignment.cost.total - newCost.total;
-        if (savings <= 0) continue;
-        if (
-          bestSwap === undefined ||
-          savings > bestSwap.savings ||
-          (savings === bestSwap.savings && compareIds(event.id, bestSwap.event.id) < 0)
-        ) {
-          bestSwap = { entry, event, oldVenueId: currVenue.id, newVenue: altVenue, newCost, savings };
-        }
+  const state: BudgetState = {
+    step: 0,
+    world,
+    venueBusy,
+    speakerBusy,
+    volUsage,
+    getSpend: () => currentSpend(draftByEvent, world),
+    assignments: function* () { for (const entry of draftByEvent.values()) yield entry.assignment; },
+    isEligibleForRecover: (ev) => {
+      if (draftByEvent.get(ev.id)?.assignment.status !== 'cancelled') return false;
+      if (world.cancelledEventIds.has(ev.id)) return false;
+      return ev.speakerId === undefined || !world.cancelledSpeakers.has(ev.speakerId);
+    },
+    save: (ev) => {
+      const entry = draftByEvent.get(ev.id);
+      if (!entry) return undefined;
+      return { assignment: { ...entry.assignment, slotIds: [...entry.assignment.slotIds], volunteerIds: [...entry.assignment.volunteerIds], cost: { ...entry.assignment.cost } }, reasonCode: entry.reasonCode, reason: entry.reason };
+    },
+    restore: (ev, saved) => {
+      unbookDraft(ev);
+      if (!saved) return;
+      const a = saved.assignment;
+      if (a.status !== 'cancelled' && a.venueId !== null) {
+        bookResource(venueBusy, a.venueId, a.slotIds, ev.id);
+        if (ev.speakerId !== undefined) bookResource(speakerBusy, ev.speakerId, a.slotIds, ev.id);
+        commitVolunteers(volUsage, a.slotIds, a.volunteerIds);
       }
-    }
-    if (!bestSwap) break;
-    releaseResource(venueBusy, bestSwap.oldVenueId, bestSwap.entry.assignment.slotIds);
-    bookResource(venueBusy, bestSwap.newVenue.id, bestSwap.entry.assignment.slotIds, bestSwap.event.id);
-    bestSwap.entry.assignment.venueId = bestSwap.newVenue.id;
-    bestSwap.entry.assignment.cost = bestSwap.newCost;
-    bestSwap.entry.reasonCode = 'ROOM_DOWNSIZED_FOR_BUDGET';
-    bestSwap.entry.reason = `Downsized room from ${bestSwap.oldVenueId} to ${bestSwap.newVenue.id} saving ${formatInr(bestSwap.savings)}`;
-  }
+      draftByEvent.set(ev.id, { assignment: a, reasonCode: saved.reasonCode ?? 'INITIAL_PLAN', reason: saved.reason ?? '' });
+    },
+    bookActive: (ev, cand, reasonCode, reason) => {
+      unbookDraft(ev);
+      bookResource(venueBusy, cand.venue.id, cand.slotIds, ev.id);
+      if (ev.speakerId !== undefined) bookResource(speakerBusy, ev.speakerId, cand.slotIds, ev.id);
+      commitVolunteers(volUsage, cand.slotIds, cand.volunteerIds);
+      draftByEvent.set(ev.id, {
+        assignment: { eventId: ev.id, slotId: cand.slot.id, slotIds: [...cand.slotIds], venueId: cand.venue.id, volunteerIds: [...cand.volunteerIds], status: 'scheduled', disposition: 'initial', locked: false, cost: cand.cost },
+        reasonCode,
+        reason,
+      });
+    },
+    unbook: unbookDraft,
+    cancel: (ev, reasonCode, reason) => {
+      unbookDraft(ev);
+      draftByEvent.set(ev.id, {
+        assignment: { eventId: ev.id, slotId: null, slotIds: [], venueId: null, volunteerIds: [], status: 'cancelled', disposition: 'initial', locked: false, cost: computeCancelledEventCost(ev) },
+        reasonCode,
+        reason,
+      });
+    },
+    downsizeVenue: (assign, ev, _oldVenueId, newVenue, newCost, reason) => {
+      assign.venueId = newVenue.id;
+      assign.cost = newCost;
+      const entry = draftByEvent.get(ev.id);
+      if (entry) { entry.reasonCode = 'ROOM_DOWNSIZED_FOR_BUDGET'; entry.reason = reason; }
+    },
+  };
 
-  // Pass 3b: value-per-rupee pruning.
-  while (currentSpend(draftByEvent, world) > world.budget) {
-    let victim: { entry: DraftEntry; event: FestEvent; ratio: number; savings: number; cancelCost: CostBreakdown } | undefined;
-    for (const entry of draftByEvent.values()) {
-      const { assignment } = entry;
-      if (assignment.status === 'cancelled' || assignment.locked) continue;
-      const event = world.events.get(assignment.eventId);
-      if (!event) continue;
-      const cancelCost = computeCancelledEventCost(event);
-      const savings = assignment.cost.total - cancelCost.total;
-      if (savings <= 0) continue;
-      const ratio = event.priority / savings;
-      const worse =
-        victim === undefined ||
-        ratio < victim.ratio ||
-        (ratio === victim.ratio && event.priority < victim.event.priority) ||
-        (ratio === victim.ratio && event.priority === victim.event.priority && savings > victim.savings) ||
-        (ratio === victim.ratio && event.priority === victim.event.priority && savings === victim.savings && compareIds(event.id, victim.event.id) > 0);
-      if (worse) victim = { entry, event, ratio, savings, cancelCost };
-    }
-    if (!victim) break;
-    const { assignment } = victim.entry;
-    if (assignment.venueId !== null) releaseResource(venueBusy, assignment.venueId, assignment.slotIds);
-    if (victim.event.speakerId !== undefined) releaseResource(speakerBusy, victim.event.speakerId, assignment.slotIds);
-    releaseVolunteers(volUsage, assignment.slotIds, assignment.volunteerIds);
-    victim.entry.assignment = {
-      eventId: victim.event.id,
-      slotId: null,
-      slotIds: [],
-      venueId: null,
-      volunteerIds: [],
-      status: 'cancelled',
-      disposition: 'initial',
-      locked: false,
-      cost: victim.cancelCost,
-    };
-    victim.entry.reasonCode = 'OVER_BUDGET';
-    victim.entry.reason = `Cancelled priority-${victim.event.priority} event saving ${formatInr(victim.savings)} to stay within ${formatInr(world.budget)} budget`;
-  }
+  runSameSlotDownsize(state);
+  runCrossSlotRelocationForBudget(state);
+  runValuePerRupeePrune(state);
+  refillCancelledWithinBudget(state, compareInitialPriority, 'INITIAL_PLAN', 'Scheduled');
+  runOneForTwoExchange(state, compareInitialPriority);
 }

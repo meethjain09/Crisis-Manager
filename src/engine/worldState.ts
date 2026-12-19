@@ -1,4 +1,4 @@
-import { buildSlotIndex, buildSlotOverlapMap, sortSlotsChronologically } from './slots.js';
+import { buildSlotIndex, buildSlotOverlapMap, getOccupiedSlots, sortSlotsChronologically } from './slots.js';
 import type {
   Assignment,
   EventId,
@@ -69,12 +69,9 @@ export function createInitialWorldState(scenario: Scenario): WorldState {
   const slots = sortSlotsChronologically(scenario.slots);
   const slotMap = buildSlotIndex(slots);
   const slotOverlaps = buildSlotOverlapMap(slots);
-  const venues = new Map<VenueId, Venue>();
-  for (const venue of scenario.venues) venues.set(venue.id, cloneVenue(venue));
-  const events = new Map<EventId, FestEvent>();
-  for (const event of scenario.events) events.set(event.id, cloneEvent(event));
-  const volunteers = new Map<VolunteerId, Volunteer>();
-  for (const vol of scenario.volunteers) volunteers.set(vol.id, cloneVolunteer(vol));
+  const venues = new Map<VenueId, Venue>(scenario.venues.map((v) => [v.id, cloneVenue(v)]));
+  const events = new Map<EventId, FestEvent>(scenario.events.map((e) => [e.id, cloneEvent(e)]));
+  const volunteers = new Map<VolunteerId, Volunteer>(scenario.volunteers.map((v) => [v.id, cloneVolunteer(v)]));
   const explicitlyCompletedIds = new Set<EventId>(
     scenario.events.filter((e) => e.initialStatus === 'completed').map((e) => e.id),
   );
@@ -87,16 +84,34 @@ export function createInitialWorldState(scenario: Scenario): WorldState {
   };
 }
 
-export function applyUpdateToWorldState(prev: WorldState, update: Update): WorldState {
+function isEventCompletedAtClock(
+  worldSlots: readonly Slot[],
+  slotMap: ReadonlyMap<SlotId, Slot>,
+  explicitlyCompleted: ReadonlySet<EventId>,
+  ev: FestEvent,
+  clockSlot: Slot | undefined,
+  actualCompletedIds?: ReadonlySet<EventId>,
+): boolean {
+  if (explicitlyCompleted.has(ev.id) || actualCompletedIds?.has(ev.id)) return true;
+  if (actualCompletedIds === undefined && clockSlot !== undefined && ev.scheduledSlotId !== undefined) {
+    const occ = getOccupiedSlots(worldSlots, ev.scheduledSlotId, ev.durationSlots);
+    const lastId = occ?.at(-1);
+    if (lastId !== undefined && (slotMap.get(lastId)?.index ?? Infinity) < clockSlot.index) return true;
+  }
+  return false;
+}
+
+export function applyUpdateToWorldState(
+  prev: WorldState,
+  update: Update,
+  actualCompletedIds?: ReadonlySet<EventId>,
+): WorldState {
   const slots = prev.slots.map((s) => ({ ...s }));
   const slotMap = buildSlotIndex(slots);
   const slotOverlaps = buildSlotOverlapMap(slots);
-  const venues = new Map<VenueId, Venue>();
-  for (const [id, v] of prev.venues.entries()) venues.set(id, cloneVenue(v));
-  const events = new Map<EventId, FestEvent>();
-  for (const [id, e] of prev.events.entries()) events.set(id, cloneEvent(e));
-  const volunteers = new Map<VolunteerId, Volunteer>();
-  for (const [id, v] of prev.volunteers.entries()) volunteers.set(id, cloneVolunteer(v));
+  const venues = new Map<VenueId, Venue>(Array.from(prev.venues.entries(), ([id, v]) => [id, cloneVenue(v)]));
+  const events = new Map<EventId, FestEvent>(Array.from(prev.events.entries(), ([id, e]) => [id, cloneEvent(e)]));
+  const volunteers = new Map<VolunteerId, Volunteer>(Array.from(prev.volunteers.entries(), ([id, v]) => [id, cloneVolunteer(v)]));
   const eventOrder = [...prev.eventOrder];
   const operatingCosts: OperatingCosts = { ...prev.operatingCosts };
   const cancelledSpeakers = new Set(prev.cancelledSpeakers);
@@ -161,7 +176,9 @@ export function applyUpdateToWorldState(prev: WorldState, update: Update): World
     }
     case 'ATTENDANCE_CHANGE': {
       const ev = events.get(update.eventId);
-      if (ev) ev.expectedAttendance = Math.max(0, Math.round(update.expectedAttendance));
+      if (ev && !isEventCompletedAtClock(slots, slotMap, explicitlyCompletedIds, ev, clockSlot, actualCompletedIds)) {
+        ev.expectedAttendance = Math.max(0, Math.round(update.expectedAttendance));
+      }
       break;
     }
     case 'VENUE_ADD':
@@ -173,7 +190,9 @@ export function applyUpdateToWorldState(prev: WorldState, update: Update): World
     case 'COST_CHANGE':
       if (update.eventId !== undefined && update.baseCost !== undefined) {
         const ev = events.get(update.eventId);
-        if (ev) ev.baseCost = Math.round(update.baseCost);
+        if (ev && !isEventCompletedAtClock(slots, slotMap, explicitlyCompletedIds, ev, clockSlot, actualCompletedIds)) {
+          ev.baseCost = Math.round(update.baseCost);
+        }
       }
       if (update.venueId !== undefined && update.costPerSlot !== undefined) {
         const venue = venues.get(update.venueId);
@@ -197,8 +216,14 @@ export function applyUpdateToWorldState(prev: WorldState, update: Update): World
   };
 }
 
-export function describeUpdate(update: Update): string {
-  const prefix = `${update.id}${update.atSlotId ? ` (at ${update.atSlotId})` : ' (pre-fest)'}: `;
+export function describeUpdate(update: Update, effectiveClockSlotId?: SlotId | null): string {
+  const clockLabel =
+    effectiveClockSlotId !== undefined && effectiveClockSlotId !== null && effectiveClockSlotId !== update.atSlotId
+      ? ` (effective at ${effectiveClockSlotId}, requested ${update.atSlotId ?? 'pre-fest'})`
+      : update.atSlotId
+        ? ` (at ${update.atSlotId})`
+        : ' (pre-fest)';
+  const prefix = `${update.id}${clockLabel}: `;
   if (update.description) {
     return `${prefix}${update.description}`;
   }
@@ -237,39 +262,33 @@ export function computeUnassignedVolunteers(
 ): { unassignedVolunteerIds: VolunteerId[]; unassignedBySlot: Record<SlotId, VolunteerId[]> } {
   const assignedAny = new Set<VolunteerId>();
   const busyBySlot = new Map<SlotId, Set<VolunteerId>>();
-
+  const assignedSlots = new Map<VolunteerId, number>();
   for (const assignment of assignments) {
     if (assignment.status === 'cancelled') continue;
     for (const vId of assignment.volunteerIds) {
       assignedAny.add(vId);
+      assignedSlots.set(vId, (assignedSlots.get(vId) ?? 0) + assignment.slotIds.length);
     }
     for (const sId of assignment.slotIds) {
       const busy = busyBySlot.get(sId) ?? new Set<VolunteerId>();
-      for (const vId of assignment.volunteerIds) {
-        busy.add(vId);
-      }
+      for (const vId of assignment.volunteerIds) busy.add(vId);
       busyBySlot.set(sId, busy);
     }
   }
-
   const unassignedVolunteerIds: VolunteerId[] = [];
   for (const volId of world.volunteers.keys()) {
-    if (!assignedAny.has(volId)) {
-      unassignedVolunteerIds.push(volId);
-    }
+    if (!assignedAny.has(volId)) unassignedVolunteerIds.push(volId);
   }
-
   const unassignedBySlot: Record<SlotId, VolunteerId[]> = {};
   for (const slot of world.slots) {
-    const busy = busyBySlot.get(slot.id);
+    const overlapIds = world.slotOverlaps.get(slot.id) ?? [slot.id];
     const idle: VolunteerId[] = [];
     for (const vol of world.volunteers.values()) {
-      if (vol.availableSlotIds.includes(slot.id) && !busy?.has(vol.id)) {
-        idle.push(vol.id);
-      }
+      const isBusy = overlapIds.some((oId) => busyBySlot.get(oId)?.has(vol.id));
+      const atCap = vol.maxSlots !== undefined && (assignedSlots.get(vol.id) ?? 0) >= vol.maxSlots;
+      if (vol.availableSlotIds.includes(slot.id) && !isBusy && !atCap) idle.push(vol.id);
     }
     Reflect.set(unassignedBySlot, slot.id, idle);
   }
-
   return { unassignedVolunteerIds, unassignedBySlot };
 }

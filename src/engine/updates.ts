@@ -3,24 +3,13 @@ import { buildInitialPlan } from './planner.js';
 import { isResourceFree } from './plannerBudget.js';
 import { bookActiveAssignment, setCancelledAssignment, type CausalNote, type StepContext } from './repairState.js';
 import { runStepRepair } from './repair.js';
-import { isSlotBeforeClock } from './slots.js';
+import { classifyEventLockAtClock, isSlotBeforeClock } from './slots.js';
 import { createVolunteerUsage } from './staffing.js';
+import { buildReconciledChangeLogEntry, sameStringSetOrderInsensitive } from './stepAccounting.js';
 import { validateSnapshot } from './validator.js';
 import { getFrozenExpectedStatus } from './validatorConsistency.js';
 import { applyUpdateToWorldState, computeUnassignedVolunteers, describeUpdate, type WorldState } from './worldState.js';
-import type { Assignment, ChangeAction, ChangeLogEntry, EventId, FestEvent, Placement, Scenario, Snapshot, SolveResult, Update } from './types.js';
-
-function placementOf(assignment: Assignment): Placement | null {
-  if (assignment.status === 'cancelled') return null;
-  return { slotId: assignment.slotId, venueId: assignment.venueId, volunteerIds: [...assignment.volunteerIds] };
-}
-
-function sameVols(a: readonly string[], b: readonly string[]): boolean {
-  if (a.length !== b.length) return false;
-  const sa = [...a].sort();
-  const sb = [...b].sort();
-  return sa.every((val, idx) => val === sb.at(idx));
-}
+import type { Assignment, ChangeLogEntry, EventId, FestEvent, Scenario, Snapshot, SolveResult, Update } from './types.js';
 
 function checkPreviousStillValid(ctx: StepContext, event: FestEvent, prev: Assignment): CausalNote | null {
   if (prev.slotId === null || prev.venueId === null) return { reasonCode: 'NO_SLOT', reason: 'Missing previous slot or venue' };
@@ -80,18 +69,6 @@ function checkPreviousStillValid(ctx: StepContext, event: FestEvent, prev: Assig
   return null;
 }
 
-function classifyAction(prev: Assignment | undefined, curr: Assignment): ChangeAction {
-  if (curr.locked) return 'locked';
-  if (curr.status === 'cancelled') return 'cancelled';
-  if (prev === undefined) return 'scheduled';
-  if (prev.status === 'cancelled') return 'reinstated';
-  if (prev.slotId !== curr.slotId && prev.venueId !== curr.venueId) return 'moved_slot_and_venue';
-  if (prev.slotId !== curr.slotId) return 'moved_slot';
-  if (prev.venueId !== curr.venueId) return 'moved_venue';
-  if (!sameVols(prev.volunteerIds, curr.volunteerIds)) return 'restaffed';
-  return 'cost_updated';
-}
-
 function servedTotals(world: WorldState, assignments: readonly Assignment[]): { att: number; prio: number } {
   let att = 0;
   let prio = 0;
@@ -111,7 +88,20 @@ function processSingleUpdate(
   update: Update,
   lastCancelCauseByEvent: Map<EventId, CausalNote>,
 ): { world: WorldState; snapshot: Snapshot } {
-  const nextWorld = applyUpdateToWorldState(prevWorld, update);
+  let nextClockSlotId = prevWorld.clockSlotId;
+  if (update.atSlotId !== null) {
+    const updSlot = prevWorld.slotMap.get(update.atSlotId);
+    const prevClock = prevWorld.clockSlotId !== null ? prevWorld.slotMap.get(prevWorld.clockSlotId) : undefined;
+    if (updSlot && (prevClock === undefined || updSlot.index >= prevClock.index)) nextClockSlotId = updSlot.id;
+  }
+  const completedBeforeUpdate = new Set<EventId>();
+  for (const prev of prevSnap.assignments) {
+    if (prev.status === 'cancelled') continue;
+    const done = prev.status === 'completed' || prevWorld.explicitlyCompletedIds.has(prev.eventId) ||
+      (prev.slotIds.length > 0 && classifyEventLockAtClock(prevWorld.slotMap, prev.slotIds, nextClockSlotId) === 'completed');
+    if (done) completedBeforeUpdate.add(prev.eventId);
+  }
+  const nextWorld = applyUpdateToWorldState(prevWorld, update, completedBeforeUpdate);
   const prevByEvent = new Map(prevSnap.assignments.map((a) => [a.eventId, a]));
   const ctx: StepContext = {
     world: nextWorld,
@@ -147,14 +137,18 @@ function processSingleUpdate(
     if (!event) continue;
     const prev = prevByEvent.get(eventId);
     const speakerDead = event.speakerId !== undefined && nextWorld.cancelledSpeakers.has(event.speakerId);
+    const wasRunning =
+      prev !== undefined && prev.status !== 'cancelled' && prev.slotIds.length > 0 &&
+      classifyEventLockAtClock(nextWorld.slotMap, prev.slotIds, nextWorld.clockSlotId) === 'in_progress';
     if (nextWorld.cancelledEventIds.has(eventId) || speakerDead) {
       ctx.hardCancelledIds.add(eventId);
       if (prev && prev.status !== 'cancelled') {
         ctx.brokenEventIds.push(eventId);
         const isSpeaker = update.type === 'SPEAKER_CANCEL' || speakerDead;
+        const base = isSpeaker ? `Speaker ${event.speakerId ?? ''} cancelled for ${eventId}` : `Event ${eventId} cancelled by update ${update.id}`;
         ctx.causalNotes.set(eventId, {
           reasonCode: isSpeaker ? 'SPEAKER_CANCELLED' : 'MANUAL_CANCEL',
-          reason: isSpeaker ? `Speaker ${event.speakerId ?? ''} cancelled for ${eventId}` : `Event ${eventId} cancelled by update ${update.id}`,
+          reason: wasRunning ? `Interrupted running event ${eventId}: ${base}` : base,
         });
       } else {
         const cause = lastCancelCauseByEvent.get(eventId) ?? { reasonCode: 'MANUAL_CANCEL', reason: 'Remains cancelled' };
@@ -173,6 +167,15 @@ function processSingleUpdate(
       continue;
     }
     const invalidCause = checkPreviousStillValid(ctx, event, prev);
+    if (wasRunning) {
+      ctx.hardCancelledIds.add(eventId);
+      ctx.brokenEventIds.push(eventId);
+      ctx.causalNotes.set(eventId, {
+        reasonCode: invalidCause?.reasonCode ?? 'NO_SLOT',
+        reason: `Interrupted running event ${eventId}: ${invalidCause?.reason ?? 'remaining slots unavailable'}`,
+      });
+      continue;
+    }
     if (invalidCause !== null) {
       ctx.brokenEventIds.push(eventId);
       ctx.causalNotes.set(eventId, invalidCause);
@@ -202,30 +205,30 @@ function processSingleUpdate(
     if (!curr) continue;
     const prev = prevByEvent.get(eventId);
     const changed =
-      prev === undefined ||
-      prev.status !== curr.status ||
-      prev.slotId !== curr.slotId ||
-      prev.venueId !== curr.venueId ||
-      !sameVols(prev.volunteerIds, curr.volunteerIds) ||
-      prev.locked !== curr.locked ||
-      prev.cost.total !== curr.cost.total;
+      prev === undefined || prev.status !== curr.status || prev.slotId !== curr.slotId ||
+      prev.venueId !== curr.venueId || !sameStringSetOrderInsensitive(prev.volunteerIds, curr.volunteerIds) ||
+      prev.locked !== curr.locked || prev.cost.total !== curr.cost.total;
 
     if (curr.locked) curr.disposition = 'locked';
     else if (curr.status === 'cancelled') curr.disposition = prev === undefined || prev.status !== 'cancelled' ? 'cancelled_now' : 'cancelled_prev';
-    else if (prev === undefined || prev.status === 'cancelled') curr.disposition = 'reinstated';
+    else if (prev === undefined) curr.disposition = 'added';
+    else if (prev.status === 'cancelled') curr.disposition = 'reinstated';
     else if (prev.slotId !== curr.slotId || prev.venueId !== curr.venueId) curr.disposition = 'moved';
-    else if (!sameVols(prev.volunteerIds, curr.volunteerIds)) curr.disposition = 'restaffed';
+    else if (!sameStringSetOrderInsensitive(prev.volunteerIds, curr.volunteerIds)) curr.disposition = 'restaffed';
     else curr.disposition = 'unchanged';
 
     assignments.push(curr);
     if (curr.status !== 'cancelled') lastCancelCauseByEvent.delete(eventId);
     if (changed) {
-      const note = ctx.causalNotes.get(eventId);
-      const action = classifyAction(prev, curr);
-      const reasonCode = note?.reasonCode ?? (action === 'cost_updated' ? 'COST_CHANGED' : 'INITIAL_PLAN');
-      const reason = note?.reason ?? `Updated ${eventId} (${action})`;
-      if (curr.status === 'cancelled') lastCancelCauseByEvent.set(eventId, { reasonCode, reason });
-      changeLog.push({ updateId: update.id, eventId, action, from: prev !== undefined ? placementOf(prev) : null, to: placementOf(curr), reasonCode, reason });
+      const ev = nextWorld.events.get(eventId);
+      if (ev) {
+        const entry = buildReconciledChangeLogEntry({
+          updateId: update.id, event: ev, prev, curr,
+          world: nextWorld, note: ctx.causalNotes.get(eventId),
+        });
+        if (curr.status === 'cancelled') lastCancelCauseByEvent.set(eventId, { reasonCode: entry.reasonCode, reason: entry.reason });
+        changeLog.push(entry);
+      }
     }
   }
 
@@ -238,7 +241,7 @@ function processSingleUpdate(
   const snapshot: Snapshot = {
     step: nextWorld.step,
     updateId: update.id,
-    updateSummary: describeUpdate(update),
+    updateSummary: describeUpdate(update, nextWorld.clockSlotId),
     clockSlotId: nextWorld.clockSlotId,
     budget: nextWorld.budget,
     fixedOverhead: nextWorld.operatingCosts.fixedOverhead,
@@ -252,7 +255,7 @@ function processSingleUpdate(
     impact: {
       budgetBefore: prevSnap.budget,
       budgetAfter: nextWorld.budget,
-      eventsCompletedLocked: assignments.filter((a) => a.locked).length,
+      eventsCompletedLocked: assignments.filter((a) => a.status === 'completed').length,
       eventsKept: assignments.filter((a) => a.disposition === 'unchanged' || a.disposition === 'restaffed').length,
       eventsMoved: assignments.filter((a) => a.disposition === 'moved').length,
       eventsCancelledNow: assignments.filter((a) => a.disposition === 'cancelled_now').length,

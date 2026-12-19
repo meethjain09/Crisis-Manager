@@ -1,5 +1,5 @@
 import type { WorldState } from './worldState.js';
-import type { Assignment, FestEvent, SlotId, Volunteer, VolunteerId } from './types.js';
+import type { Assignment, EventId, FestEvent, SlotId, Volunteer, VolunteerId } from './types.js';
 
 export interface VolunteerUsage {
   busyBySlot: Map<SlotId, Set<VolunteerId>>;
@@ -63,25 +63,49 @@ export function compareIds(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+function buildSkillSupply(world: WorldState): Map<string, number> | null {
+  let supply: Map<string, number> | null = null;
+  for (const vol of world.volunteers.values()) {
+    const skills = vol.skills;
+    if (!skills || skills.length === 0) continue;
+    if (supply === null) supply = new Map<string, number>();
+    if (skills.length === 1) {
+      const sk = skills.at(0)!;
+      supply.set(sk, (supply.get(sk) ?? 0) + 1);
+    } else {
+      for (const sk of new Set(skills)) supply.set(sk, (supply.get(sk) ?? 0) + 1);
+    }
+  }
+  return supply;
+}
+function volunteerScarcity(vol: Volunteer, supply: ReadonlyMap<string, number> | null): number {
+  const skills = vol.skills;
+  if (supply === null || !skills || skills.length === 0) return 0;
+  if (skills.length === 1) {
+    const sk = skills.at(0)!;
+    return 1 / Math.max(1, supply.get(sk) ?? 1);
+  }
+  let score = 0;
+  for (const sk of new Set(skills)) score += 1 / Math.max(1, supply.get(sk) ?? 1);
+  return score;
+}
 function compareVolunteers(
   a: Volunteer,
   b: Volunteer,
   preferredSet: ReadonlySet<VolunteerId>,
   usage: VolunteerUsage,
+  skillSupply: ReadonlyMap<string, number> | null,
 ): number {
   const aPref = preferredSet.has(a.id) ? 0 : 1;
   const bPref = preferredSet.has(b.id) ? 0 : 1;
   if (aPref !== bPref) return aPref - bPref;
-
-  if (a.availableSlotIds.length !== b.availableSlotIds.length) {
-    return a.availableSlotIds.length - b.availableSlotIds.length;
-  }
-
+  const aScarcity = volunteerScarcity(a, skillSupply);
+  const bScarcity = volunteerScarcity(b, skillSupply);
+  if (aScarcity !== bScarcity) return aScarcity - bScarcity;
+  if (a.availableSlotIds.length !== b.availableSlotIds.length) return a.availableSlotIds.length - b.availableSlotIds.length;
   const aLoad = usage.assignedSlotCount.get(a.id) ?? 0;
   const bLoad = usage.assignedSlotCount.get(b.id) ?? 0;
-  if (aLoad !== bLoad) return aLoad - bLoad;
-
-  return compareIds(a.id, b.id);
+  return aLoad !== bLoad ? aLoad - bLoad : compareIds(a.id, b.id);
 }
 
 function countCoveredSkills(volunteer: Volunteer, remainingSkills: ReadonlySet<string>): number {
@@ -115,6 +139,7 @@ export function allocateVolunteersForEvent(
   }
 
   const preferredSet = new Set(preferredVolunteerIds ?? []);
+  const skillSupply = buildSkillSupply(world);
   const remainingSkills = new Set(event.requiredSkills ?? []);
   const picked: Volunteer[] = [];
   const pickedIds = new Set<VolunteerId>();
@@ -129,7 +154,7 @@ export function allocateVolunteersForEvent(
       if (
         best === undefined ||
         coverage > bestCoverage ||
-        (coverage === bestCoverage && compareVolunteers(vol, best, preferredSet, usage) < 0)
+        (coverage === bestCoverage && compareVolunteers(vol, best, preferredSet, usage, skillSupply) < 0)
       ) {
         best = vol;
         bestCoverage = coverage;
@@ -147,7 +172,7 @@ export function allocateVolunteersForEvent(
   if (shortfall > 0) {
     const remaining = eligible
       .filter((v) => !pickedIds.has(v.id))
-      .sort((a, b) => compareVolunteers(a, b, preferredSet, usage));
+      .sort((a, b) => compareVolunteers(a, b, preferredSet, usage, skillSupply));
     if (remaining.length < shortfall) return null;
     for (const vol of remaining.slice(0, shortfall)) {
       picked.push(vol);
@@ -156,4 +181,48 @@ export function allocateVolunteersForEvent(
   }
 
   return picked.map((v) => v.id).sort(compareIds);
+}
+
+export function trySkillVolunteerSwap(params: {
+  world: WorldState;
+  event: FestEvent;
+  occupiedSlotIds: readonly SlotId[];
+  usage: VolunteerUsage;
+  activeAssignments: Iterable<Assignment>;
+  getEvent: (id: EventId) => FestEvent | undefined;
+}): { volunteerIds: VolunteerId[]; swappedAssignment: Assignment; newOtherVols: VolunteerId[] } | null {
+  const { world, event, occupiedSlotIds, usage, activeAssignments, getEvent } = params;
+  const reqSkills = event.requiredSkills ?? [];
+  if (reqSkills.length === 0) return null;
+  const reqSet = new Set(reqSkills);
+  const occOverlap = new Set<SlotId>();
+  for (const sId of occupiedSlotIds) {
+    for (const oId of world.slotOverlaps.get(sId) ?? [sId]) occOverlap.add(oId);
+  }
+
+  for (const otherAssign of activeAssignments) {
+    if (otherAssign.locked || otherAssign.status === 'cancelled' || otherAssign.eventId === event.id) continue;
+    if (!otherAssign.slotIds.some((sId) => occOverlap.has(sId))) continue;
+    const holdsNeeded = otherAssign.volunteerIds.some((vId) =>
+      (world.volunteers.get(vId)?.skills ?? []).some((sk) => reqSet.has(sk)),
+    );
+    if (!holdsNeeded) continue;
+    const otherEvent = getEvent(otherAssign.eventId);
+    if (!otherEvent) continue;
+
+    releaseVolunteers(usage, otherAssign.slotIds, otherAssign.volunteerIds);
+    const volunteerIds = allocateVolunteersForEvent(world, event, occupiedSlotIds, usage);
+    if (volunteerIds !== null) {
+      commitVolunteers(usage, occupiedSlotIds, volunteerIds);
+      const newOtherVols = allocateVolunteersForEvent(world, otherEvent, otherAssign.slotIds, usage);
+      releaseVolunteers(usage, occupiedSlotIds, volunteerIds);
+      commitVolunteers(usage, otherAssign.slotIds, otherAssign.volunteerIds);
+      if (newOtherVols !== null) {
+        return { volunteerIds, swappedAssignment: otherAssign, newOtherVols };
+      }
+    } else {
+      commitVolunteers(usage, otherAssign.slotIds, otherAssign.volunteerIds);
+    }
+  }
+  return null;
 }
