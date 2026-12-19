@@ -7,7 +7,7 @@ import { ScheduleTable } from './components/schedule/ScheduleTable';
 import { VenueSlotGrid } from './components/schedule/VenueSlotGrid';
 import { UpdateStepper } from './components/timeline/UpdateStepper';
 import { VolunteersView } from './components/volunteers/VolunteersView';
-import { SCENARIO_PRESETS, type PresetId } from './data/presets';
+import { createMinimalCustomScenario, SCENARIO_PRESETS, type PresetId } from './data/presets';
 import {
   applyUpdateToWorldState,
   createInitialWorldState,
@@ -17,20 +17,12 @@ import {
 } from './engine';
 import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
 
-const ImportExportModal = lazy(async () => {
-  const mod = await import('./components/modals/ImportExportModal');
-  return { default: mod.ImportExportModal };
-});
-const AddDisruptionModal = lazy(async () => {
-  const mod = await import('./components/modals/AddDisruptionModal');
-  return { default: mod.AddDisruptionModal };
-});
-const ApiInfoModal = lazy(async () => {
-  const mod = await import('./components/modals/ApiInfoModal');
-  return { default: mod.ApiInfoModal };
-});
+const ImportExportModal = lazy(() => import('./components/modals/ImportExportModal').then((m) => ({ default: m.ImportExportModal })));
+const AddDisruptionModal = lazy(() => import('./components/modals/AddDisruptionModal').then((m) => ({ default: m.AddDisruptionModal })));
+const ApiInfoModal = lazy(() => import('./components/modals/ApiInfoModal').then((m) => ({ default: m.ApiInfoModal })));
+const ScenarioEditorView = lazy(() => import('./components/editor/ScenarioEditorView').then((m) => ({ default: m.ScenarioEditorView })));
 
-type WorkspaceTab = 'table' | 'grid' | 'volunteers';
+type WorkspaceTab = 'table' | 'grid' | 'volunteers' | 'editor';
 
 function getDefaultScenario(): Scenario {
   const first = SCENARIO_PRESETS.at(0);
@@ -43,6 +35,7 @@ function getDefaultScenario(): Scenario {
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const [presetId, setPresetId] = useState<PresetId | 'custom'>('default');
+  const [basePresetId, setBasePresetId] = useState<PresetId>('default');
   const [scenario, setScenario] = useState<Scenario>(() => getDefaultScenario());
   const [activeStep, setActiveStep] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('table');
@@ -77,6 +70,7 @@ export default function App() {
     const preset = SCENARIO_PRESETS.find((p) => p.id === id);
     if (!preset) return;
     setPresetId(id);
+    setBasePresetId(id);
     setScenario(preset.scenario);
     setActiveStep(0);
     setSelectedEventId(null);
@@ -122,6 +116,24 @@ export default function App() {
     setActiveStep(0);
   }, []);
 
+  const handleChangeScenario = useCallback((next: Scenario) => {
+    setPresetId('custom');
+    setScenario(next);
+    setActiveStep((curr) => Math.min(curr, next.updates.length));
+  }, []);
+
+  const handleLoadBlankStarter = useCallback(() => {
+    setPresetId('custom');
+    setScenario(createMinimalCustomScenario());
+    setActiveStep(0);
+    setSelectedEventId(null);
+    setImportWarnings([]);
+  }, []);
+
+  const handleResetPreset = useCallback(() => {
+    handleSelectPreset(basePresetId);
+  }, [basePresetId, handleSelectPreset]);
+
   const handleToggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
@@ -143,6 +155,7 @@ export default function App() {
     { id: 'table', label: 'Schedule Table' },
     { id: 'grid', label: 'Venue × Slot Grid' },
     { id: 'volunteers', label: 'Volunteers' },
+    { id: 'editor', label: 'Edit Scenario' },
   ];
 
   return (
@@ -160,6 +173,7 @@ export default function App() {
         onOpenImportExport={() => setImportExportOpen(true)}
         onOpenAddDisruption={() => setAddDisruptionOpen(true)}
         onOpenApiInfo={() => setApiInfoOpen(true)}
+        onOpenEditor={() => setActiveTab('editor')}
       />
 
       <UpdateStepper snapshots={solveResult.snapshots} activeStep={clampedStep} onSelectStep={(step) => setActiveStep(Math.max(0, Math.min(maxStep, step)))} />
@@ -185,9 +199,11 @@ export default function App() {
               return (
                 <button
                   key={tab.id}
+                  id={`tab-${tab.id}`}
                   type="button"
                   role="tab"
                   aria-selected={selected}
+                  aria-controls={`panel-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
                   className={
                     selected
@@ -201,13 +217,19 @@ export default function App() {
             })}
           </div>
 
-          {activeTab === 'table' ? (
-            <ScheduleTable world={activeWorld} snapshot={activeSnapshot} prevSnapshot={prevSnapshot} selectedEventId={selectedEventId} onSelectEvent={setSelectedEventId} />
-          ) : activeTab === 'grid' ? (
-            <VenueSlotGrid world={activeWorld} snapshot={activeSnapshot} selectedEventId={selectedEventId} onSelectEvent={setSelectedEventId} />
-          ) : (
-            <VolunteersView world={activeWorld} snapshot={activeSnapshot} />
-          )}
+          <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
+            {activeTab === 'table' ? (
+              <ScheduleTable world={activeWorld} snapshot={activeSnapshot} prevSnapshot={prevSnapshot} selectedEventId={selectedEventId} onSelectEvent={setSelectedEventId} />
+            ) : activeTab === 'grid' ? (
+              <VenueSlotGrid world={activeWorld} snapshot={activeSnapshot} selectedEventId={selectedEventId} onSelectEvent={setSelectedEventId} />
+            ) : activeTab === 'volunteers' ? (
+              <VolunteersView world={activeWorld} snapshot={activeSnapshot} />
+            ) : (
+              <Suspense fallback={null}>
+                <ScenarioEditorView scenario={scenario} onChangeScenario={handleChangeScenario} onResetPreset={handleResetPreset} onLoadBlankStarter={handleLoadBlankStarter} />
+              </Suspense>
+            )}
+          </div>
         </div>
 
         <div className="lg:col-span-4 min-w-0">

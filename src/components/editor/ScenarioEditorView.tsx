@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import type { Scenario } from '../../engine';
+import { EventsEditor } from './EventsEditor';
+import { GlobalsAndSlotsEditor } from './GlobalsAndSlotsEditor';
+import { VenuesEditor } from './VenuesEditor';
+import { VolunteersEditor } from './VolunteersEditor';
+
+interface ScenarioEditorViewProps {
+  scenario: Scenario;
+  onChangeScenario: (next: Scenario) => void;
+  onResetPreset: () => void;
+  onLoadBlankStarter: () => void;
+}
+
+type EditorSubTab = 'globals' | 'venues' | 'events' | 'volunteers';
+
+export function ScenarioEditorView({
+  scenario,
+  onChangeScenario,
+  onResetPreset,
+  onLoadBlankStarter,
+}: ScenarioEditorViewProps) {
+  const [subTab, setSubTab] = useState<EditorSubTab>('globals');
+
+  const subTabs: ReadonlyArray<{ id: EditorSubTab; label: string }> = [
+    { id: 'globals', label: 'Globals & Slots' },
+    { id: 'venues', label: `Venues (${scenario.venues.length})` },
+    { id: 'events', label: `Events (${scenario.events.length})` },
+    { id: 'volunteers', label: `Volunteers (${scenario.volunteers.length})` },
+  ];
+
+  return (
+    <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-4">
+      <div className="rounded-lg border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/40 p-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-blue-950 dark:text-blue-200 leading-relaxed max-w-xl">
+          Defaults match the problem statement (5,000 attendees, 50 volunteers, 10 venues, 30 events, ₹5,00,000). Edit any field below to re-solve live.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onLoadBlankStarter}
+            className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+          >
+            New Minimal Custom Fest
+          </button>
+          <button
+            type="button"
+            onClick={onResetPreset}
+            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700"
+          >
+            Reset to Preset Defaults
+          </button>
+        </div>
+      </div>
+
+      <div role="tablist" aria-label="Scenario editor sections" className="flex flex-wrap gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-3">
+        {subTabs.map((tab) => {
+          const selected = subTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              id={`editor-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`editor-panel-${tab.id}`}
+              onClick={() => setSubTab(tab.id)}
+              className={
+                selected
+                  ? 'rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 px-3 py-1.5 text-xs font-semibold'
+                  : 'rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div id={`editor-panel-${subTab}`} role="tabpanel" aria-labelledby={`editor-tab-${subTab}`}>
+        {subTab === 'globals' ? (
+          <GlobalsAndSlotsEditor scenario={scenario} onChange={onChangeScenario} />
+        ) : subTab === 'venues' ? (
+          <VenuesEditor scenario={scenario} onChange={onChangeScenario} />
+        ) : subTab === 'events' ? (
+          <EventsEditor scenario={scenario} onChange={onChangeScenario} />
+        ) : (
+          <VolunteersEditor scenario={scenario} onChange={onChangeScenario} />
+        )}
+      </div>
+    </section>
+  );
+}

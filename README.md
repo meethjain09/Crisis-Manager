@@ -18,18 +18,18 @@ In automated scoring, **infeasible assignments earn 0 completion credit** and sc
 - **Sequential update engine:** advances a monotonic clock (`completed` and running events stay `locked: true`, unlocked events never move into past slots).
 - **6-rung repair ladder:** (1) same-slot alternative venue, (2) 1-hop room chain-swap, (3) same-venue nearest upcoming slot, (4) upcoming slot + tightest fitting room, (5) 1-event priority bump, (6) clean cancellation with quantitative `reason`.
 - **Independent 19-rule & 3-way consistency validator:** verifies capacity, shift availability, `maxSlots`, `requiredSkills`, venue/volunteer/speaker conflicts, day boundaries, `allowedSlotIds`, budget cap, lock immutability, exact INR cost totals, and 1:1 `changeLog` diff.
-- **Optional server-only AI:** Gemini (`x-goog-api-key`) → NVIDIA NIM (`Authorization: Bearer`) → deterministic offline parser. Works **100% offline and keyless**.
+- **Optional server-only AI:** **NVIDIA NIM (Primary)** (`Authorization: Bearer`) → **Gemini 2.5 Flash (Fallback)** (`x-goog-api-key`) → **Offline Local Parser**. Works **100% offline and keyless**.
 
 ```mermaid
 flowchart LR
   UI["React 19 UI (Light + Dark)"] -->|"Local instant solve"| ENG["src/engine (Deterministic Solver)"]
   UI -->|"Optional NL parse / briefing"| AIAPI["/api/ai/* (Server-Only)"]
-  CLIENT["External Judge / curl"] -->|"POST /api/solve"| API["/api/solve (Hardened Pipeline)"]
-  API --> NORM["normalizeScenarioInput (Zod)"] --> ENG
+  CLIENT["External Judge / curl"] -->|"POST /api/solve (JSON or CSV)"| API["/api/solve (Hardened Pipeline)"]
+  API --> NORM["normalizeScenarioInput (JSON/CSV + Zod)"] --> ENG
   ENG --> VAL["19-Rule Validator + 100-Pt Scorer"]
-  AIAPI --> GEM["Gemini 2.5 Flash"]
-  GEM -.->|"failover"| NIM["NVIDIA NIM"]
-  NIM -.->|"failover"| LOCAL["Offline Local Parser"]
+  AIAPI --> NIM["NVIDIA NIM (Primary)"]
+  NIM -.->|"failover"| GEM["Gemini 2.5 Flash (Fallback)"]
+  GEM -.->|"failover"| LOCAL["Offline Local Parser"]
 ```
 
 ---
@@ -48,7 +48,7 @@ Run `npm run check-data` to reproduce these exact numbers locally:
 
 ## Inputs, Outputs & Live REST API
 
-- **Inputs:** Canonical `Scenario` JSON or lenient aliased JSON (`rooms`, `timetable`, `minStaff`, `"3.5 lakh"`, `"30%"`, `disruptions`), sanitized and validated strictly with Zod v4 via `normalizeScenarioInput`.
+- **Inputs (JSON, CSV & Live Editor):** Canonical `Scenario` JSON, lenient aliased JSON (`rooms`, `timetable`, `minStaff`, `"3.5 lakh"`, `"30%"`, `disruptions`), **full Format-A multi-record or Format-B flat timetable CSV upload/paste** (with a downloadable `crisis-manager-template.csv` inside the Import tab and `{ csv }` support on `POST /api/solve`), or live edits inside the lazy-loaded **`Edit Scenario` Quick-Form Editor** (editable Budget, Attendees, Operating Costs, Slots, Venues, Events, and Volunteers). All inputs pass linear sanitization and strict Zod v4 validation via `normalizeScenarioInput`.
 - **Outputs (every step):** Schedule assignments (`eventId`, `slotId`/`slotIds`, `venueId`, `volunteerIds`, `status`, `disposition`, `cost`), `totalSpend`, `remainingFunds`, `unassignedVolunteerIds` + `unassignedBySlot`, `impact` deltas, 1:1 `changeLog`, `validation`, and 100-pt `score` (`30 + 20 + 20 + 20 + 10`).
 - **Exports:** One-click Full `SolveResult` JSON, formula-safe Schedule CSV (with financial summary rows), Change Log CSV, and Active Scenario JSON.
 
@@ -84,10 +84,10 @@ npm audit --omit=dev # Production dependency vulnerability scan (0 vulns)
 
 ## UI, Accessibility & Security Posture
 
-- **UI & Accessibility:** Full **Light + Dark mode** (`localStorage` Zod-validated, system preference fallback), skip-to-main link, native `<button type="button">` semantics, `<label htmlFor>` on all controls, `role="progressbar"` trackers, `Escape`-dismissible lazy modals, `aria-live` step announcer, and `ArrowLeft`/`ArrowRight` timeline stepping.
+- **UI & Accessibility:** Full **Light + Dark mode** (`localStorage` Zod-validated, system preference fallback), skip-to-main link, native `<button type="button">` semantics, `<label htmlFor>` on all controls, ARIA `role="tablist"`/`role="tabpanel"` and `role="progressbar"` trackers, `Escape`-dismissible lazy modals, lazy-loaded `ScenarioEditorView`, `aria-live` step announcer, and `ArrowLeft`/`ArrowRight` timeline stepping.
 - **Security Hardening:** 11 HTTP security headers mirrored 1:1 in `vercel.json`, strict CORS origin allowlist (never `*` or `null`), sliding-window IP rate limiter (`429` + `Retry-After`), `1 MB` body & upload caps (`413`), optional `STRICT_AUTH_LOCKDOWN` (`timingSafeEqual` Bearer check), secret-redacting error envelopes (zero stack traces), linear `charCodeAt` XSS/control-char sanitizer, CSV formula neutralization, Web Crypto CSPRNG IDs (zero `Math.random()`), and server-only AI keys validated via Zod at startup.
 
 ---
 
 - **Pre-Built Disclosure:** *None — built completely from scratch during Klymb AI Hackathon 2026 (Dec 18–20, 2026).*
-- **Deployed Branch:** `main` (auto-deployed to `https://crisis-manager-six.vercel.app/`, verified live on `/`, `/api/health`, and `/api/solve`; full audit in [`PROMPTS.md`](PROMPTS.md) and [`docs/reports/09-report.md`](docs/reports/09-report.md)).
+- **Deployed Branch:** `main` (auto-deployed to `https://crisis-manager-six.vercel.app/`, verified live on `/`, `/api/health`, and `/api/solve`; full audit in [`PROMPTS.md`](PROMPTS.md) and [`docs/reports/11-report.md`](docs/reports/11-report.md)).

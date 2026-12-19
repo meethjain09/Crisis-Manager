@@ -80,7 +80,14 @@ export function VolunteersView({ world, snapshot }: VolunteersViewProps) {
                     {idleIds.length} idle / {availableTotal} avail
                   </span>
                 </div>
-                <div className="mt-1 h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div
+                  role="progressbar"
+                  aria-label={`Idle volunteers in ${slot.id}`}
+                  aria-valuemin={0}
+                  aria-valuemax={availableTotal}
+                  aria-valuenow={idleIds.length}
+                  className="mt-1 h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"
+                >
                   <div
                     className="h-full bg-blue-600 dark:bg-blue-500"
                     style={{ width: `${pct}%` }}

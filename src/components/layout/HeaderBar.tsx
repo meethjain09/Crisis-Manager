@@ -11,6 +11,7 @@ interface HeaderBarProps {
   onOpenImportExport?: () => void;
   onOpenAddDisruption?: () => void;
   onOpenApiInfo?: () => void;
+  onOpenEditor?: () => void;
 }
 
 export function HeaderBar({
@@ -22,6 +23,7 @@ export function HeaderBar({
   onOpenImportExport,
   onOpenAddDisruption,
   onOpenApiInfo,
+  onOpenEditor,
 }: HeaderBarProps) {
   const attendeeCount =
     scenario.totalAttendees ??
@@ -74,6 +76,16 @@ export function HeaderBar({
               ))}
             </select>
           </div>
+
+          {onOpenEditor ? (
+            <button
+              type="button"
+              onClick={onOpenEditor}
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700"
+            >
+              Edit Setup
+            </button>
+          ) : null}
 
           {onOpenImportExport ? (
             <button
