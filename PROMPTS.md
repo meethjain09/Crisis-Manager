@@ -133,3 +133,11 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 - **Prompt:** [`docs/prompts/14-decluttered-ui-redesign-and-final-audit.md`](docs/prompts/14-decluttered-ui-redesign-and-final-audit.md) · **Report:** [`docs/reports/14-report.md`](docs/reports/14-report.md)
 - **Tested:** Pulled `bfb800e`, passed all 6 local gates (`typecheck`, `lint` 0 warnings, `test` **95/95 passing** across 19 test files in 2.01s, `check-data`, `build` 879ms with main JS shrunk `146.5 -> 144.6 kB`, `npm audit --omit=dev` 0 vulnerabilities), and verified live Vercel production (`GET /` 200 `X-Frame-Options: DENY`, `GET /api/health` 200, `POST /api/solve` Demo Case 200 `spend=335750 valid=true`).
 - **Revised:** Zero defects found; ready for final Klymb AI Hackathon 2026 submission.
+
+---
+
+## 15 — Server-Only Supabase Cloud Storage Schema & Auth/Sync API Proxy
+- **Goal:** Enable cross-device registered user accounts and scenario plan persistence using Supabase Postgres without exposing client-side keys or adding npm dependencies, while strictly isolating the Demo Workspace to browser `localStorage` only.
+- **Prompt:** [`docs/prompts/15-supabase-cloud-api-and-schema.md`](docs/prompts/15-supabase-cloud-api-and-schema.md) · **Report:** [`docs/reports/15-report.md`](docs/reports/15-report.md)
+- **Tested:** Pulled `8c9fa07` and passed all 6 local gates (`typecheck`, `lint` 0 warnings, `test` **99/99 passing** across 20 test files in 2.49s, `check-data`, `build` 888ms, `npm audit --omit=dev` 0 vulnerabilities). Verified default-deny RLS SQL (`docs/supabase-schema.sql`), HMAC-SHA256 `timingSafeEqual` session tokens blocking `demo-workspace` (`403`), PBKDF2 password verification, LWW merge + tombstones (`limit <= 50`), and graceful `503` when Supabase is unconfigured/unreachable.
+- **Revised:** Zero defects found; Writer also reused existing ASCII `compareIds` to eliminate 15 ICU `localeCompare` calls under 20-worker parallel Vitest load without altering any test threshold or solver output.
