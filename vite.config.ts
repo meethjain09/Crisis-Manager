@@ -4,7 +4,10 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { createBriefingHandler } from './api/ai/briefing';
 import { createParseDisruptionHandler } from './api/ai/parse-disruption';
+import { createSigninHandler } from './api/auth/signin';
+import { createSignupHandler } from './api/auth/signup';
 import { createHealthHandler } from './api/health';
+import { createSyncPlansHandler } from './api/plans/sync';
 import { createSolveHandler } from './api/solve';
 
 function localApiParityPlugin(): Plugin {
@@ -12,6 +15,9 @@ function localApiParityPlugin(): Plugin {
   const solveHandler = createSolveHandler();
   const parseHandler = createParseDisruptionHandler();
   const briefingHandler = createBriefingHandler();
+  const signupHandler = createSignupHandler();
+  const signinHandler = createSigninHandler();
+  const syncPlansHandler = createSyncPlansHandler();
 
   const middleware = (
     req: IncomingMessage,
@@ -33,6 +39,18 @@ function localApiParityPlugin(): Plugin {
     }
     if (pathname === '/api/ai/briefing') {
       void briefingHandler(req, res).catch(next);
+      return;
+    }
+    if (pathname === '/api/auth/signup') {
+      void signupHandler(req, res).catch(next);
+      return;
+    }
+    if (pathname === '/api/auth/signin') {
+      void signinHandler(req, res).catch(next);
+      return;
+    }
+    if (pathname === '/api/plans/sync') {
+      void syncPlansHandler(req, res).catch(next);
       return;
     }
     next();

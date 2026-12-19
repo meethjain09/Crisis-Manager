@@ -9,12 +9,13 @@ import {
   type RepairCandidate,
   type StepContext,
 } from './repairState.js';
+import { compareIds } from './staffing.js';
 import type { Assignment, CostBreakdown, FestEvent, Venue, VenueId } from './types.js';
 
 export function compareEventPriority(a: FestEvent, b: FestEvent): number {
   if (a.priority !== b.priority) return b.priority - a.priority;
   if (a.expectedAttendance !== b.expectedAttendance) return b.expectedAttendance - a.expectedAttendance;
-  return a.id.localeCompare(b.id);
+  return compareIds(a.id, b.id);
 }
 
 export function enforceStepBudgetAndRecover(ctx: StepContext): void {
@@ -39,7 +40,7 @@ export function enforceStepBudgetAndRecover(ctx: StepContext): void {
         if (assign.slotIds.some((sId) => alt.closedSlotIds.includes(sId)) || !isResourceFree(ctx.venueBusy, alt.id, assign.slotIds)) continue;
         const newCost = computeActiveEventCost(event, alt, assign.volunteerIds.length, ctx.world.operatingCosts);
         const savings = assign.cost.total - newCost.total;
-        if (savings > 0 && (!best || savings > best.savings || (savings === best.savings && event.id.localeCompare(best.event.id) < 0))) {
+        if (savings > 0 && (!best || savings > best.savings || (savings === best.savings && compareIds(event.id, best.event.id) < 0))) {
           best = { assign, event, oldVenueId: currVenue.id, newVenue: alt, newCost, savings };
         }
       }
@@ -71,7 +72,7 @@ export function enforceStepBudgetAndRecover(ctx: StepContext): void {
         (ratio === victim.ratio &&
           (event.priority < victim.event.priority ||
             (event.priority === victim.event.priority &&
-              (savings > victim.savings || (savings === victim.savings && event.id.localeCompare(victim.event.id) > 0)))));
+              (savings > victim.savings || (savings === victim.savings && compareIds(event.id, victim.event.id) > 0)))));
       if (worse) victim = { event, ratio, savings };
     }
     if (!victim) break;
@@ -105,7 +106,7 @@ export function enforceStepBudgetAndRecover(ctx: StepContext): void {
         a.venue.capacity - b.venue.capacity ||
         a.cost.total - b.cost.total ||
         a.slot.index - b.slot.index ||
-        a.venue.id.localeCompare(b.venue.id),
+        compareIds(a.venue.id, b.venue.id),
     );
     const chosen = options.at(0);
     if (chosen) {

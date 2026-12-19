@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { parseServerEnv, type ServerEnv } from './_lib/env.js';
+import { isCloudStorageConfigured, parseServerEnv, type ServerEnv } from './_lib/env.js';
 import { sendJson } from './_lib/errors.js';
 import { SlidingWindowRateLimiter } from './_lib/rateLimit.js';
 import { runApiPipeline } from './_lib/security.js';
@@ -37,6 +37,7 @@ export function createHealthHandler(deps: HealthHandlerDeps = {}) {
             gemini: Boolean(env.geminiApiKey),
             nvidiaNim: Boolean(env.nvidiaNimApiKey),
           },
+          cloudStorageConfigured: isCloudStorageConfigured(env),
           requestId,
         });
       },

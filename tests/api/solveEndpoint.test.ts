@@ -55,6 +55,9 @@ function baseEnv(overrides: Partial<ServerEnv> = {}): ServerEnv {
     apiBearerToken: undefined,
     geminiApiKey: undefined,
     nvidiaNimApiKey: undefined,
+    supabaseUrl: undefined,
+    supabaseServiceRoleKey: undefined,
+    sessionSigningSecret: undefined,
     ...overrides,
   };
 }

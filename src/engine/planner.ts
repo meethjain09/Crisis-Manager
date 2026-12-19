@@ -12,7 +12,7 @@ import {
   type DraftEntry,
 } from './plannerBudget.js';
 import { getOccupiedSlots } from './slots.js';
-import { allocateVolunteersForEvent, commitVolunteers, createVolunteerUsage } from './staffing.js';
+import { allocateVolunteersForEvent, commitVolunteers, compareIds, createVolunteerUsage } from './staffing.js';
 import { validateSnapshot } from './validator.js';
 import { computeUnassignedVolunteers, createInitialWorldState, type WorldState } from './worldState.js';
 import type {
@@ -42,7 +42,7 @@ interface CandidatePlacement {
 function compareEventPriority(a: FestEvent, b: FestEvent): number {
   if (a.priority !== b.priority) return b.priority - a.priority;
   if (a.expectedAttendance !== b.expectedAttendance) return b.expectedAttendance - a.expectedAttendance;
-  return a.id.localeCompare(b.id);
+  return compareIds(a.id, b.id);
 }
 
 export function buildInitialPlan(scenario: Scenario): { world: WorldState; snapshot: Snapshot } {
@@ -142,7 +142,7 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
       if (a.venue.capacity !== b.venue.capacity) return a.venue.capacity - b.venue.capacity;
       if (a.cost.total !== b.cost.total) return a.cost.total - b.cost.total;
       if (a.slot.index !== b.slot.index) return a.slot.index - b.slot.index;
-      return a.venue.id.localeCompare(b.venue.id);
+      return compareIds(a.venue.id, b.venue.id);
     });
     const hadBaseline = event.scheduledSlotId !== undefined || event.scheduledVenueId !== undefined;
     const chosen = candidates.at(0);

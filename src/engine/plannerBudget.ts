@@ -1,5 +1,5 @@
 import { computeActiveEventCost, computeCancelledEventCost, computeTotalSpend } from './cost.js';
-import { releaseVolunteers } from './staffing.js';
+import { compareIds, releaseVolunteers } from './staffing.js';
 import type { VolunteerUsage } from './staffing.js';
 import type { Assignment, CostBreakdown, EventId, FestEvent, ReasonCode, SlotId, Venue, VenueId } from './types.js';
 import type { WorldState } from './worldState.js';
@@ -83,7 +83,7 @@ export function enforceInitialBudget(
         if (
           bestSwap === undefined ||
           savings > bestSwap.savings ||
-          (savings === bestSwap.savings && event.id.localeCompare(bestSwap.event.id) < 0)
+          (savings === bestSwap.savings && compareIds(event.id, bestSwap.event.id) < 0)
         ) {
           bestSwap = { entry, event, oldVenueId: currVenue.id, newVenue: altVenue, newCost, savings };
         }
@@ -115,7 +115,7 @@ export function enforceInitialBudget(
         ratio < victim.ratio ||
         (ratio === victim.ratio && event.priority < victim.event.priority) ||
         (ratio === victim.ratio && event.priority === victim.event.priority && savings > victim.savings) ||
-        (ratio === victim.ratio && event.priority === victim.event.priority && savings === victim.savings && event.id.localeCompare(victim.event.id) > 0);
+        (ratio === victim.ratio && event.priority === victim.event.priority && savings === victim.savings && compareIds(event.id, victim.event.id) > 0);
       if (worse) victim = { entry, event, ratio, savings, cancelCost };
     }
     if (!victim) break;

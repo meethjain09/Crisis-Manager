@@ -4,9 +4,11 @@ export type ApiErrorCode =
   | 'BAD_REQUEST'
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
+  | 'CONFLICT'
   | 'METHOD_NOT_ALLOWED'
   | 'PAYLOAD_TOO_LARGE'
   | 'RATE_LIMITED'
+  | 'SERVICE_UNAVAILABLE'
   | 'INTERNAL_ERROR';
 
 const MAX_ERROR_MESSAGE_LENGTH = 240;
@@ -18,7 +20,8 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /sk-[0-9A-Za-z\-_]{8,}/g,
   /ghp_[0-9A-Za-z]{8,}/g,
   /Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi,
-  /\b(?:GEMINI_API_KEY|NVIDIA_NIM_API_KEY|API_BEARER_TOKEN|SECRET|PASSWORD)\s*=\s*[^\s,;]+/gi,
+  /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
+  /\b(?:GEMINI_API_KEY|NVIDIA_NIM_API_KEY|API_BEARER_TOKEN|SUPABASE_SERVICE_ROLE_KEY|SESSION_SIGNING_SECRET|SECRET|PASSWORD)\s*=\s*[^\s,;]+/gi,
 ];
 
 function stripTrailingStackFrame(line: string): string {

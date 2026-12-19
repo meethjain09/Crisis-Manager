@@ -13,6 +13,7 @@ import {
   type StepContext,
 } from './repairState.js';
 import { getOccupiedSlots, isSlotBeforeClock } from './slots.js';
+import { compareIds } from './staffing.js';
 import type { Assignment, FestEvent, ReasonCode, SlotId } from './types.js';
 
 function restoreAssignment(ctx: StepContext, event: FestEvent, prev: Assignment, prevNote: CausalNote | undefined): void {
@@ -46,7 +47,7 @@ function tryOneHopSwap(
 
   const targetVenues = Array.from(ctx.world.venues.values())
     .filter((v) => v.capacity >= event.expectedAttendance && slotIds.every((sId) => !v.closedSlotIds.includes(sId)))
-    .sort((a, b) => a.capacity - b.capacity || a.costPerSlot - b.costPerSlot || a.id.localeCompare(b.id));
+    .sort((a, b) => a.capacity - b.capacity || a.costPerSlot - b.costPerSlot || compareIds(a.id, b.id));
 
   for (const targetVenue of targetVenues) {
     const blockers = new Set<string>();
@@ -71,7 +72,7 @@ function tryOneHopSwap(
           occ.slotIds.every((sId) => !v.closedSlotIds.includes(sId)) &&
           isResourceFree(ctx.venueBusy, v.id, occ.slotIds),
       )
-      .sort((a, b) => a.capacity - b.capacity || a.costPerSlot - b.costPerSlot || a.id.localeCompare(b.id));
+      .sort((a, b) => a.capacity - b.capacity || a.costPerSlot - b.costPerSlot || compareIds(a.id, b.id));
     if (altVenues.length === 0) continue;
 
     const prevOccNote = ctx.causalNotes.get(occEvent.id);
@@ -114,7 +115,7 @@ function tryPriorityBump(
     .filter((a) => !a.locked && a.status !== 'cancelled')
     .map((a) => ({ assignment: a, other: ctx.world.events.get(a.eventId) }))
     .filter((x): x is { assignment: Assignment; other: FestEvent } => x.other !== undefined && x.other.priority < event.priority)
-    .sort((a, b) => a.other.priority - b.other.priority || b.other.id.localeCompare(a.other.id));
+    .sort((a, b) => a.other.priority - b.other.priority || compareIds(b.other.id, a.other.id));
 
   for (const { assignment: otherAssign, other: otherEvent } of bumpCandidates) {
     const prevOtherNote = ctx.causalNotes.get(otherEvent.id);
@@ -135,7 +136,7 @@ function tryPriorityBump(
       if (a.venue.capacity !== b.venue.capacity) return a.venue.capacity - b.venue.capacity;
       if (a.cost.total !== b.cost.total) return a.cost.total - b.cost.total;
       const dist = Math.abs(a.slot.index - prefSlotIndex) - Math.abs(b.slot.index - prefSlotIndex);
-      return dist !== 0 ? dist : a.slot.index - b.slot.index || a.venue.id.localeCompare(b.venue.id);
+      return dist !== 0 ? dist : a.slot.index - b.slot.index || compareIds(a.venue.id, b.venue.id);
     });
     const chosen = placements.at(0);
     if (!chosen) {
@@ -155,7 +156,7 @@ function tryPriorityBump(
         if (cand) reloc.push(cand);
       }
     }
-    reloc.sort((a, b) => a.venue.capacity - b.venue.capacity || a.cost.total - b.cost.total || a.slot.index - b.slot.index || a.venue.id.localeCompare(b.venue.id));
+    reloc.sort((a, b) => a.venue.capacity - b.venue.capacity || a.cost.total - b.cost.total || a.slot.index - b.slot.index || compareIds(a.venue.id, b.venue.id));
     const movedOther = reloc.at(0);
     if (movedOther) {
       bookActiveAssignment(ctx, otherEvent, movedOther, 'scheduled', false, {
@@ -187,7 +188,7 @@ function repairSingleEvent(ctx: StepContext, event: FestEvent): void {
     const r1 = Array.from(ctx.world.venues.values())
       .map((v) => tryCandidateAt(ctx, event, prefSlotId, v.id, prefVols))
       .filter((c): c is RepairCandidate => c !== null)
-      .sort((a, b) => affordableRank(a.cost.total) - affordableRank(b.cost.total) || a.venue.capacity - b.venue.capacity || a.cost.total - b.cost.total || a.venue.id.localeCompare(b.venue.id));
+      .sort((a, b) => affordableRank(a.cost.total) - affordableRank(b.cost.total) || a.venue.capacity - b.venue.capacity || a.cost.total - b.cost.total || compareIds(a.venue.id, b.venue.id));
     const chosen = r1.at(0);
     if (chosen) {
       bookActiveAssignment(ctx, event, chosen, 'scheduled', false, {
@@ -227,7 +228,7 @@ function repairSingleEvent(ctx: StepContext, event: FestEvent): void {
     if (a.venue.capacity !== b.venue.capacity) return a.venue.capacity - b.venue.capacity;
     if (a.cost.total !== b.cost.total) return a.cost.total - b.cost.total;
     const dist = Math.abs(a.slot.index - prefSlotIndex) - Math.abs(b.slot.index - prefSlotIndex);
-    return dist !== 0 ? dist : a.slot.index - b.slot.index || a.venue.id.localeCompare(b.venue.id);
+    return dist !== 0 ? dist : a.slot.index - b.slot.index || compareIds(a.venue.id, b.venue.id);
   });
   const chosenR4 = r4.at(0);
   if (chosenR4) {

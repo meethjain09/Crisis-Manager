@@ -11,7 +11,12 @@ export interface ServerEnv {
   apiBearerToken: string | undefined;
   geminiApiKey: string | undefined;
   nvidiaNimApiKey: string | undefined;
+  supabaseUrl: string | undefined;
+  supabaseServiceRoleKey: string | undefined;
+  sessionSigningSecret: string | undefined;
 }
+
+const MIN_SESSION_SECRET_LENGTH = 16;
 
 const DEFAULT_PORT = 3000;
 const DEFAULT_RATE_LIMIT_MAX = 60;
@@ -49,6 +54,45 @@ const optionalSecretSchema = z
     if (trimmed.length === 0 || isPlaceholderSecret(trimmed)) return undefined;
     return trimmed;
   });
+
+const optionalSupabaseUrlSchema = z
+  .string()
+  .optional()
+  .transform((raw, ctx) => {
+    if (raw === undefined) return undefined;
+    const trimmed = raw.trim();
+    if (trimmed.length === 0 || isPlaceholderSecret(trimmed)) return undefined;
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'SUPABASE_URL must be a valid HTTPS URL' });
+      return z.NEVER;
+    }
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.username !== '' ||
+      parsed.password !== '' ||
+      parsed.search !== '' ||
+      parsed.hash !== ''
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'SUPABASE_URL must be a bare https:// origin without credentials, query, or hash',
+      });
+      return z.NEVER;
+    }
+    return parsed.origin;
+  });
+
+const optionalSessionSecretSchema = optionalSecretSchema.superRefine((val, ctx) => {
+  if (val !== undefined && val.length < MIN_SESSION_SECRET_LENGTH) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `SESSION_SIGNING_SECRET must be at least ${MIN_SESSION_SECRET_LENGTH} characters`,
+    });
+  }
+});
 
 function parseBoundedInt(
   raw: string | undefined,
@@ -140,7 +184,14 @@ const serverEnvSchema = z.object({
   apiBearerToken: optionalSecretSchema,
   geminiApiKey: optionalSecretSchema,
   nvidiaNimApiKey: optionalSecretSchema,
+  supabaseUrl: optionalSupabaseUrlSchema,
+  supabaseServiceRoleKey: optionalSecretSchema,
+  sessionSigningSecret: optionalSessionSecretSchema,
 });
+
+export function isCloudStorageConfigured(env: ServerEnv): boolean {
+  return Boolean(env.supabaseUrl && env.supabaseServiceRoleKey && env.sessionSigningSecret);
+}
 
 export function parseServerEnv(
   rawEnv: Record<string, string | undefined> = process.env,
@@ -175,6 +226,9 @@ export function parseServerEnv(
     apiBearerToken: readEnv(rawEnv, 'API_BEARER_TOKEN'),
     geminiApiKey: readEnv(rawEnv, 'GEMINI_API_KEY'),
     nvidiaNimApiKey: readEnv(rawEnv, 'NVIDIA_NIM_API_KEY'),
+    supabaseUrl: readEnv(rawEnv, 'SUPABASE_URL'),
+    supabaseServiceRoleKey: readEnv(rawEnv, 'SUPABASE_SERVICE_ROLE_KEY'),
+    sessionSigningSecret: readEnv(rawEnv, 'SESSION_SIGNING_SECRET'),
   });
   if (!parsed.success) {
     const details = parsed.error.issues
