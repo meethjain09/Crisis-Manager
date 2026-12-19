@@ -122,6 +122,14 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 
 ## 13 — Multi-User PBKDF2 Login System, Per-User Scenario Workspaces & `+ New Plan` Wizard
 - **Goal:** Add secure multi-user Sign-Up / Sign-In (`PBKDF2-HMAC-SHA256`, 100k iterations, 16B CSPRNG salt, constant-time compare, zero wrong-password bypass) plus a 1-click Demo Workspace for evaluators, per-user isolated multi-scenario storage (`College Tech Fest`, `Cultural Event`, etc.), and a `+ New Plan` creation wizard pre-filled with safe defaults.
-- **Prompt:** [`docs/prompts/13-multiuser-auth-and-scenario-workspaces.md`](docs/prompts/13-multiuser-auth-and-scenario-workspaces.md)
+- **Prompt:** [`docs/prompts/13-multiuser-auth-and-scenario-workspaces.md`](docs/prompts/13-multiuser-auth-and-scenario-workspaces.md) · **Report:** [`docs/reports/13-report.md`](docs/reports/13-report.md)
+- **Tested:** Pulled `28f0118` and passed all 6 local gates (`typecheck`, `lint` 0 warnings, `test` **94/94 passing** across 19 test files in 2.06s, `check-data`, `build` 849ms with lazy `CreatePlanModal` 6.2 kB, `npm audit --omit=dev` 0 vulnerabilities). Verified unique-salt PBKDF2 hashing, wrong-password rejection, duplicate-email rejection, strict per-user plan isolation, and `+ New Plan` wizard creation.
+- **Revised:** Zero defects found; every file strictly under 300 lines.
+
+---
+
+## 14 — Calm, Decluttered Light + Dark UI Redesign & Final Audit
+- **Goal:** Remove visual clutter and cramped 8/4 permanent split rail: sleek single-row header, compact step bar, 3 clean summary cards (Budget, Events, Status), full-width workspace tabs (`Schedule`, `Venue Grid`, `Changes`, `Volunteers`, `Edit Setup`) with expandable event row details, and synced `README.md`.
+- **Prompt:** [`docs/prompts/14-decluttered-ui-redesign-and-final-audit.md`](docs/prompts/14-decluttered-ui-redesign-and-final-audit.md)
 - **Tested:** _pending Writer execution_
 - **Revised:** _pending Orchestrator review_
