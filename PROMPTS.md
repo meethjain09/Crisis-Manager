@@ -64,6 +64,13 @@ Each entry below documents: **Goal -> Prompt Specification -> What We Audited / 
 ---
 
 ## 06 — Simple Light + Dark Operational UI Workspace
-- **Prompt:** [`docs/prompts/06-ui-light-dark-workspace.md`](docs/prompts/06-ui-light-dark-workspace.md)
+- **Prompt:** [`docs/prompts/06-ui-light-dark-workspace.md`](docs/prompts/06-ui-light-dark-workspace.md) · **Report:** [`docs/reports/06-report.md`](docs/reports/06-report.md)
+- **Tested:** Pulled `fac7eef` and ran all 6 local gates (`typecheck`, `lint` 0 warnings, `test` 64/64 passing, `check-data`, `build` 1.23s, `npm audit --omit=dev` 0 vulnerabilities). Verified skip-link, Light/Dark class toggle with Zod-validated `localStorage`, keyboard `←`/`→` stepping, 5 KPI cards, Schedule Table with inline diffs, Venue×Slot Grid, Volunteers View, Audit Rail, and `ValidationModal`.
+- **Revised:** Zero defects found; planned `manualChunks` vendor splitting and `custom` preset option label for Prompt 07.
+
+---
+
+## 07 — JSON/CSV Import & Formula-Safe Export, Live Disruption Injector, API Drawer & UI/Theme Tests
+- **Prompt:** [`docs/prompts/07-import-export-and-disruption-modal.md`](docs/prompts/07-import-export-and-disruption-modal.md)
 - **Tested:** _pending Writer execution_
 - **Revised:** _pending Orchestrator review_
