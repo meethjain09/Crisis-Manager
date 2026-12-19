@@ -26,7 +26,7 @@ flowchart LR
   UI -->|"Optional NL parse / briefing"| AIAPI["/api/ai/* (Server-Only)"]
   CLIENT["External Judge / curl"] -->|"POST /api/solve (JSON or CSV)"| API["/api/solve (Hardened Pipeline)"]
   API --> NORM["normalizeScenarioInput (JSON/CSV + Zod)"] --> ENG
-  ENG --> VAL["19-Rule Validator + 100-Pt Scorer"]
+  ENG --> VAL["19-Rule Hard-Constraint Validator"]
   AIAPI --> NIM["NVIDIA NIM (Primary)"]
   NIM -.->|"failover"| GEM["Gemini 2.5 Flash (Fallback)"]
   GEM -.->|"failover"| LOCAL["Offline Local Parser"]
@@ -38,18 +38,18 @@ flowchart LR
 
 Run `npm run check-data` to reproduce these exact numbers locally:
 
-| Sample Scenario | Step 0 Baseline | Disruptions Applied | Final Step Result | Score | Violations |
-| :--- | :--- | :--- | :--- | :---: | :---: |
-| [`samples/default-scenario.json`](samples/default-scenario.json) | 30/30 active · `₹4,80,300` (rem `₹19,700`) | `U1` speaker cancel, `U2` close `V04` & `V07`, `U3` `-30%` budget (`₹3,50,000`) | 23 active / 7 cancelled · `₹3,35,900` (rem `₹14,100`) | `99 → 91/100` | `0` |
-| [`samples/demo-case.json`](samples/demo-case.json) | 6/6 active · `₹4,63,250` (rem `₹36,750`) | `U1` `-30%` budget (`₹3,50,000`), `U2` close `V_300` (`V_120` vs `V_220`) | `WS200 → V_220` (never `V_120`) · `₹3,35,750` (rem `₹14,250`) | `97 → 97/100` | `0` |
-| [`samples/cascade-recovery.json`](samples/cascade-recovery.json) | 5/5 active · `₹2,84,750` (rem `₹15,250`) | `U1` 1-hop swap (`C3: V_220→V_120`, `C2: V_300→V_220`), `U2` `-₹80k`, `U3` `+₹85k` | 5/5 active (`C5` reinstated) · `₹2,78,250` (rem `₹26,750`) | `97 → 97/100` | `0` |
+| Sample Scenario | Step 0 Baseline | Disruptions Applied | Final Step Result | Violations |
+| :--- | :--- | :--- | :--- | :---: |
+| [`samples/default-scenario.json`](samples/default-scenario.json) | 30/30 active · `₹4,80,300` (rem `₹19,700`) | `U1` speaker cancel, `U2` close `V04` & `V07`, `U3` `-30%` budget (`₹3,50,000`) | 23 active / 7 cancelled · `₹3,35,900` (rem `₹14,100`) | `0` |
+| [`samples/demo-case.json`](samples/demo-case.json) | 6/6 active · `₹4,63,250` (rem `₹36,750`) | `U1` `-30%` budget (`₹3,50,000`), `U2` close `V_300` (`V_120` vs `V_220`) | `WS200 → V_220` (never `V_120`) · `₹3,35,750` (rem `₹14,250`) | `0` |
+| [`samples/cascade-recovery.json`](samples/cascade-recovery.json) | 5/5 active · `₹2,84,750` (rem `₹15,250`) | `U1` 1-hop swap (`C3: V_220→V_120`, `C2: V_300→V_220`), `U2` `-₹80k`, `U3` `+₹85k` | 5/5 active (`C5` reinstated) · `₹2,78,250` (rem `₹26,750`) | `0` |
 
 ---
 
 ## Inputs, Outputs & Live REST API
 
-- **Inputs (JSON, CSV & Live Editor):** Canonical `Scenario` JSON, lenient aliased JSON (`rooms`, `timetable`, `minStaff`, `"3.5 lakh"`, `"30%"`, `disruptions`), **full Format-A multi-record or Format-B flat timetable CSV upload/paste** (with a downloadable `crisis-manager-template.csv` inside the Import tab and `{ csv }` support on `POST /api/solve`), or live edits inside the lazy-loaded **`Edit Scenario` Quick-Form Editor** (editable Budget, Attendees, Operating Costs, Slots, Venues, Events, and Volunteers). All inputs pass linear sanitization and strict Zod v4 validation via `normalizeScenarioInput`.
-- **Outputs (every step):** Schedule assignments (`eventId`, `slotId`/`slotIds`, `venueId`, `volunteerIds`, `status`, `disposition`, `cost`), `totalSpend`, `remainingFunds`, `unassignedVolunteerIds` + `unassignedBySlot`, `impact` deltas, 1:1 `changeLog`, `validation`, and 100-pt `score` (`30 + 20 + 20 + 20 + 10`).
+- **Inputs (JSON, CSV & Live Editor):** Canonical `Scenario` JSON, lenient aliased JSON (`rooms`, `timetable`, `minStaff`, `"3.5 lakh"`, `"30%"`, `disruptions`), **full Format-A multi-record or Format-B flat timetable CSV upload/paste** (with a downloadable `crisis-manager-template.csv`, user-editable CSV fallback defaults, and `{ csv }` support on `POST /api/solve`), or live edits inside the lazy-loaded **`Edit Setup` Quick-Form Editor** (editable Budget, Attendees, Operating Costs, Slots, Venues, Events, and Volunteers). All inputs pass linear sanitization and strict Zod v4 validation via `normalizeScenarioInput`.
+- **Outputs (every step):** Schedule assignments (`eventId`, `slotId`/`slotIds`, `venueId`, `volunteerIds`, `status`, `disposition`, `cost`), `totalSpend`, `remainingFunds`, `unassignedVolunteerIds` + `unassignedBySlot`, `impact` deltas, 1:1 `changeLog`, and independent `validation` (`valid` + `violations`).
 - **Exports:** One-click Full `SolveResult` JSON, formula-safe Schedule CSV (with financial summary rows), Change Log CSV, and Active Scenario JSON.
 
 ```bash
@@ -84,10 +84,11 @@ npm audit --omit=dev # Production dependency vulnerability scan (0 vulns)
 
 ## UI, Accessibility & Security Posture
 
-- **UI & Accessibility:** Full **Light + Dark mode** (`localStorage` Zod-validated, system preference fallback), skip-to-main link, native `<button type="button">` semantics, `<label htmlFor>` on all controls, ARIA `role="tablist"`/`role="tabpanel"` and `role="progressbar"` trackers, `Escape`-dismissible lazy modals, lazy-loaded `ScenarioEditorView`, `aria-live` step announcer, and `ArrowLeft`/`ArrowRight` timeline stepping.
+- **Multi-User Auth & Workspaces:** Client-side **PBKDF2-HMAC-SHA256** Sign-Up / Sign-In (`100,000` iterations, random 16-byte CSPRNG salt, constant-time XOR verification, zero wrong-password bypass) plus a **1-click Demo Workspace**. Each user owns isolated multi-scenario plans with a **`+ New Plan` creation wizard** (duplicate/delete supported, last plan protected). Account and plan persistence currently uses Zod-validated browser storage (`localStorage`), with optional cloud sync as a clean future extension.
+- **UI & Accessibility:** Calm, full-width **Light + Dark mode** layout (`localStorage` Zod-validated, system preference fallback) with a single-row header, compact timeline stepper, 3-card summary strip, 5 full-width tabs (`Schedule`, `Venue Grid`, `Changes`, `Volunteers`, `Edit Setup`), expandable event detail rows, skip-to-main link, native `<button type="button">` semantics, `<label htmlFor>` on all controls, ARIA `role="tablist"`/`role="tabpanel"` and `role="progressbar"` trackers, `Escape`-dismissible lazy modals, lazy-loaded `ScenarioEditorView`/`CreatePlanModal`, `aria-live` step announcer, and `ArrowLeft`/`ArrowRight` timeline stepping.
 - **Security Hardening:** 11 HTTP security headers mirrored 1:1 in `vercel.json`, strict CORS origin allowlist (never `*` or `null`), sliding-window IP rate limiter (`429` + `Retry-After`), `1 MB` body & upload caps (`413`), optional `STRICT_AUTH_LOCKDOWN` (`timingSafeEqual` Bearer check), secret-redacting error envelopes (zero stack traces), linear `charCodeAt` XSS/control-char sanitizer, CSV formula neutralization, Web Crypto CSPRNG IDs (zero `Math.random()`), and server-only AI keys validated via Zod at startup.
 
 ---
 
 - **Pre-Built Disclosure:** *None — built completely from scratch during Klymb AI Hackathon 2026 (Dec 18–20, 2026).*
-- **Deployed Branch:** `main` (auto-deployed to `https://crisis-manager-six.vercel.app/`, verified live on `/`, `/api/health`, and `/api/solve`; full audit in [`PROMPTS.md`](PROMPTS.md) and [`docs/reports/11-report.md`](docs/reports/11-report.md)).
+- **Deployed Branch:** `main` (auto-deployed to `https://crisis-manager-six.vercel.app/`, verified live on `/`, `/api/health`, and `/api/solve`; full audit in [`PROMPTS.md`](PROMPTS.md) and [`docs/reports/14-report.md`](docs/reports/14-report.md)).

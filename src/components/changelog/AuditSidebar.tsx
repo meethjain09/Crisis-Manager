@@ -48,22 +48,30 @@ export function AuditSidebar({
   }, [scope, activeSnapshot, allLogs]);
 
   return (
-    <aside
+    <section
       aria-label="Audit and change log"
-      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col max-h-[760px]"
+      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs"
     >
-      <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-50">Audit Rail</h2>
-          <div className="flex items-center gap-1">
+      <div className="p-5 border-b border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+              Change Log
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              {activeSnapshot.updateSummary}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               aria-pressed={scope === 'step'}
               onClick={() => setScope('step')}
               className={
                 scope === 'step'
-                  ? 'rounded-md bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 px-2 py-1 text-[11px] font-semibold'
-                  : 'rounded-md border border-slate-300 dark:border-slate-700 px-2 py-1 text-[11px] font-medium text-slate-700 dark:text-slate-200'
+                  ? 'rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 px-3 py-1.5 text-xs font-semibold'
+                  : 'rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
               }
             >
               This Step ({activeSnapshot.changeLog.length})
@@ -74,53 +82,49 @@ export function AuditSidebar({
               onClick={() => setScope('all')}
               className={
                 scope === 'all'
-                  ? 'rounded-md bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 px-2 py-1 text-[11px] font-semibold'
-                  : 'rounded-md border border-slate-300 dark:border-slate-700 px-2 py-1 text-[11px] font-medium text-slate-700 dark:text-slate-200'
+                  ? 'rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 px-3 py-1.5 text-xs font-semibold'
+                  : 'rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
               }
             >
               All Steps ({allLogs.length})
             </button>
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-2.5 text-xs space-y-1">
-          <div className="flex items-start justify-between gap-2">
-            <div className="font-semibold text-slate-900 dark:text-slate-100">
-              {activeSnapshot.updateSummary}
-            </div>
             <button
               type="button"
               disabled={briefingLoading}
               onClick={() => {
                 void handleBriefing();
               }}
-              className="shrink-0 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+              className="rounded-lg border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 px-3 py-1.5 text-xs font-semibold text-blue-900 dark:text-blue-200 hover:bg-blue-100 dark:hover:bg-blue-900/50 disabled:opacity-50"
             >
-              {briefingLoading ? '...' : 'Briefing'}
+              {briefingLoading ? 'Summarizing...' : 'Briefing'}
             </button>
           </div>
-          <div className="text-[11px] text-slate-700 dark:text-slate-300">
-            Budget: {formatInr(activeSnapshot.impact.budgetBefore)} →{' '}
-            <span className="font-semibold">{formatInr(activeSnapshot.impact.budgetAfter)}</span>
-          </div>
-          <div className="text-[11px] text-slate-600 dark:text-slate-400">
-            Overhead: {formatInr(activeSnapshot.fixedOverhead)} · Locked Spend:{' '}
-            {formatInr(activeSnapshot.lockedSpend)}
-          </div>
-          {briefing && briefing.step === activeSnapshot.step ? (
-            <div className="mt-1.5 rounded-md border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/40 p-2 text-[11px] text-slate-900 dark:text-slate-100">
-              <div className="mb-0.5 text-[10px] font-semibold text-blue-900 dark:text-blue-300">
-                {formatProviderLabel(briefing.provider)}
-              </div>
-              <p className="leading-snug">{briefing.text}</p>
-            </div>
-          ) : null}
         </div>
+
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+          <span>
+            Budget: {formatInr(activeSnapshot.impact.budgetBefore)} →{' '}
+            <strong className="text-slate-900 dark:text-slate-100">
+              {formatInr(activeSnapshot.impact.budgetAfter)}
+            </strong>
+          </span>
+          <span>Overhead: {formatInr(activeSnapshot.fixedOverhead)}</span>
+          <span>Locked Spend: {formatInr(activeSnapshot.lockedSpend)}</span>
+        </div>
+
+        {briefing && briefing.step === activeSnapshot.step ? (
+          <div className="rounded-lg border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/40 p-3.5 text-xs text-slate-900 dark:text-slate-100 space-y-1">
+            <div className="text-[11px] font-semibold text-blue-900 dark:text-blue-300">
+              {formatProviderLabel(briefing.provider)}
+            </div>
+            <p className="leading-relaxed">{briefing.text}</p>
+          </div>
+        ) : null}
       </div>
 
-      <div className="p-3 overflow-y-auto space-y-2 flex-1">
+      <div className="p-5 space-y-3">
         {visibleEntries.length === 0 ? (
-          <p className="text-xs text-slate-600 dark:text-slate-400 py-4 text-center">
+          <p className="text-sm text-slate-600 dark:text-slate-400 py-8 text-center">
             No schedule changes were required on this step.
           </p>
         ) : (
@@ -129,41 +133,42 @@ export function AuditSidebar({
             return (
               <div
                 key={`${step}-${entry.eventId}-${idx}`}
-                className={`rounded-lg border p-2.5 text-xs transition-colors ${
+                className={`rounded-xl border p-4 text-xs transition-colors space-y-1.5 ${
                   highlighted
-                    ? 'border-blue-500 ring-2 ring-blue-500/40 bg-blue-50/50 dark:bg-blue-950/30'
-                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+                    ? 'border-blue-500 ring-2 ring-blue-500/30 bg-blue-50/50 dark:bg-blue-950/30'
+                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900'
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onSelectEvent(entry.eventId)}
-                    className="font-mono font-bold text-[11px] text-blue-700 dark:text-blue-400 hover:underline"
-                  >
-                    {entry.eventId}
-                  </button>
-                  <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onSelectEvent(entry.eventId)}
+                      className="font-mono font-bold text-xs text-blue-700 dark:text-blue-400 hover:underline"
+                    >
+                      {entry.eventId}
+                    </button>
+                    <span className="font-mono text-xs text-slate-700 dark:text-slate-300">
+                      {formatPlacement(entry.from)} → {formatPlacement(entry.to)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
                     {scope === 'all' ? (
-                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                        S{step}
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        Step {step}
                       </span>
                     ) : null}
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      {entry.reasonCode}
+                    </span>
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${getActionBadgeClass(entry.action)}`}
+                      className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase ${getActionBadgeClass(entry.action)}`}
                     >
                       {entry.action.split('_').join(' ')}
                     </span>
                   </div>
                 </div>
-
-                <div className="mt-1 font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                  {formatPlacement(entry.from)} → {formatPlacement(entry.to)}
-                </div>
-                <div className="mt-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                  {entry.reasonCode}
-                </div>
-                <p className="mt-1 text-[11px] text-slate-800 dark:text-slate-200 leading-snug">
+                <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
                   {entry.reason}
                 </p>
               </div>
@@ -171,6 +176,6 @@ export function AuditSidebar({
           })
         )}
       </div>
-    </aside>
+    </section>
   );
 }

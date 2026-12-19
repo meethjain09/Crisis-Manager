@@ -19,9 +19,9 @@ function renderDemoApp(): void {
 }
 
 describe('Interactive Scenario Editor & CSV Import UI', () => {
-  it('1. edits budget and total attendees live inside lazy Edit Scenario tab', async () => {
+  it('1. edits budget and total attendees live inside lazy Edit Setup tab', async () => {
     renderDemoApp();
-    const editTab = screen.getByRole('tab', { name: 'Edit Scenario' });
+    const editTab = screen.getByRole('tab', { name: 'Edit Setup' });
     expect(editTab.getAttribute('aria-controls')).toBe('panel-editor');
 
     fireEvent.click(editTab);
@@ -42,7 +42,7 @@ describe('Interactive Scenario Editor & CSV Import UI', () => {
 
   it('2. adds a new venue live and keeps schedule VALID', async () => {
     renderDemoApp();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Setup' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Edit Setup' }));
 
     const venuesTab = await screen.findByRole('tab', { name: /^Venues \(10\)$/i });
     fireEvent.click(venuesTab);
@@ -55,7 +55,7 @@ describe('Interactive Scenario Editor & CSV Import UI', () => {
 
   it('3. adds a new event live and keeps schedule VALID', async () => {
     renderDemoApp();
-    fireEvent.click(screen.getByRole('tab', { name: 'Edit Scenario' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Edit Setup' }));
 
     const eventsTab = await screen.findByRole('tab', { name: /^Events \(30\)$/i });
     fireEvent.click(eventsTab);
@@ -77,5 +77,18 @@ describe('Interactive Scenario Editor & CSV Import UI', () => {
     const text = document.body.textContent ?? '';
     expect(text).toContain('CSV Demo Festival');
     expect(text).toContain('VALID ✓');
+  });
+
+  it('5. expands a schedule row to reveal cost/staff details and jumps to Changes tab', () => {
+    renderDemoApp();
+    const rowBtn = screen.getByRole('button', { name: /E01/i });
+    expect(rowBtn.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(rowBtn);
+    expect(rowBtn.getAttribute('aria-expanded')).toBe('true');
+    expect(document.body.textContent ?? '').toContain('Cost Breakdown');
+    expect(document.body.textContent ?? '').toContain('Assigned Volunteers');
+
+    fireEvent.click(screen.getByRole('button', { name: 'View full history' }));
+    expect(screen.getByRole('tab', { name: /^Changes \(/i }).getAttribute('aria-selected')).toBe('true');
   });
 });

@@ -74,6 +74,7 @@ describe('App requirements, accessibility, and Light/Dark theme', () => {
     expect(text).toContain('₹3,35,750');
     expect(text).toContain('₹14,250');
 
+    fireEvent.click(screen.getByRole('tab', { name: /^Changes \(/i }));
     const allStepsBtn = screen.getByRole('button', { name: /All Steps/i });
     fireEvent.click(allStepsBtn);
     expect(document.body.textContent ?? '').toContain('V_120');
@@ -104,9 +105,10 @@ describe('App requirements, accessibility, and Light/Dark theme', () => {
     const applyBtn = screen.getByRole('button', { name: 'Apply Disruption' });
     fireEvent.click(applyBtn);
 
-    const text = document.body.textContent ?? '';
-    expect(text).toContain('Step 4 / 4');
-    expect(text).toContain('VALID ✓');
+    const progress = screen.getByRole('progressbar', { name: 'Timeline step progress' });
+    expect(progress.getAttribute('aria-valuenow')).toBe('4');
+    expect(progress.getAttribute('aria-valuemax')).toBe('4');
+    expect(document.body.textContent ?? '').toContain('VALID ✓');
   });
 
   it('6. opens lazy + New Plan wizard and creates a new valid festival plan', async () => {
