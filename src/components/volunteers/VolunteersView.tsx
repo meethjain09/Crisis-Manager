@@ -64,9 +64,19 @@ export function VolunteersView({ world, snapshot }: VolunteersViewProps) {
           {world.slots.map((slot) => {
             const idleIds =
               (Reflect.get(snapshot.unassignedBySlot, slot.id) as string[] | undefined) ?? [];
-            const availableTotal = Array.from(world.volunteers.values()).filter((v) =>
-              v.availableSlotIds.includes(slot.id),
+            const onShiftVols = volunteerStats.filter(({ vol }) =>
+              vol.availableSlotIds.includes(slot.id),
+            );
+            const atCapCount = onShiftVols.filter(
+              ({ vol, assignedSlots }) =>
+                !idleIds.includes(vol.id) &&
+                vol.maxSlots !== undefined &&
+                assignedSlots >= vol.maxSlots &&
+                !snapshot.assignments.some(
+                  (a) => a.status !== 'cancelled' && a.slotIds.includes(slot.id) && a.volunteerIds.includes(vol.id),
+                ),
             ).length;
+            const availableTotal = onShiftVols.length;
             const pct = availableTotal > 0 ? Math.round((idleIds.length / availableTotal) * 100) : 0;
 
             return (
@@ -74,10 +84,10 @@ export function VolunteersView({ world, snapshot }: VolunteersViewProps) {
                 key={slot.id}
                 className="rounded-lg border border-slate-200 dark:border-slate-800 p-2.5 text-xs"
               >
-                <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
+                <div className="flex flex-wrap items-center justify-between gap-1 font-semibold text-slate-800 dark:text-slate-200">
                   <span className="font-mono">{slot.id}</span>
                   <span>
-                    {idleIds.length} idle / {availableTotal} avail
+                    {idleIds.length} eligible idle / {availableTotal} on-shift{atCapCount > 0 ? ` (${atCapCount} at shift cap)` : ''}
                   </span>
                 </div>
                 <div

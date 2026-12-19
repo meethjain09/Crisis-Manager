@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useModalFocusTrap } from '../../lib/useModalFocusTrap';
 import type { Snapshot, ViolationCode } from '../../engine';
 
 interface ValidationModalProps {
@@ -22,16 +22,7 @@ const CONSTRAINT_CHECKS: readonly ConstraintCheck[] = [
 ];
 
 export function ValidationModal({ open, snapshot, onClose }: ValidationModalProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const dialogRef = useModalFocusTrap(open, onClose);
 
   if (!open) return null;
 
@@ -40,6 +31,8 @@ export function ValidationModal({ open, snapshot, onClose }: ValidationModalProp
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="validation-modal-title"

@@ -14,3 +14,11 @@ export * from './repairState.js';
 export * from './repair.js';
 export * from './updates.js';
 export { parseCsvToRawScenario, generateSampleScenarioCsvTemplate } from './csvImport.js';
+export {
+  CrisisContextSchema,
+  sanitizeUpdateStrings,
+  parseDisruptionWithDiagnostics,
+  parseDisruptionLocally,
+  type CrisisContext,
+  type ParseDiagnosticsResult,
+} from './localCrisisParser.js';

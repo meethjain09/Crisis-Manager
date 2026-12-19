@@ -98,6 +98,8 @@ export function runCrossSlotRelocationForBudget(state: BudgetState): void {
         if (!slotIds || isEventBlockedAt(state, event, slotIds)) continue;
         const freeVenue = fitVenues.find((v) => !(slot.id === assign.slotId && v.id === assign.venueId) && !slotIds.some((sId) => v.closedSlotIds.includes(sId)) && isResourceFree(state.venueBusy, v.id, slotIds, world.slotOverlaps));
         if (!freeVenue) continue;
+        const maxPossibleSavings = assign.cost.total - (minBaseStaff + Math.round(freeVenue.costPerSlot * event.durationSlots));
+        if (maxPossibleSavings <= 0 || (best !== undefined && (maxPossibleSavings < best.savings || (maxPossibleSavings === best.savings && event.priority > best.event.priority)))) continue;
         const volunteerIds = allocateVolunteersForEvent(world, event, slotIds, state.volUsage, assign.volunteerIds);
         if (!volunteerIds) continue;
         const cost = computeActiveEventCost(event, freeVenue, volunteerIds.length, world.operatingCosts);
@@ -161,6 +163,10 @@ function findBestPlacement(state: BudgetState, event: FestEvent, maxCost: number
     }
     const candidates = cheapestFirst ? (firstFree ? [firstFree] : []) : (openVenues ?? []);
     if (candidates.length === 0) continue;
+    if (cheapestFirst && best !== undefined && firstFree !== undefined) {
+      const minCandCost = minBaseStaff + Math.round(firstFree.costPerSlot * event.durationSlots);
+      if (minCandCost > best.cost.total || (minCandCost === best.cost.total && firstFree.capacity > best.venue.capacity)) continue;
+    }
     const volunteerIds = allocateVolunteersForEvent(world, event, slotIds, state.volUsage);
     if (!volunteerIds) continue;
     for (const venue of candidates) {
@@ -247,6 +253,7 @@ export function runOneForTwoExchange(state: BudgetState, comparePriority: (a: Fe
             const c2 = !v2Conflict ? v2.cand : findBestPlacement(state, v2.ev, maxHeadroom - v1.net + v2.cancelCost, true, futureSlots, venuesByCost);
             if (c2) {
               state.cancel(dropEv, 'OVER_BUDGET', `Cancelled priority-${dropEv.priority} event saving ${formatInr(dropAssign.cost.total - dropCancel)} to fund ${v1.ev.id} and ${v2.ev.id}`);
+              state.unbook(v1.ev);
               state.bookActive(v1.ev, v1.cand, addReason, `Scheduled ${v1.ev.id} at ${v1.cand.slot.id} in ${v1.cand.venue.id} (${formatInr(v1.cand.cost.total)}) via 1-for-2 exchange replacing ${dropEv.id}`);
               state.bookActive(v2.ev, c2, addReason, `Scheduled ${v2.ev.id} at ${c2.slot.id} in ${c2.venue.id} (${formatInr(c2.cost.total)}) via 1-for-2 exchange replacing ${dropEv.id}`);
               improved = true;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useMemo, useState, type ChangeEvent } from 'react';
 import {
   DEFAULT_CSV_IMPORT_DEFAULTS,
   normalizeScenarioInput,
@@ -12,6 +12,7 @@ import {
 import {
   downloadTextFile, exportChangeLogToCsv, exportScheduleToCsv, exportSolveResultToJson,
 } from '../../lib/csv';
+import { useModalFocusTrap } from '../../lib/useModalFocusTrap';
 import { ImportTabPanel, type ImportPreview } from './ImportTabPanel';
 
 interface ImportExportModalProps {
@@ -44,14 +45,7 @@ export function ImportExportModal({
   const [exportedNote, setExportedNote] = useState<string | null>(null);
   const [csvDefaults, setCsvDefaults] = useState<CsvImportDefaults>({ ...DEFAULT_CSV_IMPORT_DEFAULTS });
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const dialogRef = useModalFocusTrap(open, onClose);
 
   const preview = useMemo<ImportPreview | null>(() => {
     if (pastedText.trim().length === 0) return null;
@@ -121,6 +115,8 @@ export function ImportExportModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="import-export-modal-title"

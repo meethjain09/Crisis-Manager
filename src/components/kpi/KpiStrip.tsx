@@ -20,9 +20,11 @@ export function KpiStrip({ snapshot, onJumpToVolunteers, onOpenValidation }: Kpi
       : 'bg-emerald-600';
 
   const totalCount = snapshot.assignments.length;
+  const completedCount = snapshot.assignments.filter((a) => a.status === 'completed').length;
+  const inProgressCount = snapshot.assignments.filter((a) => a.status === 'in_progress').length;
+  const scheduledCount = snapshot.assignments.filter((a) => a.status === 'scheduled').length;
   const cancelledCount = snapshot.assignments.filter((a) => a.status === 'cancelled').length;
   const activeCount = totalCount - cancelledCount;
-  const completedCount = snapshot.assignments.filter((a) => a.status === 'completed').length;
   const { impact, validation } = snapshot;
   const violationCount = validation.violations.length;
 
@@ -66,7 +68,7 @@ export function KpiStrip({ snapshot, onJumpToVolunteers, onOpenValidation }: Kpi
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
           <span>
-            {completedCount} locked · {cancelledCount} cancelled · {snapshot.unassignedVolunteerIds.length} idle volunteers
+            {completedCount} completed · {inProgressCount > 0 ? `${inProgressCount} running · ` : ''}{scheduledCount} scheduled · {cancelledCount} cancelled
           </span>
           <button
             type="button"
@@ -105,7 +107,7 @@ export function KpiStrip({ snapshot, onJumpToVolunteers, onOpenValidation }: Kpi
           {violationCount} violation{violationCount === 1 ? '' : 's'}
         </div>
         <div className="text-xs text-slate-600 dark:text-slate-400">
-          {impact.eventsMoved} moved · {impact.eventsCancelledNow} cut
+          {impact.eventsMoved} moved · {impact.eventsCancelledNow} cut{impact.eventsReinstated > 0 ? ` · ${impact.eventsReinstated} reinstated` : ''}
         </div>
       </button>
     </section>

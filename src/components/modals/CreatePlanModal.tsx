@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { DEFAULT_CSV_IMPORT_DEFAULTS } from '../../engine';
+import { useModalFocusTrap } from '../../lib/useModalFocusTrap';
 import { createPlanFromWizard, type SavedPlan } from '../../lib/workspace/scenarioStore';
 
 interface CreatePlanModalProps {
@@ -30,14 +31,7 @@ export function CreatePlanModal({ open, onCreatePlan, onClose }: CreatePlanModal
   const [includeStarterEvents, setIncludeStarterEvents] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const dialogRef = useModalFocusTrap(open, onClose);
 
   if (!open) return null;
 
@@ -73,6 +67,8 @@ export function CreatePlanModal({ open, onCreatePlan, onClose }: CreatePlanModal
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-plan-modal-title"

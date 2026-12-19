@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ChangeLogEntry, Placement, Snapshot } from '../../engine';
 import { formatProviderLabel, requestCrisisBriefing, type AiProviderUsed } from '../../lib/apiClient';
 import { formatInr, getActionBadgeClass } from '../../lib/format';
@@ -7,7 +7,9 @@ interface AuditSidebarProps {
   snapshots: readonly Snapshot[];
   activeSnapshot: Snapshot;
   selectedEventId: string | null;
+  historyRequestNonce?: number;
   onSelectEvent: (eventId: string) => void;
+  onClearFilter?: () => void;
 }
 
 function formatPlacement(placement: Placement | null): string {
@@ -15,15 +17,35 @@ function formatPlacement(placement: Placement | null): string {
   return `${placement.slotId ?? '—'} / ${placement.venueId ?? '—'}`;
 }
 
+function formatTransition(step: number, entry: ChangeLogEntry): string {
+  if (entry.from === null && entry.to !== null) {
+    return `${step === 0 ? 'Initial placement' : 'New event'} → ${entry.to.slotId ?? '—'} / ${entry.to.venueId ?? '—'}`;
+  }
+  if (entry.from === null && entry.to === null) {
+    return 'Initial check → Cancelled';
+  }
+  return `${formatPlacement(entry.from)} → ${formatPlacement(entry.to)}`;
+}
+
 export function AuditSidebar({
   snapshots,
   activeSnapshot,
   selectedEventId,
+  historyRequestNonce = 0,
   onSelectEvent,
+  onClearFilter,
 }: AuditSidebarProps) {
   const [scope, setScope] = useState<'step' | 'all'>('step');
+  const [filterSelectedOnly, setFilterSelectedOnly] = useState(false);
   const [briefing, setBriefing] = useState<{ step: number; provider: AiProviderUsed; text: string } | null>(null);
   const [briefingLoading, setBriefingLoading] = useState(false);
+
+  useEffect(() => {
+    if (historyRequestNonce > 0 && selectedEventId !== null) {
+      setScope('all');
+      setFilterSelectedOnly(true);
+    }
+  }, [historyRequestNonce, selectedEventId]);
 
   const handleBriefing = async (): Promise<void> => {
     setBriefingLoading(true);
@@ -41,11 +63,14 @@ export function AuditSidebar({
   );
 
   const visibleEntries: ReadonlyArray<{ step: number; entry: ChangeLogEntry }> = useMemo(() => {
-    if (scope === 'step') {
-      return activeSnapshot.changeLog.map((entry) => ({ step: activeSnapshot.step, entry }));
+    const base = scope === 'step'
+      ? activeSnapshot.changeLog.map((entry) => ({ step: activeSnapshot.step, entry }))
+      : allLogs;
+    if (filterSelectedOnly && selectedEventId !== null) {
+      return base.filter(({ entry }) => entry.eventId === selectedEventId);
     }
-    return allLogs;
-  }, [scope, activeSnapshot, allLogs]);
+    return base;
+  }, [scope, activeSnapshot, allLogs, filterSelectedOnly, selectedEventId]);
 
   return (
     <section
@@ -123,6 +148,23 @@ export function AuditSidebar({
       </div>
 
       <div className="p-5 space-y-3">
+        {filterSelectedOnly && selectedEventId !== null ? (
+          <div className="rounded-lg border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/40 px-3 py-2 text-xs text-blue-950 dark:text-blue-200 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Showing full history for <strong className="font-mono">{selectedEventId}</strong> ({visibleEntries.length} step entr{visibleEntries.length === 1 ? 'y' : 'ies'})
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setFilterSelectedOnly(false);
+                if (onClearFilter) onClearFilter();
+              }}
+              className="rounded border border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-900 px-2.5 py-0.5 font-semibold hover:bg-blue-100 dark:hover:bg-blue-900/50"
+            >
+              Show all events
+            </button>
+          </div>
+        ) : null}
         {visibleEntries.length === 0 ? (
           <p className="text-sm text-slate-600 dark:text-slate-400 py-8 text-center">
             No schedule changes were required on this step.
@@ -149,7 +191,7 @@ export function AuditSidebar({
                       {entry.eventId}
                     </button>
                     <span className="font-mono text-xs text-slate-700 dark:text-slate-300">
-                      {formatPlacement(entry.from)} → {formatPlacement(entry.to)}
+                      {formatTransition(step, entry)}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">

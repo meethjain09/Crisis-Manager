@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   MAX_BRIEFING_SUMMARY_LENGTH,
   MAX_PARSE_TEXT_LENGTH,
+  parseDisruptionWithDiagnostics,
   sanitizeText,
   UpdateSchema,
   type Scenario,
@@ -30,11 +31,11 @@ const BriefingResponseSchema = z.object({
 export function formatProviderLabel(provider: AiProviderUsed): string {
   switch (provider) {
     case 'gemini':
-      return 'Gemini';
+      return 'Gemini (Cloud AI)';
     case 'nvidia-nim':
-      return 'NVIDIA NIM';
+      return 'NVIDIA NIM (Cloud AI)';
     case 'local-fallback':
-      return 'Offline Parser';
+      return 'Local Rule Parser (Offline)';
   }
 }
 
@@ -46,6 +47,7 @@ export async function requestParsedDisruptions(
   provider: AiProviderUsed;
   cached: boolean;
   updates: Update[];
+  ambiguities?: string[];
   error?: string;
 }> {
   const speakers = Array.from(
@@ -63,35 +65,49 @@ export async function requestParsedDisruptions(
     speakerIds: speakers,
     volunteerIds: scenario.volunteers.map((v) => v.id),
   };
+  const cleanText = sanitizeText(text, MAX_PARSE_TEXT_LENGTH);
+  const diag = parseDisruptionWithDiagnostics(cleanText, context);
+
+  const localResult = () =>
+    diag.ambiguities.length > 0
+      ? {
+          ok: false,
+          provider: 'local-fallback' as const,
+          cached: false,
+          updates: [] as Update[],
+          ambiguities: diag.ambiguities,
+          error: diag.ambiguities.join(' '),
+        }
+      : {
+          ok: true,
+          provider: 'local-fallback' as const,
+          cached: false,
+          updates: diag.updates,
+          ambiguities: [] as string[],
+        };
 
   try {
     const res = await fetch('/api/ai/parse-disruption', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: sanitizeText(text, MAX_PARSE_TEXT_LENGTH), context }),
+      body: JSON.stringify({ text: cleanText, context }),
     });
-    if (!res.ok) {
-      return { ok: false, provider: 'local-fallback', cached: false, updates: [], error: `Server returned HTTP ${res.status}` };
-    }
+    if (!res.ok) return localResult();
     const raw = (await res.json()) as unknown;
     const parsed = ParseResponseSchema.safeParse(raw);
-    if (!parsed.success) {
-      return { ok: false, provider: 'local-fallback', cached: false, updates: [], error: 'Unexpected parser response shape' };
+    if (!parsed.success) return localResult();
+    if (parsed.data.provider === 'local-fallback' && diag.ambiguities.length > 0) {
+      return localResult();
     }
     return {
       ok: true,
       provider: parsed.data.provider,
       cached: parsed.data.cached,
       updates: parsed.data.updates,
+      ambiguities: [],
     };
-  } catch (err) {
-    return {
-      ok: false,
-      provider: 'local-fallback',
-      cached: false,
-      updates: [],
-      error: err instanceof Error ? err.message : 'Unable to reach /api/ai/parse-disruption',
-    };
+  } catch {
+    return localResult();
   }
 }
 

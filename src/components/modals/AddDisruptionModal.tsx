@@ -1,6 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Scenario, Update } from '../../engine';
-import { buildDisruptionUpdate, type DisruptionFormType } from './buildDisruptionUpdate';
+import { useModalFocusTrap } from '../../lib/useModalFocusTrap';
+import {
+  buildDisruptionUpdate,
+  getLatestUpdateClockSlot,
+  type DisruptionFormType,
+} from './buildDisruptionUpdate';
 import { NlCrisisParserBox } from './NlCrisisParserBox';
 
 interface AddDisruptionModalProps {
@@ -30,8 +35,11 @@ export function AddDisruptionModal({
   const firstVenue = scenario.venues.at(0);
   const firstVol = scenario.volunteers.at(0);
 
+  const latestClockSlot = getLatestUpdateClockSlot(scenario);
   const [type, setType] = useState<DisruptionFormType>('SPONSOR_WITHDRAW');
-  const [atSlotId, setAtSlotId] = useState<string>(scenario.slots.at(0)?.id ?? '');
+  const [atSlotId, setAtSlotId] = useState<string>(
+    latestClockSlot?.id ?? scenario.slots.at(0)?.id ?? '',
+  );
   const [selectedVenues, setSelectedVenues] = useState<string[]>(firstVenue ? [firstVenue.id] : []);
   const [sponsorMode, setSponsorMode] = useState<'percent' | 'amount'>('percent');
   const [sponsorValue, setSponsorValue] = useState<string>('15');
@@ -45,14 +53,13 @@ export function AddDisruptionModal({
   const [description, setDescription] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const dialogRef = useModalFocusTrap(open, onClose);
+
   useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+    if (!open || !latestClockSlot) return;
+    const currentIdx = atSlotId === '' ? -1 : (scenario.slots.find((s) => s.id === atSlotId)?.index ?? -1);
+    if (currentIdx < latestClockSlot.index) setAtSlotId(latestClockSlot.id);
+  }, [open, latestClockSlot, atSlotId, scenario.slots]);
 
   if (!open) return null;
 
@@ -92,6 +99,8 @@ export function AddDisruptionModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-disruption-modal-title"
@@ -134,10 +143,17 @@ export function AddDisruptionModal({
             <div>
               <label htmlFor="disruption-slot" className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1">Effective Clock Slot</label>
               <select id="disruption-slot" value={atSlotId} onChange={(e) => setAtSlotId(e.target.value)} className={INPUT_CLASS}>
-                <option value="">Pre-Festival (null)</option>
-                {scenario.slots.map((slot) => (
-                  <option key={slot.id} value={slot.id}>{slot.id} · Day {slot.day} {slot.start}–{slot.end}</option>
-                ))}
+                <option value="" disabled={latestClockSlot !== undefined}>
+                  Pre-Festival (null){latestClockSlot !== undefined ? ' (before current clock)' : ''}
+                </option>
+                {scenario.slots.map((slot) => {
+                  const isPast = latestClockSlot !== undefined && slot.index < latestClockSlot.index;
+                  return (
+                    <option key={slot.id} value={slot.id} disabled={isPast}>
+                      {slot.id} · Day {slot.day} {slot.start}–{slot.end}{isPast ? ' (before current clock)' : ''}
+                    </option>
+                  );
+                })}
               </select>
             </div>
           </div>

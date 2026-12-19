@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useModalFocusTrap } from '../../lib/useModalFocusTrap';
 
 interface ApiInfoModalProps {
   open: boolean;
@@ -20,14 +21,7 @@ export function ApiInfoModal({ open, onClose }: ApiInfoModalProps) {
   const [pingSummary, setPingSummary] = useState<string | null>(null);
   const [pingError, setPingError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const dialogRef = useModalFocusTrap(open, onClose);
 
   if (!open) return null;
 
@@ -70,6 +64,8 @@ export function ApiInfoModal({ open, onClose }: ApiInfoModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="api-info-modal-title"

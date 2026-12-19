@@ -1,10 +1,16 @@
-import { useState } from 'react';
-import type { Scenario, Update } from '../../engine';
+import { useMemo, useState } from 'react';
+import {
+  applyUpdateToWorldState,
+  createInitialWorldState,
+  type Scenario,
+  type Update,
+} from '../../engine';
 import {
   formatProviderLabel,
   requestParsedDisruptions,
   type AiProviderUsed,
 } from '../../lib/apiClient';
+import { formatInr } from '../../lib/format';
 
 interface NlCrisisParserBoxProps {
   scenario: Scenario;
@@ -27,6 +33,27 @@ export function NlCrisisParserBox({ scenario, onApplyUpdates }: NlCrisisParserBo
         ? `e.g. Close ${v1} at ${s1} and drop budget by 20%`
         : 'e.g. Close a venue at the next slot and drop budget by 20%';
 
+  const previewRows = useMemo(() => {
+    if (preview.length === 0) return [];
+    let world = scenario.updates.reduce(applyUpdateToWorldState, createInitialWorldState(scenario));
+    return preview.map((upd) => {
+      const prevBudget = world.budget;
+      let nextWorld = world;
+      try {
+        nextWorld = applyUpdateToWorldState(world, upd);
+      } catch {
+        return { upd, effClock: upd.atSlotId ?? 'pre-fest', prevBudget, nextBudget: prevBudget };
+      }
+      world = nextWorld;
+      return {
+        upd,
+        effClock: nextWorld.clockSlotId ?? 'pre-fest',
+        prevBudget,
+        nextBudget: nextWorld.budget,
+      };
+    });
+  }, [preview, scenario]);
+
   const handleParse = async (): Promise<void> => {
     const trimmed = text.trim();
     if (!trimmed) {
@@ -39,11 +66,14 @@ export function NlCrisisParserBox({ scenario, onApplyUpdates }: NlCrisisParserBo
     setProvider(null);
     const res = await requestParsedDisruptions(trimmed, scenario);
     setLoading(false);
+    setProvider(res.provider);
     if (!res.ok) {
-      setError(res.error ?? 'Could not parse disruption text.');
+      const suffix = res.ambiguities && res.ambiguities.length > 0
+        ? ' Clarify the sentence or use the structured form below.'
+        : '';
+      setError(`${res.error ?? 'Could not parse disruption text.'}${suffix}`);
       return;
     }
-    setProvider(res.provider);
     setPreview(res.updates);
     if (res.updates.length === 0) {
       setError('No matching venues, budget cuts, speakers, or volunteers found in that sentence.');
@@ -53,10 +83,7 @@ export function NlCrisisParserBox({ scenario, onApplyUpdates }: NlCrisisParserBo
   return (
     <div className="mt-4 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50/50 dark:bg-blue-950/30 p-3.5 space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <label
-          htmlFor="nl-crisis-input"
-          className="text-xs font-semibold text-blue-950 dark:text-blue-200"
-        >
+        <label htmlFor="nl-crisis-input" className="text-xs font-semibold text-blue-950 dark:text-blue-200">
           Quick Natural-Language Parse (Optional AI / Offline Parser)
         </label>
         {provider ? (
@@ -78,9 +105,7 @@ export function NlCrisisParserBox({ scenario, onApplyUpdates }: NlCrisisParserBo
         <button
           type="button"
           disabled={loading}
-          onClick={() => {
-            void handleParse();
-          }}
+          onClick={() => { void handleParse(); }}
           className="rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
         >
           {loading ? 'Parsing...' : 'Parse Text'}
@@ -93,19 +118,21 @@ export function NlCrisisParserBox({ scenario, onApplyUpdates }: NlCrisisParserBo
         </p>
       ) : null}
 
-      {preview.length > 0 ? (
+      {previewRows.length > 0 ? (
         <div className="space-y-2 pt-1">
           <ul className="space-y-1">
-            {preview.map((upd) => (
+            {previewRows.map(({ upd, effClock, prevBudget, nextBudget }) => (
               <li
                 key={upd.id}
                 className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-mono text-slate-800 dark:text-slate-200"
               >
-                {upd.type} · at {upd.atSlotId ?? 'pre-fest'}
+                {upd.type} · Effective at {effClock}
                 {upd.type === 'VENUE_CLOSE' ? ` · venues: ${upd.venueIds.join(', ')}` : ''}
-                {upd.type === 'SPONSOR_WITHDRAW' && upd.percent !== undefined ? ` · -${upd.percent}%` : ''}
-                {upd.type === 'SPONSOR_WITHDRAW' && upd.amount !== undefined ? ` · -INR ${upd.amount}` : ''}
                 {upd.type === 'SPEAKER_CANCEL' ? ` · ${upd.speakerId ?? upd.eventId ?? ''}` : ''}
+                {upd.type === 'VOLUNTEER_UNAVAILABLE' ? ` · staff: ${upd.volunteerIds.join(', ')}` : ''}
+                {upd.type === 'SPONSOR_WITHDRAW' || upd.type === 'BUDGET_CHANGE'
+                  ? ` · Budget: ${formatInr(prevBudget)} → ${formatInr(nextBudget)}`
+                  : ''}
               </li>
             ))}
           </ul>

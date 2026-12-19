@@ -32,6 +32,7 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
   const [activeStep, setActiveStep] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('table');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [historyRequestNonce, setHistoryRequestNonce] = useState<number>(0);
   const [validationOpen, setValidationOpen] = useState<boolean>(false);
   const [importExportOpen, setImportExportOpen] = useState<boolean>(false);
   const [addDisruptionOpen, setAddDisruptionOpen] = useState<boolean>(false);
@@ -59,11 +60,10 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
   const activeDraft = drafts.get(resolvedPlanId) ?? null;
   const fallbackScenario = activePlan ? activePlan.scenario : createMinimalCustomScenario();
   const scenario = activeDraft ? activeDraft.scenario : fallbackScenario;
-  const attendeeCount = scenario.totalAttendees ?? scenario.events.reduce((sum, ev) => sum + ev.expectedAttendance, 0);
-
   const { solveResult, maxStep, clampedStep, activeSnapshot, prevSnapshot, activeWorld } = useWorkspaceSolve({
     scenario, fallbackScenario, activeDraft, activeStep,
   });
+  const attendeeCount = scenario.totalAttendees ?? Array.from(activeWorld.events.values()).reduce((sum, ev) => sum + ev.expectedAttendance, 0);
   const anyModalOpen = validationOpen || importExportOpen || addDisruptionOpen || createPlanOpen || apiInfoOpen;
 
   const dropDraft = useCallback((planId: string) => {
@@ -173,7 +173,7 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
   }, [resolvedPlanId, dropDraft, updateActiveScenario]);
 
   const handleViewHistory = useCallback((eventId: string) => {
-    setSelectedEventId(eventId); setActiveTab('changes');
+    setSelectedEventId(eventId); setHistoryRequestNonce((n) => n + 1); setActiveTab('changes');
   }, []);
 
   useEffect(() => {
@@ -193,7 +193,7 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
     { id: 'table', label: 'Schedule' },
     { id: 'grid', label: 'Venue Grid' },
     { id: 'changes', label: `Changes (${activeSnapshot.changeLog.length})` },
-    { id: 'volunteers', label: `Volunteers (${scenario.volunteers.length})` },
+    { id: 'volunteers', label: `Volunteers (${activeWorld.volunteers.size})` },
     { id: 'editor', label: 'Edit Setup' },
   ];
 
@@ -240,7 +240,7 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
             })}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {attendeeCount.toLocaleString('en-IN')} Attendees · {scenario.volunteers.length} Volunteers · {scenario.venues.length} Venues · {scenario.events.length} Events
+            {attendeeCount.toLocaleString('en-IN')} Attendees · {activeWorld.volunteers.size} Volunteers · {activeWorld.venues.size} Venues · {activeWorld.events.size} Events
           </p>
         </div>
 
@@ -250,7 +250,11 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
           ) : activeTab === 'grid' ? (
             <VenueSlotGrid world={activeWorld} snapshot={activeSnapshot} selectedEventId={selectedEventId} onSelectEvent={setSelectedEventId} />
           ) : activeTab === 'changes' ? (
-            <AuditSidebar snapshots={solveResult.snapshots} activeSnapshot={activeSnapshot} selectedEventId={selectedEventId} onSelectEvent={setSelectedEventId} />
+            <AuditSidebar
+              snapshots={solveResult.snapshots} activeSnapshot={activeSnapshot}
+              selectedEventId={selectedEventId} historyRequestNonce={historyRequestNonce}
+              onSelectEvent={setSelectedEventId} onClearFilter={() => setSelectedEventId(null)}
+            />
           ) : activeTab === 'volunteers' ? (
             <VolunteersView world={activeWorld} snapshot={activeSnapshot} />
           ) : (

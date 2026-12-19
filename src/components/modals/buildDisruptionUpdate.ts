@@ -1,4 +1,14 @@
-import { generateSecureId, sanitizeText, type Scenario, type Update } from '../../engine';
+import { generateSecureId, sanitizeText, type Scenario, type Slot, type Update } from '../../engine';
+
+export function getLatestUpdateClockSlot(scenario: Scenario): Slot | undefined {
+  let latest: Slot | undefined;
+  for (const upd of scenario.updates) {
+    if (upd.atSlotId === null) continue;
+    const slot = scenario.slots.find((s) => s.id === upd.atSlotId);
+    if (slot && (latest === undefined || slot.index > latest.index)) latest = slot;
+  }
+  return latest;
+}
 
 export type DisruptionFormType =
   | 'VENUE_CLOSE'
@@ -31,6 +41,13 @@ export function buildDisruptionUpdate(
 ): { update?: Update; error?: string } {
   const id = generateSecureId('U_LIVE');
   const slotOrNull = values.atSlotId === '' ? null : values.atSlotId;
+  const latestClockSlot = getLatestUpdateClockSlot(scenario);
+  if (latestClockSlot !== undefined) {
+    const selectedIdx = slotOrNull === null ? -1 : (scenario.slots.find((s) => s.id === slotOrNull)?.index ?? -1);
+    if (slotOrNull === null || selectedIdx < latestClockSlot.index) {
+      return { error: `Cannot backdate disruption before current effective clock (${latestClockSlot.id}).` };
+    }
+  }
   const cleanDesc = sanitizeText(values.description, 200);
   const base = {
     id,
