@@ -59,6 +59,10 @@ export function releaseVolunteers(
   }
 }
 
+function compareIds(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function compareVolunteers(
   a: Volunteer,
   b: Volunteer,
@@ -77,7 +81,7 @@ function compareVolunteers(
   const bLoad = usage.assignedSlotCount.get(b.id) ?? 0;
   if (aLoad !== bLoad) return aLoad - bLoad;
 
-  return a.id.localeCompare(b.id);
+  return compareIds(a.id, b.id);
 }
 
 function countCoveredSkills(volunteer: Volunteer, remainingSkills: ReadonlySet<string>): number {
@@ -149,5 +153,5 @@ export function allocateVolunteersForEvent(
     }
   }
 
-  return picked.map((v) => v.id).sort((a, b) => a.localeCompare(b));
+  return picked.map((v) => v.id).sort(compareIds);
 }

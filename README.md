@@ -1,0 +1,93 @@
+# Crisis Manager — Festival Disruption Planner
+
+**Klymb AI Hackathon 2026 · Vibe Coding Track (The Crisis Manager)**
+
+- **Live Deployed App:** https://crisis-manager-six.vercel.app/
+- **Public GitHub Repo:** https://github.com/meethjain09/Crisis-Manager
+- **AI-Usage & Steering Log:** [`PROMPTS.md`](PROMPTS.md)
+
+A deterministic college festival scheduler and sequential disruption-recovery engine built for **5,000 attendees, 50 volunteers, 10 venues, 30 events, and a ₹5,00,000 budget** — complete with an independent 19-rule + 3-way consistency validator, formula-safe CSV/JSON exports, Light/Dark accessible UI, hardened REST API, and optional server-only AI crisis parsing.
+
+---
+
+## Why Deterministic First (Not LLM-in-the-Loop)
+
+In automated scoring, **infeasible assignments earn 0 completion credit** and schedule/cost/log drift fails consistency checks. Instead of asking an LLM to assign rooms and budgets, Crisis Manager runs a **pure, side-effect-free TypeScript solver** (`src/engine/`) with zero randomness, zero network calls, and zero input mutation:
+
+- **Step 0 starting plan:** honors feasible baseline placements, repairs broken rooms/conflicts/missing staff, downsizes oversized rooms before cancelling, and prunes over-budget schedules by value-per-rupee.
+- **Sequential update engine:** advances a monotonic clock (`completed` and running events stay `locked: true`, unlocked events never move into past slots).
+- **6-rung repair ladder:** (1) same-slot alternative venue, (2) 1-hop room chain-swap, (3) same-venue nearest upcoming slot, (4) upcoming slot + tightest fitting room, (5) 1-event priority bump, (6) clean cancellation with quantitative `reason`.
+- **Independent 19-rule & 3-way consistency validator:** verifies capacity, shift availability, `maxSlots`, `requiredSkills`, venue/volunteer/speaker conflicts, day boundaries, `allowedSlotIds`, budget cap, lock immutability, exact INR cost totals, and 1:1 `changeLog` diff.
+- **Optional server-only AI:** Gemini (`x-goog-api-key`) → NVIDIA NIM (`Authorization: Bearer`) → deterministic offline parser. Works **100% offline and keyless**.
+
+```mermaid
+flowchart LR
+  UI["React 19 UI (Light + Dark)"] -->|"Local instant solve"| ENG["src/engine (Deterministic Solver)"]
+  UI -->|"Optional NL parse / briefing"| AIAPI["/api/ai/* (Server-Only)"]
+  CLIENT["External Judge / curl"] -->|"POST /api/solve"| API["/api/solve (Hardened Pipeline)"]
+  API --> NORM["normalizeScenarioInput (Zod)"] --> ENG
+  ENG --> VAL["19-Rule Validator + 100-Pt Scorer"]
+  AIAPI --> GEM["Gemini 2.5 Flash"]
+  GEM -.->|"failover"| NIM["NVIDIA NIM"]
+  NIM -.->|"failover"| LOCAL["Offline Local Parser"]
+```
+
+---
+
+## Verified Benchmark Results
+
+Run `npm run check-data` to reproduce these exact numbers locally:
+
+| Sample Scenario | Step 0 Baseline | Disruptions Applied | Final Step Result | Score | Violations |
+| :--- | :--- | :--- | :--- | :---: | :---: |
+| [`samples/default-scenario.json`](samples/default-scenario.json) | 30/30 active · `₹4,80,300` (rem `₹19,700`) | `U1` speaker cancel, `U2` close `V04` & `V07`, `U3` `-30%` budget (`₹3,50,000`) | 23 active / 7 cancelled · `₹3,35,900` (rem `₹14,100`) | `99 → 91/100` | `0` |
+| [`samples/demo-case.json`](samples/demo-case.json) | 6/6 active · `₹4,63,250` (rem `₹36,750`) | `U1` `-30%` budget (`₹3,50,000`), `U2` close `V_300` (`V_120` vs `V_220`) | `WS200 → V_220` (never `V_120`) · `₹3,35,750` (rem `₹14,250`) | `97 → 97/100` | `0` |
+| [`samples/cascade-recovery.json`](samples/cascade-recovery.json) | 5/5 active · `₹2,84,750` (rem `₹15,250`) | `U1` 1-hop swap (`C3: V_220→V_120`, `C2: V_300→V_220`), `U2` `-₹80k`, `U3` `+₹85k` | 5/5 active (`C5` reinstated) · `₹2,78,250` (rem `₹26,750`) | `97 → 97/100` | `0` |
+
+---
+
+## Inputs, Outputs & Live REST API
+
+- **Inputs:** Canonical `Scenario` JSON or lenient aliased JSON (`rooms`, `timetable`, `minStaff`, `"3.5 lakh"`, `"30%"`, `disruptions`), sanitized and validated strictly with Zod v4 via `normalizeScenarioInput`.
+- **Outputs (every step):** Schedule assignments (`eventId`, `slotId`/`slotIds`, `venueId`, `volunteerIds`, `status`, `disposition`, `cost`), `totalSpend`, `remainingFunds`, `unassignedVolunteerIds` + `unassignedBySlot`, `impact` deltas, 1:1 `changeLog`, `validation`, and 100-pt `score` (`30 + 20 + 20 + 20 + 10`).
+- **Exports:** One-click Full `SolveResult` JSON, formula-safe Schedule CSV (with financial summary rows), Change Log CSV, and Active Scenario JSON.
+
+```bash
+# Health & readiness (never exposes secrets)
+curl -s https://crisis-manager-six.vercel.app/api/health
+
+# Self-documenting API schema
+curl -s https://crisis-manager-six.vercel.app/api/solve
+
+# Solve the official Demo Case
+curl -s -X POST https://crisis-manager-six.vercel.app/api/solve \
+  -H "Content-Type: application/json" \
+  -d @samples/demo-case.json
+```
+
+---
+
+## Local Setup & Verification Gates
+
+```bash
+npm install
+npm run dev          # Vite + local /api/* parity middleware
+npm run typecheck    # tsc --noEmit (strict + noUncheckedIndexedAccess)
+npm run lint         # eslint . --max-warnings 0 (eslint-plugin-security + no-console)
+npm test             # Vitest unit, API, UI/WCAG, LCG fuzz & security audit suites
+npm run check-data   # End-to-end solve + validation across all 3 sample JSONs
+npm run build        # Production build (sourcemap: false, split vendor/modal chunks)
+npm audit --omit=dev # Production dependency vulnerability scan (0 vulns)
+```
+
+---
+
+## UI, Accessibility & Security Posture
+
+- **UI & Accessibility:** Full **Light + Dark mode** (`localStorage` Zod-validated, system preference fallback), skip-to-main link, native `<button type="button">` semantics, `<label htmlFor>` on all controls, `role="progressbar"` trackers, `Escape`-dismissible lazy modals, `aria-live` step announcer, and `ArrowLeft`/`ArrowRight` timeline stepping.
+- **Security Hardening:** 11 HTTP security headers mirrored 1:1 in `vercel.json`, strict CORS origin allowlist (never `*` or `null`), sliding-window IP rate limiter (`429` + `Retry-After`), `1 MB` body & upload caps (`413`), optional `STRICT_AUTH_LOCKDOWN` (`timingSafeEqual` Bearer check), secret-redacting error envelopes (zero stack traces), linear `charCodeAt` XSS/control-char sanitizer, CSV formula neutralization, Web Crypto CSPRNG IDs (zero `Math.random()`), and server-only AI keys validated via Zod at startup.
+
+---
+
+- **Pre-Built Disclosure:** *None — built completely from scratch during Klymb AI Hackathon 2026 (Dec 18–20, 2026).*
+- **Deployed Commit:** `main` (exact final commit SHA recorded in `docs/reports/09-report.md` upon final push).
