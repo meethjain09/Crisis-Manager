@@ -35,7 +35,7 @@ const SLOT_MINUTES = 90;
 const DAY_START_MINUTES = 9 * 60;
 const VENUE_CAP_LADDER: readonly number[] = [120, 180, 260, 400, 600, 900, 1200];
 
-const SavedPlanSchema: z.ZodType<SavedPlan> = z.object({
+export const SavedPlanSchema: z.ZodType<SavedPlan> = z.object({
   id: z.string().trim().min(1).max(64),
   scenario: ScenarioSchema,
   updatedAt: z.string().min(1).max(64),

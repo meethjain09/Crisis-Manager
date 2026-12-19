@@ -1,6 +1,7 @@
 import type { UserSession } from '../../lib/auth/authService';
 import type { ThemeMode } from '../../lib/theme';
 import type { SavedPlan } from '../../lib/workspace/scenarioStore';
+import type { SyncStatus } from '../../lib/workspace/syncManager';
 
 interface HeaderBarProps {
   plans: readonly SavedPlan[];
@@ -8,6 +9,8 @@ interface HeaderBarProps {
   onSelectPlan: (planId: string) => void;
   session: UserSession;
   onSignOut: () => void;
+  syncStatus: SyncStatus;
+  onRetrySync: () => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
   onOpenCreatePlan: () => void;
@@ -22,6 +25,8 @@ export function HeaderBar({
   onSelectPlan,
   session,
   onSignOut,
+  syncStatus,
+  onRetrySync,
   theme,
   onToggleTheme,
   onOpenCreatePlan,
@@ -99,6 +104,39 @@ export function HeaderBar({
               </svg>
             )}
           </button>
+
+          {syncStatus === 'demo-local' ? (
+            <span className="rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
+              Demo · Local
+            </span>
+          ) : syncStatus === 'synced' ? (
+            <button
+              type="button"
+              onClick={onRetrySync}
+              title="Synced to cloud — click to refresh"
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 whitespace-nowrap"
+            >
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+              Synced
+            </button>
+          ) : syncStatus === 'syncing' ? (
+            <span className="rounded-full border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 px-2.5 py-1 text-[11px] font-medium text-blue-800 dark:text-blue-300 whitespace-nowrap">
+              Syncing…
+            </span>
+          ) : syncStatus === 'offline-pending' ? (
+            <button
+              type="button"
+              onClick={onRetrySync}
+              title="Saved locally — click to retry cloud sync"
+              className="rounded-full border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 text-[11px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 whitespace-nowrap"
+            >
+              Offline · Retry
+            </button>
+          ) : (
+            <span className="rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
+              Local Only
+            </span>
+          )}
 
           <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-2.5 py-1 text-xs">
             <span className="font-medium text-slate-700 dark:text-slate-200 truncate max-w-[110px]">

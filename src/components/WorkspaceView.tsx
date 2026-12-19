@@ -12,6 +12,7 @@ import { applyUpdateToWorldState, createInitialWorldState, solveScenario, type S
 import type { UserSession } from '../lib/auth/authService';
 import type { ThemeMode } from '../lib/theme';
 import { deletePlan, duplicatePlan, loadUserPlans, saveUserPlans, type SavedPlan } from '../lib/workspace/scenarioStore';
+import { useCloudSync } from '../lib/workspace/useCloudSync';
 
 const ImportExportModal = lazy(() => import('./modals/ImportExportModal').then((m) => ({ default: m.ImportExportModal })));
 const AddDisruptionModal = lazy(() => import('./modals/AddDisruptionModal').then((m) => ({ default: m.AddDisruptionModal })));
@@ -45,6 +46,17 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
     saveUserPlans(session.userId, plans);
   }, [session.userId, plans]);
 
+  const handleApplyMergedPlans = useCallback((merged: SavedPlan[]) => {
+    setPlans(merged);
+    setActivePlanId((curr) => (merged.some((p) => p.id === curr) ? curr : (merged.at(0)?.id ?? '')));
+  }, []);
+
+  const { syncStatus, triggerSync, markLocalMutation, markPlanDeleted } = useCloudSync({
+    session,
+    plans,
+    onApplyMergedPlans: handleApplyMergedPlans,
+  });
+
   const activePlan = plans.find((p) => p.id === activePlanId) ?? plans.at(0);
   const scenario = activePlan ? activePlan.scenario : createMinimalCustomScenario();
   const resolvedPlanId = activePlan?.id ?? '';
@@ -68,7 +80,8 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
   const updateActiveScenario = useCallback((updater: (prev: Scenario) => Scenario) => {
     const now = new Date().toISOString();
     setPlans((prevPlans) => prevPlans.map((p) => (p.id === resolvedPlanId ? { ...p, scenario: updater(p.scenario), updatedAt: now } : p)));
-  }, [resolvedPlanId]);
+    markLocalMutation();
+  }, [resolvedPlanId, markLocalMutation]);
 
   const handleSelectPlan = useCallback((planId: string) => {
     setActivePlanId(planId);
@@ -85,7 +98,8 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
     setSelectedEventId(null);
     setImportWarnings([]);
     setActiveTab(includeStarterEvents ? 'table' : 'editor');
-  }, []);
+    markLocalMutation();
+  }, [markLocalMutation]);
 
   const handleDuplicatePlan = useCallback(() => {
     const result = duplicatePlan(plans, resolvedPlanId);
@@ -94,7 +108,8 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
     setActivePlanId(result.created.id);
     setActiveStep(0);
     setSelectedEventId(null);
-  }, [plans, resolvedPlanId]);
+    markLocalMutation();
+  }, [plans, resolvedPlanId, markLocalMutation]);
 
   const handleDeletePlan = useCallback(() => {
     if (plans.length <= 1) return;
@@ -103,7 +118,8 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
     setActivePlanId(nextPlans.at(0)?.id ?? '');
     setActiveStep(0);
     setSelectedEventId(null);
-  }, [plans, resolvedPlanId]);
+    markPlanDeleted(resolvedPlanId);
+  }, [plans, resolvedPlanId, markPlanDeleted]);
 
   const handleImportScenario = useCallback((imported: Scenario, warnings: string[]) => {
     updateActiveScenario(() => imported);
@@ -200,6 +216,8 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
         onSelectPlan={handleSelectPlan}
         session={session}
         onSignOut={onSignOut}
+        syncStatus={syncStatus}
+        onRetrySync={triggerSync}
         theme={theme}
         onToggleTheme={onToggleTheme}
         onOpenCreatePlan={() => setCreatePlanOpen(true)}

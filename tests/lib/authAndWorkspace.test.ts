@@ -22,6 +22,11 @@ import {
   loadUserPlans,
   saveUserPlans,
 } from '../../src/lib/workspace/scenarioStore';
+import {
+  loadSyncMeta,
+  recordPlanTombstone,
+  syncUserPlans,
+} from '../../src/lib/workspace/syncManager';
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -144,5 +149,129 @@ describe('PBKDF2 auth service and per-user multi-scenario workspace', () => {
     expect(blankPlan.scenario.events).toHaveLength(1);
     expect(blankPlan.scenario.events.at(0)?.id).toBe('E01');
     expect(solveScenario(blankPlan.scenario).final.validation.valid).toBe(true);
+  });
+
+  it('keeps Demo Workspace strictly local-only (zero fetch calls)', async () => {
+    const demo = signInDemoWorkspace();
+    let calls = 0;
+    const fetchImpl: typeof fetch = async () => {
+      calls++;
+      return new Response('{}', { status: 200 });
+    };
+    const plans = loadUserPlans(demo.userId);
+    const result = await syncUserPlans(demo, plans, { fetchImpl, isOnline: true });
+    expect(result.status).toBe('demo-local');
+    expect(calls).toBe(0);
+  });
+
+  it('supports cloud auth with zero wrong-password bypass on 401 and offline PBKDF2 fallback', async () => {
+    const signupFetch: typeof fetch = async (input) => {
+      expect(String(input)).toBe('/api/auth/signup');
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          session: { userId: 'USR_CLOUD_1', name: 'Asha Rao', email: 'asha@college.edu', isDemo: false },
+          token: 'signed-cloud-token-abc',
+        }),
+        { status: 201 },
+      );
+    };
+    const created = await signUp(
+      { name: 'Asha Rao', email: 'asha@college.edu', password: 'CloudPassword99' },
+      { fetchImpl: signupFetch },
+    );
+    expect(created.authMode).toBe('cloud');
+    expect(created.token).toBe('signed-cloud-token-abc');
+
+    const reject401Fetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ ok: false, error: { code: 'UNAUTHORIZED', message: 'Invalid email or password' } }), { status: 401 });
+    try {
+      await signIn({ email: 'asha@college.edu', password: 'CloudPassword99' }, { fetchImpl: reject401Fetch });
+      throw new Error('Expected INVALID_CREDENTIALS on 401');
+    } catch (err) {
+      expect(err).toBeInstanceOf(AuthError);
+      expect((err as AuthError).code).toBe('INVALID_CREDENTIALS');
+    }
+
+    const offlineFetch: typeof fetch = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    const offlineOk = await signIn({ email: 'asha@college.edu', password: 'CloudPassword99' }, { fetchImpl: offlineFetch });
+    expect(offlineOk.authMode).toBe('local');
+    try {
+      await signIn({ email: 'asha@college.edu', password: 'WrongPassword99' }, { fetchImpl: offlineFetch });
+      throw new Error('Expected INVALID_CREDENTIALS offline');
+    } catch (err) {
+      expect(err).toBeInstanceOf(AuthError);
+      expect((err as AuthError).code).toBe('INVALID_CREDENTIALS');
+    }
+  });
+
+  it('queues offline mutations/tombstones and merges cleanly on reconnect', async () => {
+    const cloudSession = {
+      userId: 'USR_SYNC_1',
+      name: 'Sync User',
+      email: 'sync@college.edu',
+      isDemo: false,
+      token: 'tok-sync-xyz',
+      authMode: 'cloud' as const,
+    };
+    const localPlan = createPlanFromWizard({
+      name: 'Local Plan',
+      totalAttendees: 500,
+      budget: 200000,
+      days: 1,
+      slotsPerDay: 3,
+      volunteerCostPerSlot: 200,
+      fixedOverhead: 10000,
+      venueCount: 2,
+      volunteerCount: 6,
+      includeStarterEvents: true,
+    });
+    const remotePlan = createPlanFromWizard({
+      name: 'Remote Plan',
+      totalAttendees: 600,
+      budget: 250000,
+      days: 1,
+      slotsPerDay: 3,
+      volunteerCostPerSlot: 200,
+      fixedOverhead: 10000,
+      venueCount: 2,
+      volunteerCount: 6,
+      includeStarterEvents: true,
+    });
+    recordPlanTombstone(cloudSession.userId, 'PLAN_DELETED_1', '2026-12-19T10:00:00.000Z');
+
+    let calls = 0;
+    const offlineResult = await syncUserPlans(cloudSession, [localPlan], {
+      isOnline: false,
+      fetchImpl: async () => {
+        calls++;
+        return new Response('{}', { status: 200 });
+      },
+    });
+    expect(offlineResult.status).toBe('offline-pending');
+    expect(calls).toBe(0);
+    expect(loadSyncMeta(cloudSession.userId).pendingSync).toBe(true);
+
+    let sentAuth: string | null = null;
+    let sentTombstones: unknown = null;
+    const reconnectFetch: typeof fetch = async (_input, init) => {
+      sentAuth = new Headers(init?.headers).get('authorization');
+      const body = JSON.parse(String(init?.body ?? '{}')) as { tombstones: unknown };
+      sentTombstones = body.tombstones;
+      return new Response(
+        JSON.stringify({ ok: true, plans: [localPlan, remotePlan], syncedAt: '2026-12-19T10:05:00.000Z' }),
+        { status: 200 },
+      );
+    };
+
+    const synced = await syncUserPlans(cloudSession, [localPlan], { isOnline: true, fetchImpl: reconnectFetch });
+    expect(sentAuth).toBe('Bearer tok-sync-xyz');
+    expect(Array.isArray(sentTombstones) && sentTombstones.length === 1).toBe(true);
+    expect(synced.status).toBe('synced');
+    expect(loadUserPlans(cloudSession.userId)).toHaveLength(2);
+    expect(loadSyncMeta(cloudSession.userId).pendingSync).toBe(false);
+    expect(loadSyncMeta(cloudSession.userId).tombstones).toHaveLength(0);
   });
 });

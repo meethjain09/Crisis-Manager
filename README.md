@@ -67,6 +67,16 @@ curl -s -X POST https://crisis-manager-six.vercel.app/api/solve \
 
 ---
 
+## Hybrid Storage & Cloud Sync
+
+- **Demo Workspace (`1-Click`):** 100% browser `localStorage` (`Demo · Local`). Zero network requests ever touch `/api/auth/*` or `/api/plans/sync`.
+- **Registered Accounts:** Hybrid **Supabase Postgres** (via server-only proxy using [`docs/supabase-schema.sql`](docs/supabase-schema.sql) with default-deny RLS) + offline-first `localStorage` queue (`Synced` / `Offline · Retry` status pill in the header).
+  - Wrong passwords (`401`) or duplicate emails (`409`) are rejected strictly with zero local bypass.
+  - Edits and deletions (tombstones) persist locally right away and automatically sync on sign-in, debounced after edits (`1200ms`), on reconnect (`online`), or via manual `Retry`.
+- **Optional Server Env Vars (never `VITE_*` prefixed):** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SIGNING_SECRET` (when omitted, `/api/health` reports `cloudStorageConfigured: false` and accounts operate cleanly in offline local mode).
+
+---
+
 ## Local Setup & Verification Gates
 
 ```bash
@@ -91,4 +101,4 @@ npm audit --omit=dev # Production dependency vulnerability scan (0 vulns)
 ---
 
 - **Pre-Built Disclosure:** *None — built completely from scratch during Klymb AI Hackathon 2026 (Dec 18–20, 2026).*
-- **Deployed Branch:** `main` (auto-deployed to `https://crisis-manager-six.vercel.app/`, verified live on `/`, `/api/health`, and `/api/solve`; full audit in [`PROMPTS.md`](PROMPTS.md) and [`docs/reports/14-report.md`](docs/reports/14-report.md)).
+- **Deployed Branch:** `main` (auto-deployed to `https://crisis-manager-six.vercel.app/`, verified live on `/`, `/api/health`, and `/api/solve`; full audit in [`PROMPTS.md`](PROMPTS.md) and [`docs/reports/16-report.md`](docs/reports/16-report.md)).
