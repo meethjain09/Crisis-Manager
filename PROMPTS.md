@@ -1,10 +1,35 @@
-# PROMPTS.md — AI-Usage & Architectural Steering Log
+# Crisis Manager AI usage log
 
-**Original team setup:** Two-agent workflow on Antigravity.
-- **Orchestrator Agent:** Performs requirement & wordplay analysis, designs the deterministic engine & 3-way consistency invariants, authors zero-ambiguity specifications in [`docs/prompts/`](docs/prompts/), audits every diff, and maintains [`PROJECT_MEMORY.md`](PROJECT_MEMORY.md).
-- **Writer Agent (Gemini 4 Hydrogen):** Executes one specification at a time, runs verification gates (`typecheck`, `lint`, `test`, `build`), and records execution evidence in `docs/reports/`.
+## What the team decided
 
-Each entry below documents: **Goal -> Prompt Specification -> What We Audited / Revised & Why**.
+We asked AI to turn our scheduling rules into code and tests. We chose to keep as many feasible events as possible, charge each started slot in full, charge the fixed event fee once, and require approval before restarting an interrupted event. A deterministic TypeScript solver computes placements and charges. The app uses AI for optional disruption parsing and briefings. [Architecture](ARCHITECTURE.md)
+
+## How a test changed the AI’s first fix
+
+**The failure.** A venue closure moved a talk from S1 to S3. At S2, its audience grew from 100 to 180. The solver reported 180, but the dashboard and CSV still showed 100. They used the original start time and treated the talk as finished.
+
+**What we asked the coding agent to prove.** Prompt 22 required a failing test first. Earlier snapshots had to keep 100, the new snapshot and CSV had to show 180, and a talk that really had finished had to retain its original count. [Original prompt](docs/prompts/22-view-export-parity-and-tamper-detection.md)
+
+**What we corrected.** The first fix reused saved attendance for running events too. An earlier test caught the risk of leaving 190 people in a 150-seat room. We restricted that rule to completed events and rechecked running events against current attendance. The four Prompt 22 tests passed after the fixes. [Test report](docs/reports/22-report.md), [capacity check](tests/engine/physicalTimeAndRunningRecheck.test.ts), [CSV and replay checks](tests/engine/viewExportParityAndTamper.test.ts)
+
+## What testing changed
+
+| Finding | What we changed | Evidence |
+| --- | --- | --- |
+| The review checker flagged a valid attendance change when the room, staff and cost stayed the same. | We reproduced the mismatch, fixed the checker and verified that it still caught a missing log entry and an incorrect attendance value. | [Audit findings and rerun](docs/reports/24-report.md#measurements) |
+| The planner missed achievable recoveries in fixed-start cases. | We added a bounded search for alternate sets of events and compatible rooms. The search ranks event count, then priority, then spend. | Two saved cases retained **23 vs. 22** and **27 vs. 26** events. [Regression tests](tests/audit/phase8Recovery.spec.ts), [panel results](docs/reports/25-report.md) |
+| One local solve handler rejected its last 40 requests in a 100-request batch. | We gave the solve endpoint its own configurable limit. | **100 of 100** sequential requests succeeded in the local rerun. [API regression](tests/api/solveEndpoint.test.ts), [measurements](docs/reports/25-report.md) |
+| CSV import dropped the speaker ID and left upcoming talks booked. | We added the optional speaker column and resolved event targets after reading all rows. | The regression checks two cancellations, a completed event that stays locked, and the HTTP result. [CSV regression](tests/engine/csvImport.test.ts) |
+
+The saved recovery panel covers 140 internally generated fixed-start cases and 700 snapshots. It measures those cases and leaves open how the solver performs on unseen flexible schedules. [Reproduction commands](docs/reports/24-report.md#reproduce-locally), [method and limits](docs/reports/25-report.md)
+
+## See the result
+
+Open the live app and choose **Open local demo**. At U2, E25 moves from V07 to V06. At U3, the schedule has **16 completed and 8 upcoming events**, with **₹1,200 remaining**. Use **Import / Export** to download the full replay. For a separate case where no room fits, import the 120-seat-only fixture and check the 200-person workshop's cancellation. [Live app](https://crisis-manager-six.vercel.app/), [walkthrough](README.md), [120-seat-only fixture](tests/audit/inputs/12-no-fitting-room.json)
+
+## Development record
+
+In Antigravity, one agent drafted specifications and reviewed changes. A second agent implemented one specification at a time and ran the checks. We later used Codex for the release review. The entries below describe successive builds. Early scores came from an internal estimator that we removed in step 12. [Specifications](docs/prompts/), [reports](docs/reports/)
 
 ---
 
@@ -248,7 +273,7 @@ Following an independent review of `aff969a`, we audited the codebase for deeper
 
 ## 24 — Phase 8 judge rehearsal and release decision
 
-The organizer chose event count first, full charges for started slots, one fixed fee at first start, and explicit approval for a restart. The UI direction came from a supplied motion reference and later feedback on graph values, wide margins and replay transitions.
+The project owner chose event count first, full charges for started slots, one fixed fee at first start, and explicit approval for a restart. The UI direction came from a supplied motion reference and later feedback on graph values, wide margins and replay transitions.
 
 The final request was “fine finish phase 8” and “be honest and judge”. I froze the local application, checked the public clone and demo, and compared the planner with a separate reference on two internally generated rounds. A correct attendance-only change initially failed the checker. I reproduced that with a small test and added negative controls for a missing log and incorrect attendance. I rejected counting those four checker errors as planner failures. I also withheld the 96+ claim because the cases were authored during the review.
 
@@ -256,18 +281,18 @@ The [report and rerun commands](docs/reports/24-report.md) include two reproduci
 
 ## 25 — Release fixes and judge rehearsal
 
-The organizer asked Codex to fix the gaps found during the rehearsal. The fixed-start recovery pass compares feasible room and event combinations against one shared budget. It accepts a change only when it improves retained event count, then retained priority, then spend. Its search is bounded and applies only when the staffing and slot constraints allow the groups to be planned independently. The API fix assigns a separate limit to `/api/solve`. The documented 100-request judging check was rerun locally against one instance, going from 60 to 100 successful responses.
+The project owner asked Codex to fix the gaps found during the rehearsal. The fixed-start recovery pass compares feasible room and event combinations against one shared budget. It accepts a change only when it improves retained event count, then retained priority, then spend. Its search is bounded and applies only when the staffing and slot constraints allow the groups to be planned independently. The API fix assigns a separate limit to `/api/solve`. The documented 100-request judging check was rerun locally against one instance, going from 60 to 100 successful responses.
 
-The organizer then asked for the remaining major correctness fix. A failing CSV regression showed two upcoming events still scheduled after their speaker cancelled. Another reproduced the same symptom with an event-ID target whose update row appeared first. Codex added the optional speaker column and resolved event IDs after reading all rows. The regressions then passed, including the HTTP path, and confirmed that the completed event stayed locked.
+The project owner then asked for the remaining major correctness fix. A failing CSV regression showed two upcoming events still scheduled after their speaker cancelled. Another reproduced the same symptom with an event-ID target whose update row appeared first. Codex added the optional speaker column and resolved event IDs after reading all rows. The regressions then passed, including the HTTP path, and confirmed that the completed event stayed locked.
 
 The [release follow-up](docs/reports/25-report.md) records what the fixed-start panel and local load checks establish. The [judge walkthrough](README.md) uses the default demo's E25 venue move and the sponsor cut.
 
 ---
 
-## 26 — Pre-Submission Strict Judge Audit, Input Schema Polish & Live Deployment Sync
-- **Goal:** Run an independent pre-submission judge audit across 9 qualifying + 9 fresh unseen adversarial live cases against `https://crisis-manager-six.vercel.app/` and close remaining UX/doc/deployment friction before the 8:45 PM IST deadline.
-- **Findings & Surgical Fixes:**
-  1. **Self-Documenting Input Formats (`README.md` & `GET /api/solve`):** External judge probing exposed friction when authoring fresh cases without inspecting `src/engine/schema.ts`. Documented every `Scenario` field, all 11 `Update` union shapes, Format-A positional CSV columns, and Format-B flat CSV headers in `README.md` and `GET /api/solve`, and added non-breaking judge aliases (`totalBudget`, root `overhead`/`staffRate`, `newAttendance`, `budget_grant`, and `SPONSOR_WITHDRAW` with `newBudget` while keeping empty `SPONSOR_WITHDRAW` rejected).
-  2. **Optional AI Structured-Output Reliability (`api/ai/parse-disruption.ts` & `api/_lib/aiProviders.ts`):** Added explicit `Update` union JSON templates to `PARSE_SYSTEM_PROMPT`, `thinkingBudget: 0` + thought-part skipping for Gemini 2.5 Flash, `max_tokens: 512` without unsupported `response_format` for NVIDIA NIM Llama-3.1-8B, and fenced-JSON extraction while preserving deterministic offline fallback.
-  3. **Cold-Worker Timing Stability (`tests/engine/updates.test.ts`):** Added a single warmup `solveScenario(scenario)` call prior to timing under 32-worker parallel Vitest runs while keeping the `< 100 ms` assertion unchanged (warm runtime `~3 ms`).
-  4. **GitHub & Live Vercel Parity:** Pushed `ARCHITECTURE.md`, schema documentation, and pinned verified deployed commit hash to `origin/main` and re-verified live production endpoints.
+## 26 — Input and submission review
+
+The review found that writing a new case often required reading the schema source. We expanded the examples in the README and the optional API response. We added aliases such as `totalBudget` and `newAttendance`. One added test covers the aliases and checks that a sponsor withdrawal with no amount, percentage or revised cap is rejected. [Input examples](README.md#inputs-outputs--live-rest-api), [normalization test](tests/engine/normalize.test.ts)
+
+We added explicit update shapes to the optional AI parser prompt and adjusted how provider responses are read. We also gave the test worker one warmup solve before applying the existing 100 ms threshold. That measures warm solver runtime. [Release changes](https://github.com/meethjain09/Crisis-Manager/commit/b6147bc11e59c933da61a389c83d7ae455136fea)
+
+The submission README records the verified deployment commit and links to the public app and this log. [Submission README](README.md)
