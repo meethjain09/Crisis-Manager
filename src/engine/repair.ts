@@ -106,9 +106,12 @@ function repairSingleEvent(ctx: StepContext, event: FestEvent): void {
       .sort((a, b) => affordableRank(a.cost.total) - affordableRank(b.cost.total) || a.venue.capacity - b.venue.capacity || a.cost.total - b.cost.total || compareIds(a.venue.id, b.venue.id));
     const chosen = r1.at(0);
     if (chosen) {
+      const placementText = chosen.slot.id === prefSlotId && chosen.venue.id === prefVenueId
+        ? `staffing adjusted at ${chosen.slot.id} in ${chosen.venue.id}`
+        : `moved to ${chosen.venue.id} (cap ${chosen.venue.capacity})`;
       bookActiveAssignment(ctx, event, chosen, 'scheduled', false, {
         reasonCode: baseCause?.reasonCode ?? 'VENUE_CLOSED',
-        reason: `${baseCause?.reason ?? 'Venue unavailable'}; moved to ${chosen.venue.id} (cap ${chosen.venue.capacity}, ${formatInr(chosen.cost.total)})${listRejectedSmallRoomsNote(ctx, event, chosen.slotIds)}`,
+        reason: `${baseCause?.reason ?? 'Venue unavailable'}; ${placementText} (${chosen.volunteerIds.length} staff, ${formatInr(chosen.cost.total)})${listRejectedSmallRoomsNote(ctx, event, chosen.slotIds)}`,
       });
       return;
     }
@@ -172,7 +175,7 @@ function repairSingleEvent(ctx: StepContext, event: FestEvent): void {
   });
 }
 
-export function runStepRepair(ctx: StepContext): void {
+export function runStepRepair(ctx: StepContext) {
   const ordered = [...ctx.brokenEventIds]
     .map((id) => ctx.world.events.get(id))
     .filter((ev): ev is FestEvent => ev !== undefined)
@@ -189,5 +192,5 @@ export function runStepRepair(ctx: StepContext): void {
     }
     repairSingleEvent(ctx, event);
   }
-  enforceStepBudgetAndRecover(ctx);
+  return enforceStepBudgetAndRecover(ctx);
 }

@@ -1,4 +1,4 @@
-import { computeActiveEventCost } from './cost.js';
+import { bookingCost } from './ledger.js';
 import { bookingKey, formatInr, isResourceFree } from './plannerBudget.js';
 import {
   bookActiveAssignment,
@@ -114,7 +114,7 @@ export function tryOneHopSwap(
     const prevOccNote = ctx.causalNotes.get(occEvent.id);
     unbookAssignment(ctx, occEvent);
     for (const altVenue of altVenues) {
-      const occNewCost = computeActiveEventCost(occEvent, altVenue, occ.volunteerIds.length, ctx.world.operatingCosts);
+      const occNewCost = bookingCost(ctx.world, occEvent, altVenue, occ.volunteerIds.length);
       const occCand: RepairCandidate = { slot: occSlot, slotIds: occ.slotIds, venue: altVenue, volunteerIds: occ.volunteerIds, cost: occNewCost };
       bookActiveAssignment(ctx, occEvent, occCand, 'scheduled', false);
       const placed = tryCandidateAt(ctx, event, prefSlotId, targetVenue.id, prefVols);

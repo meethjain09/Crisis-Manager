@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseScenarioStrict } from '../../src/engine/schema';
 import { solveScenario } from '../../src/engine/updates';
 import type { Scenario } from '../../src/engine/types';
+import * as budgetOptimizer from '../../src/engine/budgetOptimizer.js';
 
 function loadDemoCase(): Scenario {
   return parseScenarioStrict(JSON.parse(readFileSync('samples/demo-case.json', 'utf8')) as unknown);
@@ -11,7 +12,14 @@ function loadDemoCase(): Scenario {
 describe('Official Demo Case — 30% Budget Drop & 200-Seat Workshop', () => {
   it('Test 1: moves WS200 to V_220 (never V_120) and hits exact INR 3,35,750 spend', () => {
     const scenario = loadDemoCase();
-    const result = solveScenario(scenario);
+    const optimizerSpy = vi.spyOn(budgetOptimizer, 'optimizeBudgetSchedule')
+      .mockImplementationOnce(() => ({ method: 'heuristic', limitReached: false }));
+    let result: ReturnType<typeof solveScenario>;
+    try {
+      result = solveScenario(scenario);
+    } finally {
+      optimizerSpy.mockRestore();
+    }
 
     expect(result.snapshots).toHaveLength(3);
     for (const snap of result.snapshots) {
@@ -68,6 +76,16 @@ describe('Official Demo Case — 30% Budget Drop & 200-Seat Workshop', () => {
     expect(ws200?.slotId).toBe('S4');
     expect(ws200?.venueId).toBe('V_220');
     expect(ws200?.venueId).not.toBe('V_120');
+  });
+
+  it('keeps the optimized real demo flow valid with WS200 in V_220 at S3', () => {
+    const result = solveScenario(loadDemoCase());
+    expect(result.snapshots.every((snap) => snap.validation.valid)).toBe(true);
+    const ws200 = result.final.assignments.find((a) => a.eventId === 'WS200');
+    expect(ws200).toMatchObject({ status: 'scheduled', slotId: 'S3', venueId: 'V_220' });
+    expect(ws200?.venueId).not.toBe('V_120');
+    expect(result.final.totalSpend).toBe(335750);
+    expect(result.final.assignments.filter((a) => a.status !== 'cancelled').length).toBe(5);
   });
 
   it('Test 3 (Variant C): cleanly cancels WS200 (never placing in V_120) when no >=200 room remains open', () => {

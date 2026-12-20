@@ -1,7 +1,11 @@
-import { buildSlotIndex, buildSlotOverlapMap, classifyEventLockAtClock, expandPhysicalOutageSlots, getOccupiedSlots, isClockAtOrAfter, sortSlotsChronologically } from './slots.js';
-import type { Assignment, EventId, FestEvent, OperatingCosts, Scenario, Slot, SlotId, Update, Venue, VenueId, Volunteer, VolunteerId } from './types.js';
+import { buildSlotIndex, buildSlotOverlapMap, classifyEventLockAtClock, expandPhysicalOutageSlots, getOccupiedSlots, isClockAtOrAfter, isSlotBeforeClock, sortSlotsChronologically } from './slots.js';
+import type { Assignment, EventAttempt, EventId, FestEvent, OperatingCosts, RestartProposal, Scenario, Slot, SlotId, Update, Venue, VenueId, Volunteer, VolunteerId } from './types.js';
+
+import { RULES_VERSION, initialRevision, nextRevision } from './revision.js';
 
 export interface WorldState {
+  scenarioRevision: string;
+  rulesVersion: string;
   step: number;                                      // 0 = initial, k = after k-th update
   clockSlotId: SlotId | null;                        // monotonic clock (never moves backward)
   budget: number;                                    // current integer INR budget (>= 0)
@@ -18,10 +22,20 @@ export interface WorldState {
   cancelledEventIds: Set<EventId>;                   // EVENT_CANCEL or SPEAKER_CANCEL(eventId, no slotIds)
   eventUnavailableSlots: Map<EventId, Set<SlotId>>;  // SPEAKER_CANCEL(eventId, with slotIds)
   explicitlyCompletedIds: Set<EventId>;              // initialStatus === 'completed' or completedEventIds
+  unverifiedCompletions: EventId[];
+  initialClosures: ReadonlyMap<VenueId, readonly SlotId[]>;
+  approvedRestart?: RestartProposal;
+  attempts: Map<EventId, EventAttempt[]>;
+  deposits: Map<EventId, number>;
+  interruptedShifts: Map<VolunteerId, Map<SlotId, SlotId>>; // worked slot -> clock when released
 }
 
 function cloneVenue(venue: Venue): Venue {
   return { ...venue, closedSlotIds: [...venue.closedSlotIds] };
+}
+
+function expandVenueClosures(venue: Venue, slots: readonly Slot[], slotOverlaps: ReadonlyMap<SlotId, readonly SlotId[]>): Venue {
+  return { ...venue, closedSlotIds: expandPhysicalOutageSlots(slots, slotOverlaps, undefined, venue.closedSlotIds) };
 }
 
 function cloneEvent(event: FestEvent): FestEvent {
@@ -53,21 +67,26 @@ function addSlotsToMap(target: Map<string, Set<SlotId>>, key: string, slotIds: r
 }
 
 export function createInitialWorldState(scenario: Scenario): WorldState {
-  const slots = sortSlotsChronologically(scenario.slots);
+  const slots = sortSlotsChronologically(scenario.slots).map(slot => ({ ...slot }));
   const slotMap = buildSlotIndex(slots);
   const slotOverlaps = buildSlotOverlapMap(slots);
-  const venues = new Map<VenueId, Venue>(scenario.venues.map((v) => [v.id, cloneVenue(v)]));
+  const venues = new Map<VenueId, Venue>(scenario.venues.map((v) => [v.id, expandVenueClosures(v, slots, slotOverlaps)]));
   const events = new Map<EventId, FestEvent>(scenario.events.map((e) => [e.id, cloneEvent(e)]));
   const volunteers = new Map<VolunteerId, Volunteer>(scenario.volunteers.map((v) => [v.id, cloneVolunteer(v)]));
   const explicitlyCompletedIds = new Set<EventId>(
     scenario.events.filter((e) => e.initialStatus === 'completed').map((e) => e.id),
   );
   return {
+    scenarioRevision: initialRevision(scenario), rulesVersion: RULES_VERSION,
     step: 0, clockSlotId: null, budget: Math.round(scenario.budget),
     slots, slotMap, slotOverlaps, venues, events, eventOrder: scenario.events.map((e) => e.id),
     volunteers, operatingCosts: { ...scenario.operatingCosts },
     cancelledSpeakers: new Set(), speakerUnavailableSlots: new Map(),
     cancelledEventIds: new Set(), eventUnavailableSlots: new Map(), explicitlyCompletedIds,
+    unverifiedCompletions: [],
+    attempts: new Map(), deposits: new Map(),
+    interruptedShifts: new Map(),
+    initialClosures: new Map(scenario.venues.map(v => [v.id, [...v.closedSlotIds]])),
   };
 }
 
@@ -109,15 +128,22 @@ export function applyUpdateToWorldState(
   const explicitlyCompletedIds = new Set(prev.explicitlyCompletedIds);
 
   let clockSlotId = prev.clockSlotId;
-  if (update.atSlotId !== null) {
+  if (update.type !== 'RESTART_APPROVE' && update.atSlotId !== null) {
     const updSlot = slotMap.get(update.atSlotId);
     if (!updSlot) throw new Error(`Unknown update atSlotId "${update.atSlotId}"`);
     const prevClock = prev.clockSlotId !== null ? slotMap.get(prev.clockSlotId) : undefined;
     clockSlotId = prevClock === undefined || isClockAtOrAfter(updSlot, prevClock) ? updSlot.id : prevClock.id;
   }
-  for (const id of update.completedEventIds ?? []) explicitlyCompletedIds.add(id);
-
   const clockSlot = clockSlotId !== null ? slotMap.get(clockSlotId) : undefined;
+  const unverifiedCompletions: EventId[] = [];
+  for (const id of update.completedEventIds ?? []) {
+    // A standalone world reduction records directives. A solve has actual booking evidence.
+    if (!completedOverride || completedOverride.has(id)) {
+      explicitlyCompletedIds.add(id);
+    } else {
+      unverifiedCompletions.push(id);
+    }
+  }
   let budget = prev.budget;
 
   switch (update.type) {
@@ -139,17 +165,9 @@ export function applyUpdateToWorldState(
       }
       break;
     }
-    case 'SPONSOR_WITHDRAW': {
-      const amountCut = update.amount !== undefined ? Math.round(update.amount) : 0;
-      const percentCut = update.percent !== undefined ? Math.round((budget * update.percent) / 100) : 0;
-      budget = Math.max(0, budget - amountCut - percentCut);
-      break;
-    }
+    case 'SPONSOR_WITHDRAW':
     case 'BUDGET_CHANGE':
-      if (update.newBudget !== undefined) budget = Math.round(update.newBudget);
-      if (update.percentDelta !== undefined) budget = Math.round(budget * (1 + update.percentDelta / 100));
-      if (update.delta !== undefined) budget = budget + Math.round(update.delta);
-      budget = Math.max(0, budget);
+      budget = Math.max(0, revisedBudget(budget, update));
       break;
     case 'VOLUNTEER_UNAVAILABLE': {
       const removedSet = new Set(expandPhysicalOutageSlots(slots, slotOverlaps, clockSlot, update.slotIds));
@@ -167,7 +185,7 @@ export function applyUpdateToWorldState(
       break;
     }
     case 'VENUE_ADD':
-      venues.set(update.venue.id, cloneVenue(update.venue));
+      venues.set(update.venue.id, expandVenueClosures(update.venue, slots, slotOverlaps));
       break;
     case 'EVENT_CANCEL':
       cancelledEventIds.add(update.eventId);
@@ -195,22 +213,43 @@ export function applyUpdateToWorldState(
   }
 
   return {
+    scenarioRevision: nextRevision(prev.scenarioRevision, update), rulesVersion: prev.rulesVersion,
     step: prev.step + 1, clockSlotId, budget, slots, slotMap, slotOverlaps, venues, events, eventOrder,
     volunteers, operatingCosts, cancelledSpeakers, speakerUnavailableSlots,
-    cancelledEventIds, eventUnavailableSlots, explicitlyCompletedIds,
+    cancelledEventIds, eventUnavailableSlots, explicitlyCompletedIds, unverifiedCompletions,
+    initialClosures: prev.initialClosures,
+    attempts: new Map(prev.attempts), deposits: new Map(prev.deposits),
+    interruptedShifts: new Map(Array.from(prev.interruptedShifts, ([id, shifts]) => [id, new Map(shifts)])),
   };
 }
 
-export function describeUpdate(update: Update, effectiveClockSlotId?: SlotId | null): string {
+// Round each percentage result to whole rupees before applying the signed
+// amount. A sponsor percentage is a rounded cut from the previous cap.
+function revisedBudget(before: number, update: Extract<Update, { type: 'BUDGET_CHANGE' | 'SPONSOR_WITHDRAW' }>): number {
+  if (update.type === 'SPONSOR_WITHDRAW') return before - Math.round(before * (update.percent ?? 0) / 100) - (update.amount ?? 0);
+  const base = update.newBudget ?? before;
+  return Math.round(base * (100 + (update.percentDelta ?? 0)) / 100) + (update.delta ?? 0);
+}
+
+function withdrawalText(update: Extract<Update, { type: 'SPONSOR_WITHDRAW' }>) {
+  const cuts = [];
+  if (update.percent !== undefined) cuts.push(`${update.percent}%`);
+  if (update.amount !== undefined) cuts.push(`INR ${update.amount}`);
+  return `Sponsor withdrew ${cuts.join(' and ')}`;
+}
+
+export function describeUpdate(update: Update, effectiveClockSlotId?: SlotId | null, budgetBefore?: number): string {
   const clockLabel =
     effectiveClockSlotId !== undefined && effectiveClockSlotId !== null && effectiveClockSlotId !== update.atSlotId
       ? ` (effective at ${effectiveClockSlotId}, requested ${update.atSlotId ?? 'pre-fest'})`
       : update.atSlotId
         ? ` (at ${update.atSlotId})`
         : ' (pre-fest)';
-  const prefix = `${update.id}${clockLabel}: `;
-  if (update.description) {
-    return `${prefix}${update.description}`;
+  const prefix = `${update.id}${clockLabel}: ${update.description ? update.description + ' · ' : ''}`;
+  if (budgetBefore !== undefined && (update.type === 'SPONSOR_WITHDRAW' || update.type === 'BUDGET_CHANGE')) {
+    const raw = revisedBudget(budgetBefore, update);
+    const label = update.type === 'BUDGET_CHANGE' ? 'Budget updated' : withdrawalText(update);
+    return `${prefix}${label} · Final cap INR ${Math.max(0, raw).toLocaleString('en-IN')}${raw < 0 ? ' (zero floor)' : ''}`;
   }
   switch (update.type) {
     case 'SPEAKER_CANCEL':
@@ -218,11 +257,9 @@ export function describeUpdate(update: Update, effectiveClockSlotId?: SlotId | n
     case 'VENUE_CLOSE':
       return `${prefix}Closed venues ${update.venueIds.join(', ')}`;
     case 'SPONSOR_WITHDRAW':
-      if (update.percent !== undefined && update.amount !== undefined) {
-        return `${prefix}Sponsor withdrew ${update.percent}% and INR ${update.amount}`;
-      }
-      return `${prefix}Sponsor withdrew ${update.percent !== undefined ? `${update.percent}%` : `INR ${update.amount ?? 0}`}`;
+      return prefix + withdrawalText(update);
     case 'BUDGET_CHANGE':
+      if (update.newBudget !== undefined && update.delta !== undefined) return `${prefix}Budget set to INR ${update.newBudget} then changed by INR ${update.delta}`;
       if (update.newBudget !== undefined) return `${prefix}Budget set to INR ${update.newBudget}`;
       if (update.percentDelta !== undefined) return `${prefix}Budget changed by ${update.percentDelta}%`;
       return `${prefix}Budget changed by INR ${update.delta ?? 0}`;
@@ -234,8 +271,16 @@ export function describeUpdate(update: Update, effectiveClockSlotId?: SlotId | n
       return `${prefix}Added venue ${update.venue.id} (capacity ${update.venue.capacity})`;
     case 'EVENT_CANCEL':
       return `${prefix}Cancelled event ${update.eventId}`;
-    case 'COST_CHANGE':
-      return `${prefix}Updated operating/event/venue costs`;
+    case 'COST_CHANGE': {
+      const changes: string[] = [];
+      if (update.fixedOverhead !== undefined) changes.push(`fixed overhead set to INR ${update.fixedOverhead.toLocaleString('en-IN')}`);
+      if (update.volunteerCostPerSlot !== undefined) changes.push(`volunteer cost/slot set to INR ${update.volunteerCostPerSlot.toLocaleString('en-IN')}`);
+      if (update.costPerSlot !== undefined) changes.push(`venue ${update.venueId ?? ''} cost/slot set to INR ${update.costPerSlot.toLocaleString('en-IN')}`.trim());
+      if (update.baseCost !== undefined) changes.push(`event ${update.eventId ?? ''} base cost set to INR ${update.baseCost.toLocaleString('en-IN')}`.trim());
+      return `${prefix}${changes.join('; ') || 'Updated costs'}`;
+    }
+    case 'RESTART_APPROVE':
+      return `${prefix}Organizer approved a full restart of ${update.proposal.eventId}`;
     case 'EVENT_ADD':
       return `${prefix}Added event ${update.event.id}`;
   }
@@ -248,6 +293,10 @@ export function computeUnassignedVolunteers(
   const assignedAny = new Set<VolunteerId>();
   const busyBySlot = new Map<SlotId, Set<VolunteerId>>();
   const assignedSlots = new Map<VolunteerId, number>();
+  for (const [id, shifts] of world.interruptedShifts) {
+    assignedAny.add(id);
+    assignedSlots.set(id, shifts.size);
+  }
   for (const assignment of assignments) {
     if (assignment.status === 'cancelled') continue;
     for (const vId of assignment.volunteerIds) {
@@ -277,6 +326,11 @@ export function computeUnassignedVolunteers(
       const list = idleLists.get(sId);
       if (!list) continue;
       const overlapIds = world.slotOverlaps.get(sId);
+      const prior = world.interruptedShifts.get(vol.id);
+      if (prior && overlapIds?.some(id => {
+        const released = prior.get(id);
+        return released !== undefined && isSlotBeforeClock(world.slotMap, sId, released);
+      })) continue;
       const isBusy = !overlapIds || overlapIds.length === 1
         ? (busyBySlot.get(overlapIds ? overlapIds.at(0) ?? sId : sId)?.has(vol.id) ?? false)
         : overlapIds.some((oId) => busyBySlot.get(oId)?.has(vol.id));

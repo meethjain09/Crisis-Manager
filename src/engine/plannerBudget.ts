@@ -6,6 +6,7 @@ import {
   type BudgetState,
 } from './budgetExchange.js';
 import { runBudgetUnlockingRefill, runOneForTwoExchange } from './budgetOneForTwo.js';
+import { optimizeBudgetSchedule } from './budgetOptimizer.js';
 import { computeCancelledEventCost, computeTotalSpend } from './cost.js';
 import { commitVolunteers, compareIds, releaseVolunteers } from './staffing.js';
 import type { VolunteerUsage } from './staffing.js';
@@ -93,7 +94,7 @@ export function enforceInitialBudget(
   venueBusy: Map<string, EventId>,
   speakerBusy: Map<string, EventId>,
   volUsage: VolunteerUsage,
-): void {
+) {
   const unbookDraft = (ev: FestEvent): void => {
     const entry = draftByEvent.get(ev.id);
     if (!entry) return;
@@ -115,7 +116,7 @@ export function enforceInitialBudget(
     assignments: function* () { for (const entry of draftByEvent.values()) yield entry.assignment; },
     isEligibleForRecover: (ev) => {
       if (draftByEvent.get(ev.id)?.assignment.status !== 'cancelled') return false;
-      if (world.cancelledEventIds.has(ev.id)) return false;
+      if (world.cancelledEventIds.has(ev.id) || world.cancelledSpeakers.has(ev.speakerId ?? '')) return false;
       return ev.speakerId === undefined || !world.cancelledSpeakers.has(ev.speakerId);
     },
     save: (ev) => {
@@ -168,4 +169,5 @@ export function enforceInitialBudget(
   refillCancelledWithinBudget(state, compareInitialPriority, 'INITIAL_PLAN', 'Scheduled');
   runBudgetUnlockingRefill(state, compareInitialPriority, 'INITIAL_PLAN', 'Scheduled');
   runOneForTwoExchange(state, compareInitialPriority);
+  return optimizeBudgetSchedule(state);
 }

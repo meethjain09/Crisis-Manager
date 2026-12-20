@@ -67,6 +67,7 @@ function buildSnapshot(
   const lockedSpend = computeLockedSpend(assignments);
   const { unassignedVolunteerIds, unassignedBySlot } = computeUnassignedVolunteers(world, assignments);
   return {
+    scenarioRevision: world.scenarioRevision, rulesVersion: world.rulesVersion,
     step: world.step,
     updateId: null,
     updateSummary: 'test',
@@ -74,17 +75,22 @@ function buildSnapshot(
     budget: world.budget,
     fixedOverhead: world.operatingCosts.fixedOverhead,
     lockedSpend,
+    incurredSpend: 10000 + lockedSpend,
+    bookedSpend: totalSpend - 10000 - lockedSpend,
+    commitmentDeficit: 0,
     totalSpend,
     remainingFunds: world.budget - totalSpend,
-    assignments,
+    assignments: assignments.map(a => ({ ...a, incurred: a.locked ? a.cost.total : 0, attempts: world.attempts.get(a.eventId) })),
     unassignedVolunteerIds,
     unassignedBySlot,
     changeLog: assignments.map((a) => ({
       updateId: null,
+      cause: 'Initial timetable', statusBefore: null, statusAfter: a.status,
+      costBreakdownBefore: null, costBreakdownAfter: a.cost,
       eventId: a.eventId,
       action: a.status === 'cancelled' ? 'cancelled' : 'scheduled',
       from: null,
-      to: a.status === 'cancelled' ? null : { slotId: a.slotId, venueId: a.venueId, volunteerIds: a.volunteerIds },
+      to: a.status === 'cancelled' ? null : { slotId: a.slotId, slotIds: a.slotIds, venueId: a.venueId, volunteerIds: a.volunteerIds },
       reasonCode: 'INITIAL_PLAN',
       reason: 'test',
       costBefore: 0,
@@ -99,7 +105,7 @@ function buildSnapshot(
       eventsMoved: 0,
       eventsCancelledNow: 0,
       eventsReinstated: 0,
-      spendDelta: 0,
+      budgetDelta: 0, overheadDelta: 0, noEffect: false, spendDelta: 0,
       attendanceServedDelta: 0,
       priorityScoreDelta: 0,
     },
@@ -243,6 +249,8 @@ describe('validateSnapshot', () => {
       { id: 'U2', type: 'VENUE_CLOSE', atSlotId: 'D2S1', venueIds: ['V220'] },
     );
 
+    w1.attempts.set('E1', [{ number: 1, venueId: 'V220', volunteerIds: ['VOL1', 'VOL2'], fixedFee: 10000,
+      worked: [{ slotId: 'D1S1', venueRate: 8000, staffRate: 500, end: '11:00' }] }]);
     const snap1Valid = buildSnapshot(
       scenario,
       w1,
@@ -256,9 +264,11 @@ describe('validateSnapshot', () => {
           {
             updateId: 'U2',
             eventId: 'E1',
+            cause: 'test', statusBefore: 'scheduled', statusAfter: 'completed',
+            costBreakdownBefore: e1Cost, costBreakdownAfter: e1Cost,
             action: 'locked',
-            from: { slotId: 'D1S1', venueId: 'V220', volunteerIds: ['VOL1', 'VOL2'] },
-            to: { slotId: 'D1S1', venueId: 'V220', volunteerIds: ['VOL1', 'VOL2'] },
+            from: { slotId: 'D1S1', slotIds: ['D1S1'], venueId: 'V220', volunteerIds: ['VOL1', 'VOL2'] },
+            to: { slotId: 'D1S1', slotIds: ['D1S1'], venueId: 'V220', volunteerIds: ['VOL1', 'VOL2'] },
             reasonCode: 'EVENT_COMPLETED_LOCKED',
             reason: 'Completed before D2S1',
             costBefore: e1Cost.total,
@@ -270,7 +280,7 @@ describe('validateSnapshot', () => {
           budgetBefore: scenario.budget, budgetAfter: w1.budget,
           eventsCompletedLocked: 1, eventsKept: 1, eventsMoved: 0,
           eventsCancelledNow: 0, eventsReinstated: 0,
-          spendDelta: 0, attendanceServedDelta: 0, priorityScoreDelta: 0,
+          budgetDelta: 0, overheadDelta: 0, noEffect: false, spendDelta: 0, attendanceServedDelta: 0, priorityScoreDelta: 0,
         },
       },
     );

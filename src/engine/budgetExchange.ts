@@ -1,4 +1,4 @@
-import { computeActiveEventCost, computeCancelledEventCost } from './cost.js';
+import { bookingBase, bookingCost, cancelledCost } from './ledger.js';
 import { bookResource, formatInr, isResourceFree, releaseResource } from './plannerBudget.js';
 import { getOccupiedSlots, isSlotBeforeClock } from './slots.js';
 import { allocateVolunteersForEvent, compareIds, type VolunteerUsage } from './staffing.js';
@@ -23,6 +23,7 @@ export interface BudgetState {
   venueBusy: Map<string, EventId>;
   speakerBusy: Map<string, EventId>;
   volUsage: VolunteerUsage;
+  prevByEvent?: ReadonlyMap<EventId, Assignment>;
 }
 
 export function minEventNetCost(world: WorldState, ev: FestEvent): number {
@@ -31,9 +32,9 @@ export function minEventNetCost(world: WorldState, ev: FestEvent): number {
     if (v.capacity >= ev.expectedAttendance && v.costPerSlot < minVenueCost) minVenueCost = v.costPerSlot;
   }
   if (!Number.isFinite(minVenueCost)) return Infinity;
-  const minActive = Math.round(ev.baseCost) + Math.round(minVenueCost * ev.durationSlots) +
+  const minActive = bookingBase(world, ev) + Math.round(minVenueCost * ev.durationSlots) +
     Math.round(ev.minVolunteers * world.operatingCosts.volunteerCostPerSlot * ev.durationSlots);
-  return minActive - computeCancelledEventCost(ev).total;
+  return minActive - cancelledCost(world, ev).total;
 }
 
 export function isEventBlockedAt(state: BudgetState, ev: FestEvent, slotIds: readonly SlotId[]): boolean {
@@ -60,7 +61,7 @@ export function runSameSlotDownsize(state: BudgetState, extraNote?: (ev: FestEve
       for (const alt of state.world.venues.values()) {
         if (alt.id === currVenue.id || alt.capacity < event.expectedAttendance || alt.costPerSlot >= currVenue.costPerSlot) continue;
         if (assign.slotIds.some((sId) => alt.closedSlotIds.includes(sId)) || !isResourceFree(state.venueBusy, alt.id, assign.slotIds, state.world.slotOverlaps, assign.eventId)) continue;
-        const newCost = computeActiveEventCost(event, alt, assign.volunteerIds.length, state.world.operatingCosts);
+        const newCost = bookingCost(state.world, event, alt, assign.volunteerIds.length);
         const savings = assign.cost.total - newCost.total;
         if (savings > 0 && (!best || savings > best.savings || (savings === best.savings && compareIds(event.id, best.event.id) < 0))) {
           best = { assign, event, oldVenueId: currVenue.id, newVenue: alt, newCost, savings };
@@ -92,7 +93,7 @@ export function runCrossSlotRelocationForBudget(state: BudgetState): void {
       const event = world.events.get(assign.eventId);
       if (!event || assign.slotId === null || assign.venueId === null) continue;
       const oldIdx = world.slotMap.get(assign.slotId)?.index ?? 0;
-      const minBaseStaff = Math.round(event.baseCost) + Math.round(event.minVolunteers * world.operatingCosts.volunteerCostPerSlot * event.durationSlots);
+      const minBaseStaff = bookingBase(world, event) + Math.round(event.minVolunteers * world.operatingCosts.volunteerCostPerSlot * event.durationSlots);
       const fitVenues = venuesByCost.filter((v) => v.capacity >= event.expectedAttendance && minBaseStaff + Math.round(v.costPerSlot * event.durationSlots) < assign.cost.total);
       if (fitVenues.length === 0) continue;
       const saved = state.save(event);
@@ -107,7 +108,7 @@ export function runCrossSlotRelocationForBudget(state: BudgetState): void {
         if (maxPossibleSavings <= 0 || (best !== undefined && (maxPossibleSavings < best.savings || (maxPossibleSavings === best.savings && event.priority > best.event.priority)))) continue;
         const volunteerIds = allocateVolunteersForEvent(world, event, slotIds, state.volUsage, assign.volunteerIds);
         if (!volunteerIds) continue;
-        const cost = computeActiveEventCost(event, freeVenue, volunteerIds.length, world.operatingCosts);
+        const cost = bookingCost(world, event, freeVenue, volunteerIds.length);
         if (cost.total >= assign.cost.total) continue;
         const savings = assign.cost.total - cost.total;
         const dist = Math.abs(slot.index - oldIdx);
@@ -132,7 +133,7 @@ export function runValuePerRupeePrune(state: BudgetState): void {
       if (assign.status === 'cancelled' || assign.locked) continue;
       const event = state.world.events.get(assign.eventId);
       if (!event) continue;
-      const savings = assign.cost.total - computeCancelledEventCost(event).total;
+      const savings = assign.cost.total - cancelledCost(state.world, event).total;
       if (savings <= 0) continue;
       const ratio = event.priority / savings;
       const worse = !victim || ratio < victim.ratio ||
@@ -147,7 +148,7 @@ export function runValuePerRupeePrune(state: BudgetState): void {
 
 export function findBestPlacement(state: BudgetState, event: FestEvent, maxCost: number, cheapestFirst: boolean, futureSlots: readonly Slot[], venuesByCost: readonly Venue[]): PlacementCand | undefined {
   const { world } = state;
-  const minBaseStaff = Math.round(event.baseCost) + Math.round(event.minVolunteers * world.operatingCosts.volunteerCostPerSlot * event.durationSlots);
+  const minBaseStaff = bookingBase(world, event) + Math.round(event.minVolunteers * world.operatingCosts.volunteerCostPerSlot * event.durationSlots);
   const fitVenues = venuesByCost.filter((v) => v.capacity >= event.expectedAttendance && minBaseStaff + Math.round(v.costPerSlot * event.durationSlots) <= maxCost);
   const firstFit = fitVenues.at(0);
   if (!firstFit) return undefined;
@@ -175,7 +176,7 @@ export function findBestPlacement(state: BudgetState, event: FestEvent, maxCost:
     const volunteerIds = allocateVolunteersForEvent(world, event, slotIds, state.volUsage);
     if (!volunteerIds) continue;
     for (const venue of candidates) {
-      const cost = computeActiveEventCost(event, venue, volunteerIds.length, world.operatingCosts);
+      const cost = bookingCost(world, event, venue, volunteerIds.length);
       if (cost.total > maxCost) break;
       const cand: PlacementCand = { slot, slotIds, venue, volunteerIds, cost };
       const better = !best || (cheapestFirst
@@ -210,7 +211,7 @@ export function refillCancelledWithinBudget(state: BudgetState, comparePriority:
   const recoverable = state.world.eventOrder.map((id) => state.world.events.get(id)).filter((ev): ev is FestEvent => ev !== undefined && state.isEligibleForRecover(ev)).sort(comparePriority);
   for (const event of recoverable) {
     if (maxSlotFreeVol < event.minVolunteers) continue;
-    const headroom = state.world.budget - state.getSpend() + computeCancelledEventCost(event).total;
+    const headroom = state.world.budget - state.getSpend() + cancelledCost(state.world, event).total;
     const chosen = findBestPlacement(state, event, headroom, false, futureSlots, venuesByCost);
     if (chosen) {
       state.bookActive(event, chosen, reasonCode, `${verb} ${event.id} at ${chosen.slot.id} in ${chosen.venue.id} (${formatInr(chosen.cost.total)}) within budget ${formatInr(state.world.budget)}`);

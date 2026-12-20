@@ -200,8 +200,8 @@ export function GlobalsAndSlotsEditor({ scenario, onChange }: GlobalsAndSlotsEdi
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {scenario.slots.map((slot) => (
                 <tr key={slot.id}>
-                  <td className="px-2 py-1.5 font-mono font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">{slot.id}</td>
-                  <td className="px-2 py-1.5">
+                  <td data-field="ID" className="px-2 py-1.5 font-mono font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">{slot.id}</td>
+                  <td data-field="Day" className="px-2 py-1.5">
                     <input
                       type="number"
                       min={1}
@@ -211,7 +211,7 @@ export function GlobalsAndSlotsEditor({ scenario, onChange }: GlobalsAndSlotsEdi
                       className={`${CELL_INPUT_CLASS} w-14`}
                     />
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td data-field="Start" className="px-2 py-1.5">
                     <input
                       type="text"
                       aria-label={`Slot ${slot.id} start time`}
@@ -220,7 +220,7 @@ export function GlobalsAndSlotsEditor({ scenario, onChange }: GlobalsAndSlotsEdi
                       className={`${CELL_INPUT_CLASS} w-16 font-mono`}
                     />
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td data-field="End" className="px-2 py-1.5">
                     <input
                       type="text"
                       aria-label={`Slot ${slot.id} end time`}
@@ -229,7 +229,7 @@ export function GlobalsAndSlotsEditor({ scenario, onChange }: GlobalsAndSlotsEdi
                       className={`${CELL_INPUT_CLASS} w-16 font-mono`}
                     />
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td data-field="Label" className="px-2 py-1.5">
                     <input
                       type="text"
                       aria-label={`Slot ${slot.id} label`}

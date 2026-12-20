@@ -6,6 +6,7 @@ import {
   type BudgetState,
 } from './budgetExchange.js';
 import { runBudgetUnlockingRefill, runOneForTwoExchange } from './budgetOneForTwo.js';
+import { optimizeBudgetSchedule } from './budgetOptimizer.js';
 import {
   bookActiveAssignment,
   currentStepSpend,
@@ -23,18 +24,19 @@ export function compareEventPriority(a: FestEvent, b: FestEvent): number {
   return compareIds(a.id, b.id);
 }
 
-export function enforceStepBudgetAndRecover(ctx: StepContext): void {
+export function enforceStepBudgetAndRecover(ctx: StepContext) {
   const state: BudgetState = {
     step: ctx.world.step,
     world: ctx.world,
     venueBusy: ctx.venueBusy,
     speakerBusy: ctx.speakerBusy,
     volUsage: ctx.volUsage,
+    prevByEvent: ctx.prevByEvent,
     getSpend: () => currentStepSpend(ctx),
     assignments: () => ctx.assignmentsByEvent.values(),
     isEligibleForRecover: (ev) => {
       if (ctx.assignmentsByEvent.get(ev.id)?.status !== 'cancelled') return false;
-      if (ctx.hardCancelledIds.has(ev.id) || ctx.world.cancelledEventIds.has(ev.id)) return false;
+      if (ctx.world.attempts.has(ev.id) || ctx.hardCancelledIds.has(ev.id) || ctx.world.cancelledEventIds.has(ev.id)) return false;
       return ev.speakerId === undefined || !ctx.world.cancelledSpeakers.has(ev.speakerId);
     },
     save: (ev) => {
@@ -89,4 +91,5 @@ export function enforceStepBudgetAndRecover(ctx: StepContext): void {
   refillCancelledWithinBudget(state, compareEventPriority, 'FUNDS_OR_ROOM_FREED', 'Reinstated');
   runBudgetUnlockingRefill(state, compareEventPriority, 'FUNDS_OR_ROOM_FREED', 'Reinstated');
   runOneForTwoExchange(state, compareEventPriority);
+  return optimizeBudgetSchedule(state);
 }

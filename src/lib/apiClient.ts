@@ -4,7 +4,7 @@ import {
   MAX_PARSE_TEXT_LENGTH,
   parseDisruptionWithDiagnostics,
   sanitizeText,
-  UpdateSchema,
+  DisruptionSchema,
   type Scenario,
   type Snapshot,
   type Update,
@@ -18,7 +18,7 @@ const ParseResponseSchema = z.object({
   ok: z.literal(true),
   provider: ProviderSchema,
   cached: z.boolean(),
-  updates: z.array(UpdateSchema),
+  updates: z.array(DisruptionSchema),
 });
 
 const BriefingResponseSchema = z.object({

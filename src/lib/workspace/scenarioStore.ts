@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { SCENARIO_PRESETS } from '../../data/presets';
 import {
   generateSecureId,
+  RULES_VERSION,
   parseScenarioStrict,
   sanitizeText,
   ScenarioSchema,
@@ -54,7 +55,7 @@ const RecoverablePlanEntrySchema = z.object({
     volunteers: z.array(z.unknown()),
     operatingCosts: z.record(z.string(), z.unknown()),
     updates: z.array(z.unknown()),
-  }),
+  }).passthrough(),
   updatedAt: z.string().min(1).max(64).optional(),
 });
 
@@ -91,10 +92,40 @@ function buildStarterPlans(): SavedPlan[] {
   }));
 }
 
+function originalKey(userId: string, id: string): string {
+  return `crisis-manager-original:${userId}:${id}`;
+}
+
+export function originalPlan(userId: string, id: string): string | null {
+  try {
+    const archived = window.localStorage.getItem(originalKey(userId, id));
+    if (archived) return archived;
+    const plans: unknown = JSON.parse(window.localStorage.getItem(storageKeyFor(userId)) ?? '[]');
+    const prior = Array.isArray(plans) && plans.find(p => p?.id === id && p.rulesVersion !== RULES_VERSION);
+    return prior ? JSON.stringify(prior) : null;
+  } catch { return null; }
+}
+
 export function saveUserPlans(userId: string, plans: readonly SavedPlan[]): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(storageKeyFor(userId), JSON.stringify(plans));
+    const key = storageKeyFor(userId);
+    const stored = window.localStorage.getItem(key);
+    if (stored) {
+      const previous: unknown = JSON.parse(stored);
+      if (Array.isArray(previous)) {
+        const kept = new Set(plans.map(p => p.id));
+        for (const prior of previous) {
+          if (!prior || typeof prior.id !== 'string') continue;
+          const archive = originalKey(userId, prior.id);
+          if (!kept.has(prior.id)) continue;
+          if (prior.rulesVersion !== RULES_VERSION && !window.localStorage.getItem(archive)) {
+            window.localStorage.setItem(archive, JSON.stringify(prior));
+          }
+        }
+      }
+    }
+    window.localStorage.setItem(key, JSON.stringify(plans.map(p => ({ ...p, rulesVersion: RULES_VERSION }))));
   } catch {
     // Restricted storage prevents persistence; in-memory state remains active.
   }

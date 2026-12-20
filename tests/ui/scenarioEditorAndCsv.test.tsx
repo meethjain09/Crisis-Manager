@@ -15,7 +15,7 @@ afterEach(() => {
 
 function renderDemoApp(): void {
   render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: 'Continue with Demo Workspace (1-Click)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open local demo' }));
 }
 
 describe('Interactive Scenario Editor & CSV Import UI', () => {
@@ -33,10 +33,11 @@ describe('Interactive Scenario Editor & CSV Import UI', () => {
 
     fireEvent.change(budgetInput, { target: { value: '420000' } });
     fireEvent.change(attendeesInput, { target: { value: '3500' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
 
     const text = document.body.textContent ?? '';
     expect(text).toContain('3,500 Attendees');
-    expect(text).toContain('of ₹4,20,000');
+    expect(screen.getByRole('region', { name: 'Budget' }).textContent).toContain('₹4,20,000');
     expect(text).toContain('VALID ✓');
   });
 
@@ -81,6 +82,7 @@ describe('Interactive Scenario Editor & CSV Import UI', () => {
 
   it('5. expands a schedule row to reveal cost/staff details and jumps to Changes tab', () => {
     renderDemoApp();
+    fireEvent.click(screen.getByRole('tab', { name: 'Schedule' }));
     const rowBtn = screen.getByRole('button', { name: /E01/i });
     expect(rowBtn.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(rowBtn);

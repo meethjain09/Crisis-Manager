@@ -31,6 +31,17 @@ export function sortSlotsChronologically(slots: readonly Slot[]): Slot[] {
   return [...slots].sort((a, b) => a.index - b.index);
 }
 
+export function timetableBreaks(slotMap: ReadonlyMap<SlotId, Slot>, ids: readonly SlotId[]): string {
+  let note = '';
+  let prior: Slot | undefined;
+  for (const id of ids) {
+    const next = slotMap.get(id);
+    if (prior && next && prior.end < next.start) note += `. Timetable break ${prior.end}–${next.start}`;
+    prior = next;
+  }
+  return note;
+}
+
 export function buildSlotIndex(slots: readonly Slot[]): Map<SlotId, Slot> {
   const map = new Map<SlotId, Slot>();
   for (const slot of slots) {
@@ -194,9 +205,13 @@ export function expandPhysicalOutageSlots(
   if (explicitSlotIds === undefined) {
     return slots.filter((s) => isSlotRemainingAtClock(s, clockSlot)).map((s) => s.id);
   }
+  if (!explicitSlotIds.length) return [];
+  const remaining = clockSlot ? slots.filter(s => isSlotRemainingAtClock(s, clockSlot)) : slots;
+  const requested = new Set(explicitSlotIds);
   const expanded = new Set<SlotId>();
-  for (const sId of explicitSlotIds) {
-    for (const oId of slotOverlaps.get(sId) ?? [sId]) expanded.add(oId);
+  for (const slot of remaining) {
+    if (!requested.has(slot.id)) continue;
+    for (const id of slotOverlaps.get(slot.id) ?? [slot.id]) expanded.add(id);
   }
-  return slots.filter((s) => expanded.has(s.id) && isSlotRemainingAtClock(s, clockSlot)).map((s) => s.id);
+  return remaining.filter(s => expanded.has(s.id)).map(s => s.id);
 }

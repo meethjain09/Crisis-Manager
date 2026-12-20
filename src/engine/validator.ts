@@ -59,6 +59,7 @@ export function validateSnapshot(
   const volunteerSlotOwner = new Map<string, string>();
   const speakerSlotOwner = new Map<string, string>();
   const volunteerTotalSlots = new Map<string, number>();
+  for (const [id, shifts] of world.interruptedShifts) volunteerTotalSlots.set(id, shifts.size);
 
   for (const assignment of snapshot.assignments) {
     if (assignment.status === 'cancelled') continue;

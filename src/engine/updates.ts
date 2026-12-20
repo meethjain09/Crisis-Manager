@@ -1,10 +1,14 @@
-import { computeActiveEventCost, computeLockedSpend, computeTotalSpend } from './cost.js';
+import { applyApproval, matchApproval, proposeRestarts } from './restart.js';
+import { computeLockedSpend, computeTotalSpend } from './cost.js';
+import { attachHistory, bookingCost, financialTotals, recordWork } from './ledger.js';
 import { buildInitialPlan } from './planner.js';
 import { bookActiveAssignment, setCancelledAssignment, type CausalNote, type StepContext } from './repairState.js';
 import { runStepRepair } from './repair.js';
+import { scenarioRevision } from './revision.js';
+import { finalizeBudgetSearch } from './searchReport.js';
 import { classifyEventLockAtClock, isClockAtOrAfter, isSlotRemainingAtClock } from './slots.js';
 import { createVolunteerUsage } from './staffing.js';
-import { buildReconciledChangeLogEntry, sameStringSetOrderInsensitive } from './stepAccounting.js';
+import { buildReconciledChangeLogEntry, eventChanged, sameStringSetOrderInsensitive } from './stepAccounting.js';
 import { checkPreviousStillValid, formatSlotTime } from './updateChecks.js';
 import { validateSnapshot } from './validator.js';
 import { getFrozenExpectedStatus } from './validatorConsistency.js';
@@ -25,7 +29,7 @@ function servedTotals(world: WorldState, assignments: readonly Assignment[]): { 
 
 function advanceWorldForUpdate(prevWorld: WorldState, prevSnap: Snapshot | undefined, update: Update): WorldState {
   let nextClockSlotId = prevWorld.clockSlotId;
-  if (update.atSlotId !== null) {
+  if (update.type !== 'RESTART_APPROVE' && update.atSlotId !== null) {
     const updSlot = prevWorld.slotMap.get(update.atSlotId);
     const prevClock = prevWorld.clockSlotId !== null ? prevWorld.slotMap.get(prevWorld.clockSlotId) : undefined;
     if (updSlot && (prevClock === undefined || isClockAtOrAfter(updSlot, prevClock))) nextClockSlotId = updSlot.id;
@@ -39,7 +43,23 @@ function advanceWorldForUpdate(prevWorld: WorldState, prevSnap: Snapshot | undef
       if (done) completedBeforeUpdate.add(prev.eventId);
     }
   }
-  return applyUpdateToWorldState(prevWorld, update, completedBeforeUpdate);
+  const next = applyUpdateToWorldState(prevWorld, update, completedBeforeUpdate);
+  if (prevSnap && update.type === 'RESTART_APPROVE') next.approvedRestart = matchApproval(prevSnap, update);
+  for (const a of prevSnap?.assignments ?? []) {
+    if (a.status === 'cancelled') {
+      const event = prevWorld.events.get(a.eventId);
+      if (event && !prevWorld.attempts.has(a.eventId) && !prevWorld.deposits.has(a.eventId) && a.cost.sunk > 0) {
+        next.deposits.set(a.eventId, Math.min(a.cost.sunk, event.baseCost));
+      }
+      continue;
+    }
+    if (a.status === 'completed') continue;
+    const stopped = !completedBeforeUpdate.has(a.eventId) &&
+      classifyEventLockAtClock(next.slotMap, a.slotIds, next.clockSlotId) === 'in_progress' &&
+      getFrozenExpectedStatus(next, a) === null;
+    recordWork(prevWorld, next, a, stopped ? describeUpdate(update, next.clockSlotId) : undefined);
+  }
+  return next;
 }
 
 function processSingleUpdate(
@@ -63,6 +83,8 @@ function processSingleUpdate(
     hardCancelledIds: new Set(),
   };
 
+  for (const [id, shifts] of nextWorld.interruptedShifts) ctx.volUsage.assignedSlotCount.set(id, shifts.size);
+
   // Step A: lock frozen events first.
   for (const prev of prevSnap.assignments) {
     const frozenStatus = getFrozenExpectedStatus(nextWorld, prev);
@@ -71,10 +93,13 @@ function processSingleUpdate(
     const venue = prev.venueId !== null ? nextWorld.venues.get(prev.venueId) : undefined;
     const slot = prev.slotId !== null ? nextWorld.slotMap.get(prev.slotId) : undefined;
     if (!ev || !venue || !slot) continue;
-    const note: CausalNote | undefined = prev.locked
+    const cost = bookingCost(nextWorld, ev, venue, prev.volunteerIds.length);
+    const note: CausalNote | undefined = cost.total !== prev.cost.total
+      ? { reasonCode: 'COST_CHANGED', reason: `Repriced unstarted slots for ${ev.id} from INR ${prev.cost.total} to INR ${cost.total}` }
+      : prev.locked
       ? undefined
       : { reasonCode: 'EVENT_COMPLETED_LOCKED', reason: `Event locked as ${frozenStatus} at clock ${nextWorld.clockSlotId ?? 'start'}` };
-    bookActiveAssignment(ctx, ev, { slot, slotIds: [...prev.slotIds], venue, volunteerIds: [...prev.volunteerIds], cost: { ...prev.cost } }, frozenStatus, true, note);
+    bookActiveAssignment(ctx, ev, { slot, slotIds: [...prev.slotIds], venue, volunteerIds: [...prev.volunteerIds], cost }, frozenStatus, true, note);
   }
 
   // Step B: classify remaining events in deterministic eventOrder.
@@ -144,7 +169,7 @@ function processSingleUpdate(
       ctx.brokenEventIds.push(eventId);
       continue;
     }
-    const cost = computeActiveEventCost(event, venue, prev.volunteerIds.length, nextWorld.operatingCosts);
+    const cost = bookingCost(nextWorld, event, venue, prev.volunteerIds.length);
     const note: CausalNote | undefined = cost.total !== prev.cost.total
       ? { reasonCode: 'COST_CHANGED', reason: `Updated event cost INR ${prev.cost.total} -> INR ${cost.total}` }
       : undefined;
@@ -152,19 +177,20 @@ function processSingleUpdate(
   }
 
   // Step C: run 6-rung repair + budget enforcement + recovery.
-  runStepRepair(ctx);
+  const approval = update.type === 'RESTART_APPROVE';
+  const accepted = approval && applyApproval(ctx);
+  const search = !approval ? runStepRepair(ctx) : { method: 'heuristic' as const, limitReached: false };
 
   // Step D: build exact 1:1 assignments, disposition, changeLog, and impact.
   const assignments: Assignment[] = [];
   const changeLog: ChangeLogEntry[] = [];
+  const updateSummary = approval && !accepted
+    ? `${update.id} rejected stale or duplicate restart. Review the current proposal.`
+    : describeUpdate(update, nextWorld.clockSlotId, prevWorld.budget);
   for (const eventId of nextWorld.eventOrder) {
     const curr = ctx.assignmentsByEvent.get(eventId);
     if (!curr) continue;
     const prev = prevByEvent.get(eventId);
-    const changed =
-      prev === undefined || prev.status !== curr.status || prev.slotId !== curr.slotId ||
-      prev.venueId !== curr.venueId || !sameStringSetOrderInsensitive(prev.volunteerIds, curr.volunteerIds) ||
-      prev.locked !== curr.locked || prev.cost.total !== curr.cost.total;
 
     if (curr.locked) curr.disposition = 'locked';
     else if (curr.status === 'cancelled') curr.disposition = prev === undefined || prev.status !== 'cancelled' ? 'cancelled_now' : 'cancelled_prev';
@@ -186,11 +212,11 @@ function processSingleUpdate(
     }
     assignments.push(curr);
     if (curr.status !== 'cancelled') lastCancelCauseByEvent.delete(eventId);
-    if (changed) {
+    if (eventChanged(prev, curr)) {
       const ev = nextWorld.events.get(eventId);
       if (ev) {
         const entry = buildReconciledChangeLogEntry({
-          updateId: update.id, event: ev, prev, curr,
+          updateId: update.id, cause: updateSummary, event: ev, prev, curr,
           world: nextWorld, note: ctx.causalNotes.get(eventId),
         });
         if (curr.status === 'cancelled') lastCancelCauseByEvent.set(eventId, { reasonCode: entry.reasonCode, reason: entry.reason });
@@ -199,6 +225,7 @@ function processSingleUpdate(
     }
   }
 
+  attachHistory(nextWorld, assignments);
   const totalSpend = computeTotalSpend(assignments, nextWorld.operatingCosts);
   const lockedSpend = computeLockedSpend(assignments);
   const { unassignedVolunteerIds, unassignedBySlot } = computeUnassignedVolunteers(nextWorld, assignments);
@@ -208,10 +235,12 @@ function processSingleUpdate(
   const snapshot: Snapshot = {
     step: nextWorld.step,
     updateId: update.id,
-    updateSummary: describeUpdate(update, nextWorld.clockSlotId),
+    updateSummary,
+    scenarioRevision: nextWorld.scenarioRevision, rulesVersion: nextWorld.rulesVersion,
     clockSlotId: nextWorld.clockSlotId,
     budget: nextWorld.budget,
     fixedOverhead: nextWorld.operatingCosts.fixedOverhead,
+    ...financialTotals(nextWorld, assignments, totalSpend),
     lockedSpend,
     totalSpend,
     remainingFunds: nextWorld.budget - totalSpend,
@@ -220,6 +249,10 @@ function processSingleUpdate(
     unassignedBySlot,
     changeLog,
     impact: {
+      overheadDelta: nextWorld.operatingCosts.fixedOverhead - prevSnap.fixedOverhead,
+      budgetDelta: nextWorld.budget - prevSnap.budget,
+      noEffect: !changeLog.length && nextWorld.budget === prevSnap.budget &&
+        nextWorld.operatingCosts.fixedOverhead === prevSnap.fixedOverhead,
       budgetBefore: prevSnap.budget,
       budgetAfter: nextWorld.budget,
       eventsCompletedLocked: assignments.filter((a) => a.status === 'completed').length,
@@ -234,11 +267,19 @@ function processSingleUpdate(
     validation: { valid: true, violations: [] },
   };
   snapshot.validation = validateSnapshot(nextWorld, snapshot, prevSnap);
+  snapshot.search = finalizeBudgetSearch(snapshot, search);
+  if (accepted && !snapshot.validation.valid) throw new Error('Restart failed validation. Review the current schedule.');
+  if (assignments.some(a => a.recovery === 'approval')) snapshot.restartProposals = proposeRestarts(nextWorld, snapshot);
   return { world: nextWorld, snapshot };
 }
 
 export function buildStepWorlds(scenario: Scenario, result: SolveResult): WorldState[] {
-  const worlds: WorldState[] = [createInitialWorldState(scenario)];
+  const initial = createInitialWorldState(scenario);
+  if (scenarioRevision(scenario) !== result.scenarioRevision || initial.rulesVersion !== result.rulesVersion) {
+    throw new Error('Result revision does not match the scenario or current rules.');
+  }
+  for (const a of result.snapshots[0]?.assignments ?? []) if (a.status === 'completed') recordWork(initial, initial, a);
+  const worlds: WorldState[] = [initial];
   for (let idx = 0; idx < scenario.updates.length; idx++) {
     const prevWorld = worlds.at(-1);
     const update = scenario.updates.at(idx);
@@ -265,5 +306,5 @@ export function solveScenario(scenario: Scenario): SolveResult {
     prevWorld = next.world;
     prevSnap = next.snapshot;
   }
-  return { scenarioName: scenario.name, snapshots, final: snapshots.at(-1) ?? snap0 };
+  return { scenarioRevision: prevWorld.scenarioRevision, rulesVersion: w0.rulesVersion, scenarioName: scenario.name, snapshots, final: snapshots.at(-1) ?? snap0 };
 }

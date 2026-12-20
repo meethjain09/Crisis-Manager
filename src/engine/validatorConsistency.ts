@@ -1,6 +1,7 @@
-import { computeActiveEventCost, computeCancelledEventCost, computeLockedSpend, computeTotalSpend } from './cost.js';
+import { computeLockedSpend, computeTotalSpend } from './cost.js';
+import { bookingCost, cancelledCost, financialTotals, historyFields } from './ledger.js';
 import { classifyEventLockAtClock, isSlotRemainingAtClock } from './slots.js';
-import { classifyChangeAction, placementOf, sameStringSetOrderInsensitive } from './stepAccounting.js';
+import { classifyChangeAction, eventChanged, placementOf, sameStringSetOrderInsensitive } from './stepAccounting.js';
 import { computeUnassignedVolunteers, type WorldState } from './worldState.js';
 import type { Assignment, CostBreakdown, Placement, Snapshot, Violation } from './types.js';
 
@@ -14,7 +15,7 @@ function sameCost(a: CostBreakdown, b: CostBreakdown): boolean {
 
 function samePlacement(a: Placement | null, b: Placement | null): boolean {
   if (a === null || b === null) return a === b;
-  return a.slotId === b.slotId && a.venueId === b.venueId && sameStringSetOrderInsensitive(a.volunteerIds, b.volunteerIds);
+  return a.slotId === b.slotId && sameStringArray(a.slotIds ?? [], b.slotIds ?? []) && a.venueId === b.venueId && sameStringSetOrderInsensitive(a.volunteerIds, b.volunteerIds);
 }
 
 function assignmentAttendance(world: WorldState, a: Assignment): number {
@@ -57,7 +58,7 @@ function canInProgressContinue(world: WorldState, prev: Assignment): boolean {
 
 export function getFrozenExpectedStatus(world: WorldState, prev: Assignment): 'completed' | 'in_progress' | null {
   if (prev.status === 'cancelled' || prev.slotIds.length === 0) return null;
-  if (world.explicitlyCompletedIds.has(prev.eventId) || prev.status === 'completed') return 'completed';
+  if (prev.status === 'completed') return 'completed';
   let lockClass: 'upcoming' | 'in_progress' | 'completed';
   try {
     lockClass = classifyEventLockAtClock(world.slotMap, prev.slotIds, world.clockSlotId);
@@ -71,6 +72,9 @@ export function getFrozenExpectedStatus(world: WorldState, prev: Assignment): 'c
 
 export function validateConsistencyAndLocks(world: WorldState, snapshot: Snapshot, prevSnapshot: Snapshot | null): Violation[] {
   const violations: Violation[] = [];
+  for (const eventId of world.unverifiedCompletions) {
+    violations.push({ code: 'LOCKED_CHANGED', eventId, message: `Cannot confirm completion of ${eventId} before a booked event has finished` });
+  }
   const expectedOrderSet = new Set(world.eventOrder);
   const seenIds = new Set<string>();
   const currByEvent = new Map<string, Assignment>();
@@ -92,18 +96,20 @@ export function validateConsistencyAndLocks(world: WorldState, snapshot: Snapsho
   }
 
   const prevByEvent = new Map<string, Assignment>();
-  const frozenIds = new Set<string>();
+
   if (prevSnapshot !== null) {
     for (const prev of prevSnapshot.assignments) {
       prevByEvent.set(prev.eventId, prev);
       const curr = currByEvent.get(prev.eventId);
       const expectedStatus = getFrozenExpectedStatus(world, prev);
       if (expectedStatus === null || curr === undefined) continue;
-      frozenIds.add(prev.eventId);
+
       const unchanged =
         curr.locked === true && curr.status === expectedStatus && curr.slotId === prev.slotId &&
         curr.venueId === prev.venueId && sameStringArray(curr.slotIds, prev.slotIds) &&
-        sameStringSetOrderInsensitive(curr.volunteerIds, prev.volunteerIds) && sameCost(curr.cost, prev.cost);
+        sameStringSetOrderInsensitive(curr.volunteerIds, prev.volunteerIds) && (expectedStatus === 'in_progress' || sameCost(curr.cost, prev.cost)) &&
+        (expectedStatus !== 'completed' || (curr.effectiveAttendance === prev.effectiveAttendance &&
+          curr.effectivePriority === prev.effectivePriority));
       if (!unchanged) {
         violations.push({
           code: 'LOCKED_CHANGED', eventId: curr.eventId,
@@ -115,20 +121,46 @@ export function validateConsistencyAndLocks(world: WorldState, snapshot: Snapsho
 
   for (const curr of snapshot.assignments) {
     const event = world.events.get(curr.eventId);
+    const prev = prevByEvent.get(curr.eventId);
+    const approval = world.approvedRestart;
+    const last = world.attempts.get(curr.eventId)?.at(-1);
+    const prior = prev?.attempts?.at(-1);
+    const justStopped = last?.stoppedAt && (prior?.number !== last.number || !prior.stoppedAt);
+    const needsApproval = justStopped || (prev?.status === 'cancelled' && last?.stoppedAt);
+    if (approval?.eventId === curr.eventId) {
+      if (!prev || prev.status !== 'cancelled' || curr.status !== 'scheduled' || last?.number !== approval.attempt ||
+          approval.venueId !== curr.venueId || !sameStringArray(approval.slotIds, curr.slotIds) ||
+          !sameStringArray(approval.volunteerIds, curr.volunteerIds) || approval.extraCost !== curr.cost.total - prev.cost.total ||
+          approval.remainingFunds !== snapshot.remainingFunds) {
+        violations.push({ code: 'LOCKED_CHANGED', eventId: curr.eventId, message: `Restart differs from approved terms for ${curr.eventId}` });
+      }
+    } else if (needsApproval && curr.status !== 'cancelled') {
+      violations.push({ code: 'LOCKED_CHANGED', eventId: curr.eventId, message: `Missing restart approval for ${curr.eventId}` });
+    }
+    const fields = historyFields(world, curr);
+    if (curr.incurred !== fields.incurred || curr.interrupted !== fields.interrupted || curr.recovery !== fields.recovery ||
+        JSON.stringify(curr.attempts) !== JSON.stringify(fields.attempts)) {
+      violations.push({ code: 'COST_MISMATCH', eventId: curr.eventId, message: `History mismatch for ${curr.eventId}` });
+    }
+    if (event?.initialStatus === 'completed' && (curr.status !== 'completed' || !curr.locked ||
+        curr.slotId !== event.scheduledSlotId || curr.venueId !== event.scheduledVenueId ||
+        curr.effectiveAttendance !== event.expectedAttendance || curr.effectivePriority !== event.priority)) {
+      violations.push({ code: 'LOCKED_CHANGED', eventId: curr.eventId, message: `Completed event ${curr.eventId} differs from recorded history` });
+    }
     if (curr.status === 'cancelled') {
       if (curr.slotId !== null || curr.slotIds.length > 0 || curr.venueId !== null || curr.volunteerIds.length > 0 || curr.locked) {
         violations.push({ code: 'COST_MISMATCH', eventId: curr.eventId, message: `Cancelled event "${curr.eventId}" must have null slot/venue, empty lists, and locked=false` });
       }
       if (event) {
-        const expectedCost = computeCancelledEventCost(event);
+        const expectedCost = cancelledCost(world, event);
         if (!sameCost(curr.cost, expectedCost)) {
           violations.push({ code: 'COST_MISMATCH', eventId: curr.eventId, message: `Cancelled event "${curr.eventId}" cost mismatch (expected total ${expectedCost.total}, got ${curr.cost.total})` });
         }
       }
-    } else if (!frozenIds.has(curr.eventId) && event && curr.venueId !== null) {
+    } else if (event && curr.venueId !== null) {
       const venue = world.venues.get(curr.venueId);
       if (venue) {
-        const expectedCost = computeActiveEventCost(event, venue, curr.volunteerIds.length, world.operatingCosts);
+        const expectedCost = bookingCost(world, event, venue, curr.volunteerIds.length);
         if (!sameCost(curr.cost, expectedCost)) {
           violations.push({ code: 'COST_MISMATCH', eventId: curr.eventId, message: `Active event "${curr.eventId}" cost mismatch (expected total ${expectedCost.total}, got ${curr.cost.total})` });
         }
@@ -138,7 +170,10 @@ export function validateConsistencyAndLocks(world: WorldState, snapshot: Snapsho
 
   const expectedLockedSpend = computeLockedSpend(snapshot.assignments);
   const expectedTotalSpend = computeTotalSpend(snapshot.assignments, world.operatingCosts);
+  const totals = financialTotals(world, snapshot.assignments, expectedTotalSpend);
   if (
+    snapshot.incurredSpend !== totals.incurredSpend || snapshot.bookedSpend !== totals.bookedSpend ||
+    snapshot.commitmentDeficit !== totals.commitmentDeficit ||
     snapshot.budget !== world.budget || snapshot.fixedOverhead !== world.operatingCosts.fixedOverhead ||
     snapshot.lockedSpend !== expectedLockedSpend || snapshot.totalSpend !== expectedTotalSpend ||
     snapshot.remainingFunds !== snapshot.budget - snapshot.totalSpend
@@ -162,8 +197,15 @@ export function validateConsistencyAndLocks(world: WorldState, snapshot: Snapsho
     }
   }
 
+  if (snapshot.step !== world.step || snapshot.scenarioRevision !== world.scenarioRevision ||
+      snapshot.rulesVersion !== world.rulesVersion) {
+    violations.push({ code:'CHANGELOG_INCONSISTENT', message:'Snapshot revision or step differs from scenario' });
+  }
   const logByEvent = new Map<string, Snapshot['changeLog'][number]>();
   for (const entry of snapshot.changeLog) {
+    if (!currByEvent.has(entry.eventId) || entry.cause !== (prevSnapshot ? snapshot.updateSummary : 'Initial timetable')) {
+      violations.push({code:'CHANGELOG_INCONSISTENT', eventId:entry.eventId, message:'Unknown event or incorrect update cause'});
+    }
     if (logByEvent.has(entry.eventId)) {
       violations.push({ code: 'CHANGELOG_INCONSISTENT', eventId: entry.eventId, message: `Duplicate changeLog entry for event "${entry.eventId}"` });
     }
@@ -184,13 +226,19 @@ export function validateConsistencyAndLocks(world: WorldState, snapshot: Snapsho
     const expectedTo = placementOf(curr);
     const prev = prevSnapshot !== null ? prevByEvent.get(curr.eventId) : undefined;
     if (entry) {
+      if (entry.statusBefore !== (prev?.status ?? null) || entry.statusAfter !== curr.status ||
+          entry.attendanceBefore !== prev?.effectiveAttendance || entry.attendanceAfter !== curr.effectiveAttendance ||
+          (!prev && entry.from !== null)) {
+        violations.push({code:'CHANGELOG_INCONSISTENT', eventId:curr.eventId, message:'Change history does not match event state'});
+      }
       const expectedCostBefore = prev?.cost.total ?? 0;
       const expectedCostAfter = curr.cost.total;
       const expectedCostDelta = expectedCostAfter - expectedCostBefore;
       if (
-        (entry.costBefore !== undefined && entry.costBefore !== expectedCostBefore) ||
-        (entry.costAfter !== undefined && entry.costAfter !== expectedCostAfter) ||
-        (entry.costDelta !== undefined && entry.costDelta !== expectedCostDelta)
+        entry.costBefore !== expectedCostBefore || entry.costAfter !== expectedCostAfter ||
+        entry.costDelta !== expectedCostDelta || !entry.costBreakdownAfter ||
+        !sameCost(entry.costBreakdownAfter, curr.cost) ||
+        (prev ? !entry.costBreakdownBefore || !sameCost(entry.costBreakdownBefore, prev.cost) : entry.costBreakdownBefore !== null)
       ) {
         violations.push({
           code: 'COST_MISMATCH',
@@ -209,10 +257,7 @@ export function validateConsistencyAndLocks(world: WorldState, snapshot: Snapsho
       continue;
     }
     const expectedFrom = prev !== undefined ? placementOf(prev) : null;
-    const changed =
-      prev === undefined || prev.status !== curr.status || prev.slotId !== curr.slotId ||
-      prev.venueId !== curr.venueId || !sameStringSetOrderInsensitive(prev.volunteerIds, curr.volunteerIds) ||
-      prev.locked !== curr.locked || prev.cost.total !== curr.cost.total;
+    const changed = eventChanged(prev, curr);
     if (changed && (!entry || !samePlacement(entry.to, expectedTo) || !samePlacement(entry.from, expectedFrom))) {
       violations.push({ code: 'CHANGELOG_INCONSISTENT', eventId: curr.eventId, message: `Materially changed event "${curr.eventId}" missing matching from/to changeLog entry` });
     } else if (changed && entry) {
@@ -251,6 +296,9 @@ export function validateConsistencyAndLocks(world: WorldState, snapshot: Snapsho
     ? snapshot.assignments.filter((a) => a.status === 'cancelled').length
     : snapshot.assignments.filter((a) => a.disposition === 'cancelled_now').length;
   const impactOk =
+    snapshot.impact.overheadDelta === (prevSnapshot ? overheadDelta : 0) &&
+    snapshot.impact.budgetDelta === (prevSnapshot ? snapshot.budget - prevSnapshot.budget : 0) &&
+    snapshot.impact.noEffect === (!!prevSnapshot && !snapshot.changeLog.length && !overheadDelta && snapshot.budget === prevSnapshot.budget) &&
     snapshot.impact.eventsCompletedLocked === snapshot.assignments.filter((a) => a.status === 'completed').length &&
     snapshot.impact.eventsKept === expectedKept &&
     snapshot.impact.eventsMoved === (prevSnapshot === null ? 0 : snapshot.assignments.filter((a) => a.disposition === 'moved').length) &&

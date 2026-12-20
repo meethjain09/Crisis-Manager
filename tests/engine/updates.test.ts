@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseScenarioStrict } from '../../src/engine/schema';
 import { solveScenario } from '../../src/engine/updates';
 import type { Scenario } from '../../src/engine/types';
+import * as budgetOptimizer from '../../src/engine/budgetOptimizer.js';
 
 function loadSample(file: 'default-scenario.json' | 'cascade-recovery.json'): Scenario {
   switch (file) {
@@ -24,7 +25,7 @@ function deepFreeze<T>(value: T): T {
 }
 
 describe('solveScenario sequential updates', () => {
-  it('Test 1 (default-scenario.json): validates all 4 snapshots, locks Day 1, moves E21->V06, cuts budget <= 350000 in < 100ms', () => {
+  it('Test 1 (default-scenario.json): validates all 4 snapshots, locks Day 1, and checks the budget cut within the 100ms limit', () => {
     const scenario = loadSample('default-scenario.json');
     const startMs = performance.now();
     const result = solveScenario(scenario);
@@ -57,7 +58,14 @@ describe('solveScenario sequential updates', () => {
 
   it('Test 2 (cascade-recovery.json): performs 1-hop swap on U1, cancels C5 on U2, reinstates C5 on U3', () => {
     const scenario = loadSample('cascade-recovery.json');
-    const result = solveScenario(scenario);
+    const optimizerSpy = vi.spyOn(budgetOptimizer, 'optimizeBudgetSchedule')
+      .mockImplementationOnce(() => ({ method: 'heuristic', limitReached: false }));
+    let result: ReturnType<typeof solveScenario>;
+    try {
+      result = solveScenario(scenario);
+    } finally {
+      optimizerSpy.mockRestore();
+    }
 
     expect(result.snapshots).toHaveLength(4);
     for (const snap of result.snapshots) {
@@ -77,6 +85,13 @@ describe('solveScenario sequential updates', () => {
     const step3 = result.snapshots.at(3)!;
     expect(step3.assignments.find((a) => a.eventId === 'C5')?.status).toBe('scheduled');
     expect(step3.changeLog.find((c) => c.eventId === 'C5')?.reasonCode).toBe('FUNDS_OR_ROOM_FREED');
+  });
+
+  it('keeps the full optimized cascade flow valid and recovers C5', () => {
+    const result = solveScenario(loadSample('cascade-recovery.json'));
+    expect(result.snapshots.every((snap) => snap.validation.valid)).toBe(true);
+    expect(result.snapshots.at(2)?.assignments.find((a) => a.eventId === 'C5')?.status).toBe('cancelled');
+    expect(result.final.assignments.find((a) => a.eventId === 'C5')?.status).toBe('scheduled');
   });
 
   it('Test 3: enforces determinism, zero input mutation, and never time-travels a broken Day-2 event into Day 1', () => {

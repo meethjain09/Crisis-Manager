@@ -73,7 +73,20 @@ export interface UpdateBase {
   completedEventIds?: EventId[];
 }
 
+export interface RestartProposal {
+  eventId: EventId;
+  attempt: number;
+  revision: number;
+  scheduleKey: string;
+  slotIds: SlotId[];
+  venueId: VenueId;
+  volunteerIds: VolunteerId[];
+  extraCost: number;
+  remainingFunds: number;
+}
+
 export type Update =
+  | (UpdateBase & { type: 'RESTART_APPROVE'; proposal: RestartProposal })
   | (UpdateBase & {
       type: 'SPEAKER_CANCEL';
       speakerId?: string;
@@ -158,7 +171,21 @@ export interface CostBreakdown {
   total: number;
 }
 
+export interface EventAttempt {
+  number: number;
+  venueId: VenueId;
+  volunteerIds: VolunteerId[];
+  fixedFee: number;
+  worked: { slotId: SlotId; venueRate: number; staffRate: number; end: string }[];
+  stoppedAt?: SlotId;
+  cause?: string;
+}
+
 export interface Assignment {
+  attempts?: EventAttempt[];
+  interrupted?: boolean;
+  recovery?: 'ordinary' | 'approval' | 'blocked';
+  incurred?: number;
   eventId: EventId;
   slotId: SlotId | null;        // start slot; null when cancelled
   slotIds: SlotId[];            // all occupied consecutive slots; [] when cancelled
@@ -181,6 +208,7 @@ export type ChangeAction =
   | 'cancelled'
   | 'reinstated'
   | 'locked'
+  | 'attendance_updated'
   | 'cost_updated';
 
 export type ReasonCode =
@@ -204,12 +232,20 @@ export type ReasonCode =
   | 'EVENT_ADDED';
 
 export interface Placement {
+  slotIds?: SlotId[];
   slotId: SlotId | null;
   venueId: VenueId | null;
   volunteerIds: VolunteerId[];
 }
 
 export interface ChangeLogEntry {
+  cause?: string;
+  statusBefore?: EventStatus | null;
+  statusAfter?: EventStatus;
+  attendanceBefore?: number;
+  attendanceAfter?: number;
+  costBreakdownBefore?: CostBreakdown | null;
+  costBreakdownAfter?: CostBreakdown;
   updateId: UpdateId | null;
   eventId: EventId;
   action: ChangeAction;
@@ -223,6 +259,9 @@ export interface ChangeLogEntry {
 }
 
 export interface Impact {
+  overheadDelta?: number;
+  budgetDelta?: number;
+  noEffect?: boolean;
   budgetBefore: number;
   budgetAfter: number;
   eventsCompletedLocked: number;
@@ -247,6 +286,7 @@ export type ViolationCode =
   | 'SPEAKER_DOUBLE_BOOKED'
   | 'SPEAKER_UNAVAILABLE'
   | 'OVER_BUDGET'
+  | 'INVALID_DRAFT'
   | 'INVALID_SLOT'
   | 'PAST_SLOT_ASSIGNMENT'
   | 'CROSSES_DAY'
@@ -267,7 +307,18 @@ export interface ValidationResult {
   violations: Violation[];
 }
 
+export interface BudgetSearchReport {
+  method: 'exact' | 'heuristic';
+  limitReached: boolean;
+  outcome: 'feasible' | 'deficit' | 'unresolved';
+  deficit?: number;
+}
+
 export interface Snapshot {
+  scenarioRevision?: string;
+  rulesVersion?: string;
+  search?: BudgetSearchReport;
+  restartProposals?: RestartProposal[];
   step: number;                  // 0 = starting plan, k = after k-th update
   updateId: UpdateId | null;
   updateSummary: string;
@@ -275,6 +326,9 @@ export interface Snapshot {
   budget: number;
   fixedOverhead: number;
   lockedSpend: number;
+  incurredSpend: number;
+  bookedSpend: number;
+  commitmentDeficit: number;
   totalSpend: number;
   remainingFunds: number;
   assignments: Assignment[];
@@ -286,6 +340,8 @@ export interface Snapshot {
 }
 
 export interface SolveResult {
+  scenarioRevision: string;
+  rulesVersion: string;
   scenarioName: string;
   snapshots: Snapshot[];
   final: Snapshot;

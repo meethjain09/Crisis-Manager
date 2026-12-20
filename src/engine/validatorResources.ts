@@ -77,6 +77,21 @@ export function validateAssignmentResources(params: {
     }
   }
 
+  if (isFrozen && event.initialStatus === 'completed' && venue) {
+    const original = world.initialClosures.get(venue.id) ?? [];
+    if (original.some(id => world.slotOverlaps.get(id)?.some(other => assignment.slotIds.includes(other)))) {
+      violations.push({ code: 'VENUE_CLOSED', eventId: event.id, message: `Recorded venue ${venue.id} was closed during ${event.id}` });
+    }
+  }
+
+  if (assignment.slotId !== null && event.allowedSlotIds !== undefined && !event.allowedSlotIds.includes(assignment.slotId)) {
+    violations.push({
+      code: 'NOT_ALLOWED_SLOT',
+      eventId: assignment.eventId,
+      message: `Event "${assignment.eventId}" start slot "${assignment.slotId}" is not in allowedSlotIds`,
+    });
+  }
+
   if (!isFrozen) {
     const explicitStep0Done =
       isStepZero &&
@@ -84,11 +99,11 @@ export function validateAssignmentResources(params: {
       assignment.locked &&
       assignment.status === 'completed';
 
-    if (!explicitStep0Done && assignment.status !== 'scheduled') {
+    if (!explicitStep0Done && (assignment.status !== 'scheduled' || assignment.locked)) {
       violations.push({
         code: 'LOCKED_CHANGED',
         eventId: assignment.eventId,
-        message: `Unlocked event "${assignment.eventId}" must have status "scheduled" (got "${assignment.status}")`,
+        message: `Upcoming event "${assignment.eventId}" must be scheduled and unlocked`,
       });
     }
 
@@ -102,18 +117,6 @@ export function validateAssignmentResources(params: {
         code: 'PAST_SLOT_ASSIGNMENT',
         eventId: assignment.eventId,
         message: `Unlocked event "${assignment.eventId}" placed in past slot "${assignment.slotId}" before clock "${world.clockSlotId}"`,
-      });
-    }
-
-    if (
-      assignment.slotId !== null &&
-      event.allowedSlotIds !== undefined &&
-      !event.allowedSlotIds.includes(assignment.slotId)
-    ) {
-      violations.push({
-        code: 'NOT_ALLOWED_SLOT',
-        eventId: assignment.eventId,
-        message: `Event "${assignment.eventId}" start slot "${assignment.slotId}" is not in allowedSlotIds`,
       });
     }
 

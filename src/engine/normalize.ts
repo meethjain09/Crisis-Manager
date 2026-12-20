@@ -17,6 +17,14 @@ import type { Scenario } from './types.js';
 
 export { parseInrAmount } from './normalizeHelpers.js';
 
+function readArray(value: unknown, field: string): unknown[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    throw new ScenarioInputError('SCHEMA_INVALID', `${field}: expected an array`);
+  }
+  return value;
+}
+
 export function normalizeScenarioInput(
   rawInput: unknown,
   csvDefaults?: Partial<CsvImportDefaults>,
@@ -28,7 +36,7 @@ export function normalizeScenarioInput(
     const trimmed = (rawInput.startsWith('\uFEFF') ? rawInput.slice(1) : rawInput).trimStart();
     if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
       try {
-        root = JSON.parse(rawInput) as unknown;
+        root = JSON.parse(trimmed) as unknown;
       } catch (err) {
         throw new ScenarioInputError('PARSE_ERROR', `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -60,7 +68,7 @@ export function normalizeScenarioInput(
   const updatesProp = readProp(root, 'updates', 'disruptions', 'changes');
   noteAlias(warnings, 'Root', updatesProp.key, 'updates');
 
-  const rawSlots = Array.isArray(slotsProp.value) ? slotsProp.value : [];
+  const rawSlots = readArray(slotsProp.value, 'Root.slots');
   const slots = rawSlots.map((item, idx) => {
     if (!isRecord(item)) return {};
     const id = String(readProp(item, 'id', 'slotId').value ?? `S${idx + 1}`).trim();
@@ -81,14 +89,14 @@ export function normalizeScenarioInput(
   const allSlotIds = slots
     .map((s) => Reflect.get(s, 'id'))
     .filter((v): v is string => typeof v === 'string' && v.length > 0);
-  const venues = (Array.isArray(venuesProp.value) ? venuesProp.value : []).map((v, i) => normalizeVenue(v, i, warnings));
-  const events = (Array.isArray(eventsProp.value) ? eventsProp.value : []).map((e, i) => normalizeEvent(e, i, warnings));
-  const volunteers = (Array.isArray(volsProp.value) ? volsProp.value : []).map((v, i) => {
+  const venues = readArray(venuesProp.value, 'Root.venues').map((v, i) => normalizeVenue(v, i, warnings));
+  const events = readArray(eventsProp.value, 'Root.events').map((e, i) => normalizeEvent(e, i, warnings));
+  const volunteers = readArray(volsProp.value, 'Root.volunteers').map((v, i) => {
     if (!isRecord(v)) return {};
     const id = String(readProp(v, 'id', 'volunteerId').value ?? `VOL${i + 1}`).trim();
     const availProp = readProp(v, 'availableSlotIds', 'shifts', 'slots');
     noteAlias(warnings, `Volunteer ${id}`, availProp.key, 'availableSlotIds');
-    const availableSlotIds = asStringArray(availProp.value) ?? [...allSlotIds];
+    const availableSlotIds = asStringArray(availProp.value, `Volunteer ${id}.availableSlotIds`) ?? [...allSlotIds];
     if (availProp.value === undefined) warnings.push(`Volunteer ${id}: defaulted availableSlotIds to all slots`);
     const volOut: Record<string, unknown> = {
       id,
@@ -97,7 +105,7 @@ export function normalizeScenarioInput(
     };
     const maxSlots = parseStrictNumberField(readProp(v, 'maxSlots').value, `Volunteer ${id}.maxSlots`);
     if (maxSlots !== undefined) Reflect.set(volOut, 'maxSlots', maxSlots);
-    const skills = asStringArray(readProp(v, 'skills').value);
+    const skills = asStringArray(readProp(v, 'skills').value, `Volunteer ${id}.skills`);
     if (skills !== undefined) Reflect.set(volOut, 'skills', skills);
     return volOut;
   });
@@ -107,7 +115,7 @@ export function normalizeScenarioInput(
     volunteerCostPerSlot: parseStrictInrField(readProp(rawCosts, 'volunteerCostPerSlot', 'staffCostPerSlot').value, 'operatingCosts.volunteerCostPerSlot', 0) ?? 0,
     fixedOverhead: parseStrictInrField(readProp(rawCosts, 'fixedOverhead', 'overhead').value, 'operatingCosts.fixedOverhead', 0) ?? 0,
   };
-  const updates = (Array.isArray(updatesProp.value) ? updatesProp.value : []).map((u, i) => normalizeUpdate(u, i, warnings));
+  const updates = readArray(updatesProp.value, 'Root.updates').map((u, i) => normalizeUpdate(u, i, warnings));
 
   const candidate: Record<string, unknown> = {
     name: sanitizeText(typeof nameRaw === 'string' && nameRaw.trim() ? nameRaw : 'Imported Festival Scenario', 160),

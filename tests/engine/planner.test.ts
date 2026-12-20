@@ -19,7 +19,8 @@ describe('buildInitialPlan', () => {
   it('produces valid Step-0 plans preserving 100% of baseline placements on all 3 samples', () => {
     for (const file of ['default-scenario.json', 'demo-case.json', 'cascade-recovery.json'] as const) {
       const scenario = loadSample(file);
-      const { snapshot } = buildInitialPlan(scenario);
+      const tiedScenario = { ...scenario, venues: scenario.venues.map((venue) => ({ ...venue, costPerSlot: 0 })) };
+      const { snapshot } = buildInitialPlan(tiedScenario);
       expect(snapshot.validation.valid).toBe(true);
       expect(snapshot.assignments.filter((a) => a.status === 'cancelled')).toHaveLength(0);
       for (const ev of scenario.events) {
@@ -28,6 +29,22 @@ describe('buildInitialPlan', () => {
         expect(assignment?.venueId).toBe(ev.scheduledVenueId);
       }
     }
+  });
+
+  it('uses a cheaper feasible room on the real optimization path', () => {
+    const scenario: Scenario = {
+      name: 'Cheaper room optimization', currency: 'INR', budget: 100000,
+      slots: [{ id: 'S1', index: 0, day: 1, start: '09:00', end: '10:00' }],
+      venues: [
+        { id: 'EXP', name: 'Expensive Hall', capacity: 200, costPerSlot: 9000, closedSlotIds: [] },
+        { id: 'CHEAP', name: 'Affordable Hall', capacity: 200, costPerSlot: 2000, closedSlotIds: [] },
+      ],
+      events: [{ id: 'E', name: 'Talk', category: 'talk', priority: 8, expectedAttendance: 100, durationSlots: 1, minVolunteers: 0, baseCost: 1000, scheduledSlotId: 'S1', scheduledVenueId: 'EXP' }],
+      volunteers: [], operatingCosts: { volunteerCostPerSlot: 0, fixedOverhead: 0 }, updates: [],
+    };
+    const { snapshot } = buildInitialPlan(scenario);
+    expect(snapshot.validation.valid).toBe(true);
+    expect(snapshot.assignments.find((a) => a.eventId === 'E')?.venueId).toBe('CHEAP');
   });
 
   it('places unscheduled events into tightest-fitting rooms in priority order', () => {

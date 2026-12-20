@@ -1,3 +1,4 @@
+import { attachHistory, financialTotals } from './ledger.js';
 import {
   computeActiveEventCost,
   computeCancelledEventCost,
@@ -5,6 +6,8 @@ import {
   computeTotalSpend,
 } from './cost.js';
 import { bookResource, enforceInitialBudget, formatInr, type DraftEntry } from './plannerBudget.js';
+import { eventDetails, placementOf } from './stepAccounting.js';
+import { finalizeBudgetSearch } from './searchReport.js';
 import {
   applySkillSwapAt,
   canPlaceAt,
@@ -13,7 +16,8 @@ import {
   type CandidatePlacement,
   type PlannerState,
 } from './plannerSwaps.js';
-import { getOccupiedSlots } from './slots.js';
+import { getOccupiedSlots, timetableBreaks } from './slots.js';
+import { ScenarioInputError } from './sanitize.js';
 import { allocateVolunteersForEvent, commitVolunteers, compareIds, createVolunteerUsage } from './staffing.js';
 import { validateSnapshot } from './validator.js';
 import { computeUnassignedVolunteers, createInitialWorldState, type WorldState } from './worldState.js';
@@ -26,6 +30,11 @@ function compareEventPriority(a: FestEvent, b: FestEvent): number {
 }
 
 export function buildInitialPlan(scenario: Scenario): { world: WorldState; snapshot: Snapshot } {
+  for (const e of scenario.events) {
+    if (e.initialStatus === 'completed' && (!e.scheduledSlotId || !e.scheduledVenueId)) {
+      throw new ScenarioInputError('SCHEMA_INVALID', `Completed event ${e.id} requires scheduledSlotId and scheduledVenueId`);
+    }
+  }
   const world = createInitialWorldState(scenario);
   const state: PlannerState = {
     world,
@@ -188,7 +197,7 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
   }
 
   // Pass 3: downsizing, cross-slot relocation, pruning, refill, and 1-for-2 exchange.
-  enforceInitialBudget(world, draftByEvent, venueBusy, speakerBusy, volUsage);
+  const search = enforceInitialBudget(world, draftByEvent, venueBusy, speakerBusy, volUsage);
 
   const assignments: Assignment[] = [];
   const changeLog: ChangeLogEntry[] = [];
@@ -203,30 +212,34 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
     }
     assignments.push(a);
     changeLog.push({
+      ...eventDetails(undefined, a, 'Initial timetable'),
       updateId: null,
       eventId: a.eventId,
       action: a.locked ? 'locked' : a.status === 'cancelled' ? 'cancelled' : 'scheduled',
       from: null,
-      to: a.status === 'cancelled' ? null : { slotId: a.slotId, venueId: a.venueId, volunteerIds: a.volunteerIds },
+      to: placementOf(a),
       reasonCode: draft.reasonCode,
-      reason: draft.reason,
+      reason: draft.reason + timetableBreaks(world.slotMap, a.slotIds),
       costBefore: 0,
       costAfter: a.cost.total,
       costDelta: a.cost.total,
     });
   }
 
+  attachHistory(world, assignments);
   const totalSpend = computeTotalSpend(assignments, world.operatingCosts);
   const lockedSpend = computeLockedSpend(assignments);
   const { unassignedVolunteerIds, unassignedBySlot } = computeUnassignedVolunteers(world, assignments);
 
   const snapshot: Snapshot = {
+    scenarioRevision: world.scenarioRevision, rulesVersion: world.rulesVersion,
     step: 0,
     updateId: null,
     updateSummary: 'Step 0 initial feasible plan',
     clockSlotId: null,
     budget: world.budget,
     fixedOverhead: world.operatingCosts.fixedOverhead,
+    ...financialTotals(world, assignments, totalSpend),
     lockedSpend,
     totalSpend,
     remainingFunds: world.budget - totalSpend,
@@ -242,6 +255,7 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
       eventsMoved: 0,
       eventsCancelledNow: assignments.filter((a) => a.status === 'cancelled').length,
       eventsReinstated: 0,
+      overheadDelta: 0, budgetDelta: 0, noEffect: false,
       spendDelta: 0,
       attendanceServedDelta: 0,
       priorityScoreDelta: 0,
@@ -249,5 +263,7 @@ export function buildInitialPlan(scenario: Scenario): { world: WorldState; snaps
     validation: { valid: true, violations: [] },
   };
   snapshot.validation = validateSnapshot(world, snapshot, null);
+  snapshot.search = finalizeBudgetSearch(snapshot, search);
+  if (!snapshot.validation.valid) snapshot.updateSummary = 'Step 0 schedule is unresolved under the current constraints';
   return { world, snapshot };
 }

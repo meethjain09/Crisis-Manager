@@ -11,6 +11,7 @@ import { NlCrisisParserBox } from './NlCrisisParserBox';
 interface AddDisruptionModalProps {
   open: boolean;
   scenario: Scenario;
+  appendAfterStep?: number;
   onAddUpdate: (update: Update) => void;
   onAddUpdates?: (updates: Update[]) => void;
   onRemoveUpdate: (updateId: string) => void;
@@ -24,6 +25,7 @@ const INPUT_CLASS =
 export function AddDisruptionModal({
   open,
   scenario,
+  appendAfterStep = scenario.updates.length,
   onAddUpdate,
   onAddUpdates,
   onRemoveUpdate,
@@ -115,6 +117,7 @@ export function AddDisruptionModal({
           </button>
         </div>
 
+        <p className="cm-muted mt-3 text-sm">Adds after step {appendAfterStep} · Earliest clock {latestClockSlot?.id ?? 'Pre-fest'}</p>
         <NlCrisisParserBox
           scenario={scenario}
           onApplyUpdates={(updates) => {
@@ -266,7 +269,9 @@ export function AddDisruptionModal({
         <div className="mt-5 border-t border-slate-200 dark:border-slate-800 pt-3">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">Active Updates ({scenario.updates.length})</h3>
-            <button type="button" disabled={scenario.updates.length === 0} onClick={onResetUpdates} className="text-xs font-medium text-rose-700 dark:text-rose-400 disabled:opacity-40 hover:underline">Reset Updates</button>
+            <button type="button" disabled={scenario.updates.length === 0} onClick={() => {
+              if (window.confirm(`Clear every disruption from "${scenario.name}"?`)) onResetUpdates();
+            }} className="text-xs font-medium text-rose-700 dark:text-rose-400 disabled:opacity-40 hover:underline">Clear updates</button>
           </div>
           {scenario.updates.length === 0 ? (
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">No updates queued — showing Step 0 baseline.</p>

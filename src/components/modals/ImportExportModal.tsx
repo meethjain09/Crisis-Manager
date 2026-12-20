@@ -1,7 +1,6 @@
-import { useMemo, useState, type ChangeEvent } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   DEFAULT_CSV_IMPORT_DEFAULTS,
-  normalizeScenarioInput,
   ScenarioInputError,
   type CsvImportDefaults,
   type Scenario,
@@ -12,13 +11,16 @@ import {
 import {
   downloadTextFile, exportChangeLogToCsv, exportScheduleToCsv, exportSolveResultToJson,
 } from '../../lib/csv';
+import { exportEligibility, replayPreview } from '../../lib/workspace/resultTransfer';
 import { useModalFocusTrap } from '../../lib/useModalFocusTrap';
 import { ImportTabPanel, type ImportPreview } from './ImportTabPanel';
+import { moveHorizontalTabFocus } from '../layout/horizontalTabs';
 
 interface ImportExportModalProps {
   open: boolean;
   scenario: Scenario;
   activePlanName?: string;
+  original?: string | null;
   world: WorldState;
   snapshot: Snapshot;
   solveResult: SolveResult;
@@ -31,6 +33,7 @@ export function ImportExportModal({
   open,
   scenario,
   activePlanName,
+  original,
   world,
   snapshot,
   solveResult,
@@ -45,13 +48,14 @@ export function ImportExportModal({
   const [exportedNote, setExportedNote] = useState<string | null>(null);
   const [csvDefaults, setCsvDefaults] = useState<CsvImportDefaults>({ ...DEFAULT_CSV_IMPORT_DEFAULTS });
 
+  const readId = useRef(0);
+  const [reading, setReading] = useState(false);
   const dialogRef = useModalFocusTrap(open, onClose);
 
   const preview = useMemo<ImportPreview | null>(() => {
     if (pastedText.trim().length === 0) return null;
     try {
-      const normalized = normalizeScenarioInput(pastedText, csvDefaults);
-      return { scenario: normalized.scenario, warnings: normalized.warnings, error: null };
+      return { ...replayPreview(pastedText, csvDefaults), error: null };
     } catch (err) {
       const message = err instanceof ScenarioInputError
         ? `${err.code}: ${err.message}`
@@ -62,24 +66,28 @@ export function ImportExportModal({
     }
   }, [pastedText, csvDefaults]);
 
+  const savedComparison = useMemo(() => {
+    if (!original) return null;
+    try {
+      const stored = replayPreview(original, DEFAULT_CSV_IMPORT_DEFAULTS);
+      return 'replay' in stored ? stored.replay : null;
+    } catch { return null; }
+  }, [original]);
+
   if (!open) return null;
 
-  const processRawInput = (rawText: string): void => {
-    setErrorMsg(null);
-    setWarnings([]);
-    try {
-      const normalized = normalizeScenarioInput(rawText, csvDefaults);
-      setWarnings(normalized.warnings);
-      onImportScenario(normalized.scenario, normalized.warnings);
-      if (normalized.warnings.length === 0) onClose();
-    } catch (err) {
-      if (err instanceof ScenarioInputError) setErrorMsg(`${err.code}: ${err.message}`);
-      else setErrorMsg(err instanceof Error ? err.message : 'Unable to parse scenario input.');
-    }
+  const eligibility = exportEligibility(scenario, solveResult, snapshot, world);
+  const pending = reading || !!pastedText.trim() || !!errorMsg;
+  const processRawInput = (): void => {
+    if (!preview?.scenario || preview.replay?.preserve || reading) return;
+    setWarnings(preview.warnings);
+    onImportScenario(preview.scenario, preview.warnings);
+    if (preview.warnings.length === 0) onClose();
+    else setPastedText('');
   };
 
   const handleImportAsNew = (): void => {
-    if (!preview?.scenario || !onImportAsNewPlan) return;
+    if (reading || !preview?.scenario || !onImportAsNewPlan) return;
     onImportAsNewPlan(preview.scenario, preview.warnings);
     onClose();
   };
@@ -87,15 +95,20 @@ export function ImportExportModal({
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = event.target.files?.item(0);
     if (!file) return;
+    const id = ++readId.current;
+    setReading(true);
+    setPastedText('');
     try {
       const text = await file.text();
+      if (readId.current !== id) return;
       setPastedText(text);
       setErrorMsg(null);
       setWarnings([]);
     } catch (err) {
+      if (readId.current !== id) return;
       setErrorMsg(err instanceof Error ? err.message : 'Failed to read uploaded file.');
     } finally {
-      event.target.value = '';
+      if (readId.current === id) { setReading(false); event.target.value = ''; }
     }
   };
 
@@ -110,7 +123,7 @@ export function ImportExportModal({
       : 'rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200';
 
   const exportBtnClass =
-    'w-full text-left rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-4 py-3 text-xs font-semibold text-slate-900 dark:text-slate-100 hover:border-blue-500';
+    'w-full text-left rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-4 py-3 text-xs font-semibold text-slate-900 dark:text-slate-100 hover:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
@@ -136,21 +149,21 @@ export function ImportExportModal({
           </button>
         </div>
 
-        <div role="tablist" aria-label="Import or export" className="mt-4 flex gap-2">
-          <button type="button" role="tab" aria-selected={tab === 'import'} onClick={() => setTab('import')} className={tabClass(tab === 'import')}>
+        <div role="tablist" aria-label="Import or export" onKeyDown={moveHorizontalTabFocus} className="mt-4 flex gap-2">
+          <button id="files-tab-import" type="button" role="tab" tabIndex={tab === 'import' ? 0 : -1} aria-selected={tab === 'import'} aria-controls="files-panel" onClick={() => setTab('import')} className={tabClass(tab === 'import')}>
             Import Scenario
           </button>
-          <button type="button" role="tab" aria-selected={tab === 'export'} onClick={() => setTab('export')} className={tabClass(tab === 'export')}>
+          <button id="files-tab-export" type="button" role="tab" tabIndex={tab === 'export' ? 0 : -1} aria-selected={tab === 'export'} aria-controls="files-panel" onClick={() => setTab('export')} className={tabClass(tab === 'export')}>
             Export Output
           </button>
         </div>
 
-        {tab === 'import' ? (
+        <div id="files-panel" role="tabpanel" aria-labelledby={`files-tab-${tab}`}>{tab === 'import' ? (
           <ImportTabPanel
             pastedText={pastedText}
-            onChangeText={setPastedText}
+            onChangeText={value => { readId.current++; setReading(false); setErrorMsg(null); setPastedText(value); }}
             onFileChange={handleFileChange}
-            onLoadPasted={() => processRawInput(pastedText)}
+            onLoadPasted={processRawInput}
             onImportAsNew={onImportAsNewPlan ? handleImportAsNew : undefined}
             activePlanName={activePlanName ?? scenario.name}
             preview={preview}
@@ -161,23 +174,46 @@ export function ImportExportModal({
           />
         ) : (
           <div className="mt-4 space-y-2.5">
-            <button type="button" onClick={() => runDownload('crisis-manager-result.json', exportSolveResultToJson(solveResult), 'application/json;charset=utf-8')} className={exportBtnClass}>
+            <p role="status" className="text-sm">
+              {pending ? 'Finish or clear the pending import before downloading results.' :
+                !eligibility.current ? 'Results unavailable for this draft. Save the raw input below.' :
+                `Step ${snapshot.step} · Revision ${snapshot.scenarioRevision} · Rules ${snapshot.rulesVersion}`}
+            </p>
+            {!pending && eligibility.diagnostic && (
+              <button type="button" className={exportBtnClass} onClick={() => runDownload(
+                'crisis-manager-diagnostic.json',
+                JSON.stringify({ report: 'Diagnostic', selectedStep: snapshot.step, scenario, result: solveResult }, null, 2),
+                'application/json;charset=utf-8'
+              )}>Download diagnostic report (JSON) · Some steps failed validation</button>
+            )}
+            <button type="button" disabled={pending || !eligibility.full} onClick={() => runDownload('crisis-manager-result.json', exportSolveResultToJson(solveResult, scenario, snapshot.step), 'application/json;charset=utf-8')} className={exportBtnClass}>
               Download Full SolveResult (JSON)
             </button>
-            <button type="button" onClick={() => runDownload(`crisis-manager-step-${snapshot.step}-schedule.csv`, exportScheduleToCsv(world, snapshot), 'text/csv;charset=utf-8')} className={exportBtnClass}>
+            <button type="button" disabled={pending || !eligibility.step} onClick={() => runDownload(`crisis-manager-step-${snapshot.step}-schedule.csv`, exportScheduleToCsv(world, snapshot), 'text/csv;charset=utf-8')} className={exportBtnClass}>
               Download Step {snapshot.step} Schedule (CSV)
             </button>
-            <button type="button" onClick={() => runDownload(`crisis-manager-step-${snapshot.step}-changelog.csv`, exportChangeLogToCsv(snapshot), 'text/csv;charset=utf-8')} className={exportBtnClass}>
+            <button type="button" disabled={pending || !eligibility.step} onClick={() => runDownload(`crisis-manager-step-${snapshot.step}-changelog.csv`, exportChangeLogToCsv(snapshot), 'text/csv;charset=utf-8')} className={exportBtnClass}>
               Download Step {snapshot.step} Change Log (CSV)
             </button>
             <button type="button" onClick={() => runDownload('crisis-manager-scenario.json', `${JSON.stringify(scenario, null, 2)}\n`, 'application/json;charset=utf-8')} className={exportBtnClass}>
-              Download Active Scenario Input (JSON)
+              {eligibility.current ? 'Download Active Scenario Input (JSON)' : 'Download Raw Draft (JSON)'}
             </button>
+            {savedComparison && (
+              <p className="text-xs">
+                Original spend ₹{savedComparison.before.toLocaleString('en-IN')} → replay ₹{savedComparison.after.toLocaleString('en-IN')}.
+                {savedComparison.changedSteps.length > 0 && ' Changed steps ' + savedComparison.changedSteps.join(', ')}
+              </p>
+            )}
+            {original && (
+              <button type="button" className={exportBtnClass} onClick={() => runDownload(
+                'crisis-manager-original.json', original, 'application/json;charset=utf-8'
+              )}>Download original plan from earlier rules (JSON)</button>
+            )}
             {exportedNote ? (
               <p className="text-xs text-emerald-800 dark:text-emerald-300 font-medium pt-1">{exportedNote}</p>
             ) : null}
           </div>
-        )}
+        )}</div>
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { MAX_PARSE_TEXT_LENGTH } from '../../src/engine/defaults.js';
-import { UpdateSchema } from '../../src/engine/schema.js';
+import { DisruptionSchema } from '../../src/engine/schema.js';
 import { callAiJsonWithFailover } from '../_lib/aiProviders.js';
 import { parseServerEnv, type ServerEnv } from '../_lib/env.js';
 import { sendError, sendJson } from '../_lib/errors.js';
@@ -19,7 +19,7 @@ const ParseRequestSchema = z.object({
 });
 
 const ParsedUpdatesOutputSchema = z.object({
-  updates: z.array(UpdateSchema).max(10),
+  updates: z.array(DisruptionSchema).max(10),
 });
 
 const PARSE_SYSTEM_PROMPT =

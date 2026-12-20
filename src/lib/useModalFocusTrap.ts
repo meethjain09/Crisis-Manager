@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
 const FOCUSABLE_SELECTOR =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'button:not([disabled]), [href], input:not([disabled], [type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
 export function useModalFocusTrap(
   open: boolean,
@@ -18,12 +18,15 @@ export function useModalFocusTrap(
     if (!open) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = dialogRef.current;
+    const background = Array.from(document.querySelectorAll<HTMLElement>('[data-modal-background]'))
+      .filter((element) => dialog && !element.contains(dialog) && !element.closest('[inert]'));
 
     if (dialog) {
       const initial = dialog.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
       if (initial) initial.focus();
       else dialog.focus();
     }
+    for (const element of background) element.setAttribute('inert', '');
 
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
@@ -34,7 +37,8 @@ export function useModalFocusTrap(
       if (event.key !== 'Tab') return;
       const container = dialogRef.current;
       if (!container) return;
-      const list = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      const list = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+        .filter((element) => element.tabIndex >= 0 && !element.closest('[hidden], [inert], details:not([open]) :not(summary, summary *)'));
       if (list.length === 0) {
         event.preventDefault();
         return;
@@ -57,9 +61,9 @@ export function useModalFocusTrap(
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      if (opener && document.body.contains(opener)) {
-        opener.focus();
-      }
+      for (const element of background) element.removeAttribute('inert');
+      if (opener?.isConnected) opener.focus();
+      else document.querySelector<HTMLElement>('#main-content')?.focus();
     };
   }, [open]);
 

@@ -89,11 +89,19 @@ export function createSolveHandler(deps: SolveHandlerDeps = {}) {
               : body;
         const { scenario, warnings } = normalizeScenarioInput(rawPayload);
         const result = solveScenario(scenario);
+        const steps = result.snapshots.filter((snapshot) => !snapshot.validation.valid).map((snapshot) => ({
+          step: snapshot.step,
+          updateId: snapshot.updateId,
+          summary: snapshot.updateSummary,
+          outcome: snapshot.search?.outcome ?? 'unresolved',
+          violations: snapshot.validation.violations,
+        }));
 
         sendJson(res, 200, {
           ok: true,
           requestId,
           warnings,
+          feasibility: { valid: result.snapshots.every((snapshot) => snapshot.validation.valid), steps },
           result,
         });
       },

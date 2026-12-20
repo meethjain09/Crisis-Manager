@@ -1,0 +1,64 @@
+{
+  "name": "07-shift-as-string",
+  "currency": "INR",
+  "slots": [
+    {
+      "id": "A",
+      "index": 0,
+      "day": 1,
+      "start": "09:00",
+      "end": "10:00"
+    },
+    {
+      "id": "B",
+      "index": 1,
+      "day": 1,
+      "start": "10:00",
+      "end": "11:00"
+    },
+    {
+      "id": "C",
+      "index": 2,
+      "day": 1,
+      "start": "11:00",
+      "end": "12:00"
+    }
+  ],
+  "budget": 10000,
+  "venues": [
+    {
+      "id": "R",
+      "name": "R",
+      "capacity": 220,
+      "costPerSlot": 100,
+      "closedSlotIds": []
+    }
+  ],
+  "events": [
+    {
+      "id": "E",
+      "name": "E",
+      "category": "workshop",
+      "priority": 5,
+      "expectedAttendance": 200,
+      "minVolunteers": 1,
+      "baseCost": 0,
+      "durationSlots": 1,
+      "allowedSlotIds": [
+        "B"
+      ]
+    }
+  ],
+  "volunteers": [
+    {
+      "id": "V",
+      "name": "V",
+      "availableSlotIds": "A"
+    }
+  ],
+  "operatingCosts": {
+    "fixedOverhead": 0,
+    "volunteerCostPerSlot": 50
+  },
+  "updates": []
+}

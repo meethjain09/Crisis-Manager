@@ -19,7 +19,7 @@ const BasicScenarioShapeSchema = z.object({
   volunteers: z.array(z.unknown()),
   operatingCosts: z.record(z.string(), z.unknown()),
   updates: z.array(z.unknown()),
-});
+}).passthrough();
 
 const PlanDraftSchema = z.object({
   planId: z.string().trim().min(1).max(64),

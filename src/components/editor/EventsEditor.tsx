@@ -109,12 +109,12 @@ export function EventsEditor({ scenario, onChange }: EventsEditorProps) {
           <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
             {scenario.events.map((ev) => (
               <tr key={ev.id}>
-                <td className="px-1.5 py-1.5 whitespace-nowrap">
+                <td data-field="ID" className="px-1.5 py-1.5 whitespace-nowrap">
                   <span className="inline-block rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-900 dark:text-slate-100">
                     {ev.id}
                   </span>
                 </td>
-                <td className="px-1.5 py-1.5">
+                <td data-field="Name" className="px-1.5 py-1.5">
                   <input
                     type="text"
                     aria-label={`Event ${ev.id} name`}
@@ -123,7 +123,7 @@ export function EventsEditor({ scenario, onChange }: EventsEditorProps) {
                     className={`${CELL_INPUT_CLASS} w-32`}
                   />
                 </td>
-                <td className="px-1.5 py-1.5">
+                <td data-field="Category" className="px-1.5 py-1.5">
                   <select
                     aria-label={`Event ${ev.id} category`}
                     value={ev.category}
@@ -137,7 +137,7 @@ export function EventsEditor({ scenario, onChange }: EventsEditorProps) {
                     ))}
                   </select>
                 </td>
-                <td className="px-1.5 py-1.5">
+                <td data-field="Priority" className="px-1.5 py-1.5">
                   <input
                     type="number"
                     min={1}
@@ -148,7 +148,7 @@ export function EventsEditor({ scenario, onChange }: EventsEditorProps) {
                     className={`${CELL_INPUT_CLASS} w-12`}
                   />
                 </td>
-                <td className="px-1.5 py-1.5">
+                <td data-field="Expected attendance" className="px-1.5 py-1.5">
                   <input
                     type="number"
                     min={0}
@@ -158,7 +158,7 @@ export function EventsEditor({ scenario, onChange }: EventsEditorProps) {
                     className={`${CELL_INPUT_CLASS} w-16`}
                   />
                 </td>
-                <td className="px-1.5 py-1.5">
+                <td data-field="Duration (slots)" className="px-1.5 py-1.5">
                   <input
                     type="number"
                     min={1}
@@ -169,7 +169,7 @@ export function EventsEditor({ scenario, onChange }: EventsEditorProps) {
                     className={`${CELL_INPUT_CLASS} w-12`}
                   />
                 </td>
-                <td className="px-1.5 py-1.5">
+                <td data-field="Minimum staff" className="px-1.5 py-1.5">
                   <input
                     type="number"
                     min={0}
@@ -179,7 +179,7 @@ export function EventsEditor({ scenario, onChange }: EventsEditorProps) {
                     className={`${CELL_INPUT_CLASS} w-12`}
                   />
                 </td>
-                <td className="px-1.5 py-1.5">
+                <td data-field="Base cost (INR)" className="px-1.5 py-1.5">
                   <input
                     type="number"
                     min={0}
@@ -189,7 +189,7 @@ export function EventsEditor({ scenario, onChange }: EventsEditorProps) {
                     className={`${CELL_INPUT_CLASS} w-20`}
                   />
                 </td>
-                <td className="px-1.5 py-1.5">
+                <td data-field="Preferred slot" className="px-1.5 py-1.5">
                   <select
                     aria-label={`Event ${ev.id} preferred slot`}
                     value={ev.scheduledSlotId ?? ''}
@@ -202,7 +202,7 @@ export function EventsEditor({ scenario, onChange }: EventsEditorProps) {
                     ))}
                   </select>
                 </td>
-                <td className="px-1.5 py-1.5">
+                <td data-field="Preferred venue" className="px-1.5 py-1.5">
                   <select
                     aria-label={`Event ${ev.id} preferred venue`}
                     value={ev.scheduledVenueId ?? ''}

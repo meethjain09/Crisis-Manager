@@ -5,6 +5,7 @@ import { EventsEditor } from './EventsEditor';
 import { GlobalsAndSlotsEditor } from './GlobalsAndSlotsEditor';
 import { VenuesEditor } from './VenuesEditor';
 import { VolunteersEditor } from './VolunteersEditor';
+import { moveHorizontalTabFocus } from '../layout/horizontalTabs';
 
 interface ScenarioEditorViewProps {
   scenario: Scenario;
@@ -40,12 +41,10 @@ export function ScenarioEditorView({
     { id: 'volunteers', label: `Volunteers (${scenario.volunteers.length})` },
   ];
 
-  const attendees =
-    scenario.totalAttendees ??
-    scenario.events.reduce((sum, ev) => sum + ev.expectedAttendance, 0);
+  const attendees = scenario.totalAttendees;
 
   return (
-    <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-4">
+    <section className="cm-surface cm-panel cm-editor space-y-4">
       {draftIssues.length > 0 ? (
         <div
           role="alert"
@@ -77,22 +76,26 @@ export function ScenarioEditorView({
       ) : null}
       <div className="rounded-lg border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/40 p-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-blue-950 dark:text-blue-200 leading-relaxed max-w-xl">
-          Active setup: {attendees.toLocaleString('en-IN')} attendees, {scenario.volunteers.length} volunteers, {scenario.venues.length} venues, {scenario.events.length} events, {formatInr(scenario.budget)}. Edit any field below to re-solve live.
+          Active setup · {attendees !== undefined && `${attendees.toLocaleString('en-IN')} attendees · `}{scenario.volunteers.length} volunteers · {scenario.venues.length} venues · {scenario.events.length} events · {formatInr(scenario.budget)}. Valid edits re-solve immediately.
         </p>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={onLoadBlankStarter}
-            className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+            onClick={() => {
+              if (window.confirm(`Replace "${scenario.name}" with a minimal starter?`)) onLoadBlankStarter();
+            }}
+            className="cm-control"
           >
             New Minimal Custom Fest
           </button>
           <button
             type="button"
-            onClick={onResetPreset}
+            onClick={() => {
+              if (window.confirm(`Restore the defaults for "${scenario.name}"?`)) onResetPreset();
+            }}
             className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700"
           >
-            Reset to Preset Defaults
+            Restore defaults
           </button>
           {onDuplicatePlan ? (
             <button
@@ -107,7 +110,9 @@ export function ScenarioEditorView({
             <button
               type="button"
               disabled={!canDeletePlan}
-              onClick={onDeletePlan}
+              onClick={() => {
+                if (window.confirm(`Delete "${scenario.name}"?`)) onDeletePlan();
+              }}
               className="rounded-lg border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-rose-800 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 disabled:opacity-40"
             >
               Delete Plan
@@ -116,7 +121,7 @@ export function ScenarioEditorView({
         </div>
       </div>
 
-      <div role="tablist" aria-label="Scenario editor sections" className="flex flex-wrap gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-3">
+      <div role="tablist" aria-label="Scenario editor sections" onKeyDown={moveHorizontalTabFocus} className="flex flex-wrap gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-3">
         {subTabs.map((tab) => {
           const selected = subTab === tab.id;
           return (
@@ -126,6 +131,7 @@ export function ScenarioEditorView({
               type="button"
               role="tab"
               aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
               aria-controls={`editor-panel-${tab.id}`}
               onClick={() => setSubTab(tab.id)}
               className={

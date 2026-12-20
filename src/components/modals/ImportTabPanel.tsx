@@ -5,6 +5,7 @@ import { formatInr } from '../../lib/format';
 
 export interface ImportPreview {
   scenario: Scenario | null;
+  replay?: { priorRules: string; before: number; after: number; changedSteps: number[]; preserve: boolean };
   warnings: string[];
   error: string | null;
 }
@@ -145,7 +146,7 @@ export function ImportTabPanel({
         />
         <div className="mt-2 flex flex-wrap gap-2">
           <button
-            type="button" onClick={onLoadPasted}
+            type="button" disabled={preview?.replay?.preserve} onClick={onLoadPasted}
             className="rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
           >
             Load Pasted JSON / CSV
@@ -170,6 +171,13 @@ export function ImportTabPanel({
           <p className="text-[11px]">
             {formatInr(preview.scenario.budget)} · {preview.scenario.slots.length} slots · {preview.scenario.venues.length} venues · {preview.scenario.events.length} events · {preview.scenario.volunteers.length} volunteers · {preview.scenario.updates.length} updates
           </p>
+          {preview.replay && (
+            <div role="status">
+              <p>Rules {preview.replay.priorRules} · Final spend {formatInr(preview.replay.before)} → {formatInr(preview.replay.after)}</p>
+              <p>{preview.replay.changedSteps.length ? 'Changed steps ' + preview.replay.changedSteps.join(', ') : 'Same schedule and totals'}</p>
+              {preview.replay.preserve && <p>Import as a new plan to keep the original unchanged.</p>}
+            </div>
+          )}
           {preview.warnings.length > 0 ? (
             <div className="rounded border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 p-2 text-amber-950 dark:text-amber-200 space-y-1">
               <div className="font-semibold text-[11px]">

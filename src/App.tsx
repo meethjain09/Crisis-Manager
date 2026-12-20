@@ -7,6 +7,7 @@ import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const [session, setSession] = useState<UserSession | null>(() => getActiveSession());
+  const [demoEntrance, setDemoEntrance] = useState(false);
 
   useEffect(() => {
     document.documentElement.lang = 'en';
@@ -19,6 +20,7 @@ export default function App() {
 
   const handleSignOut = useCallback(() => {
     signOut();
+    setDemoEntrance(false);
     setSession(null);
   }, []);
 
@@ -27,7 +29,10 @@ export default function App() {
       <AuthScreen
         theme={theme}
         onToggleTheme={handleToggleTheme}
-        onAuthenticated={setSession}
+        onAuthenticated={(authenticated, pointerDemo = false) => {
+          setDemoEntrance(pointerDemo);
+          setSession(authenticated);
+        }}
       />
     );
   }
@@ -37,6 +42,7 @@ export default function App() {
       key={session.userId}
       session={session}
       theme={theme}
+      demoEntrance={demoEntrance}
       onToggleTheme={handleToggleTheme}
       onSignOut={handleSignOut}
     />

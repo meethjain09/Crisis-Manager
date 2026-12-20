@@ -42,7 +42,7 @@ afterEach(() => {
 
 function enterDemo(): void {
   render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: 'Continue with Demo Workspace (1-Click)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open local demo' }));
 }
 
 describe('Prompt 20: NL parser, full event history, labels & modal focus trap', () => {
@@ -111,7 +111,8 @@ describe('Prompt 20: NL parser, full event history, labels & modal focus trap', 
   it('3. opens View full history on All Steps for WS200 with Initial placement Step-0 labels', () => {
     enterDemo();
     fireEvent.change(screen.getByLabelText('My Plans'), { target: { value: 'preset-demo' } });
-    fireEvent.click(screen.getByRole('button', { name: '2. U2' }));
+    fireEvent.change(screen.getByLabelText('Replay step'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Schedule' }));
     fireEvent.click(screen.getByRole('button', { name: /WS200/i }));
     fireEvent.click(screen.getByRole('button', { name: 'View full history' }));
 
@@ -125,20 +126,20 @@ describe('Prompt 20: NL parser, full event history, labels & modal focus trap', 
 
   it('4. shows separate completed/scheduled/cancelled KPI counts and defaults disruption clock to D2S2', async () => {
     enterDemo();
-    fireEvent.click(screen.getByRole('button', { name: '3. U3' }));
+    fireEvent.change(screen.getByLabelText('Replay step'), { target: { value: '3' } });
     const kpiText = screen.getByLabelText('Key schedule metrics').textContent ?? '';
-    expect(kpiText).toContain('16 completed');
-    expect(kpiText).toContain('7 scheduled');
-    expect(kpiText).toContain('7 cancelled');
+    expect(kpiText).toMatch(/Completed\s*16/);
+    expect(kpiText).toContain('8 scheduled');
+    expect(kpiText).toContain('6 cancelled');
 
-    fireEvent.click(screen.getByRole('button', { name: '+ Disruption' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add disruption' }));
     const slotSelect = (await screen.findByLabelText('Effective Clock Slot')) as HTMLSelectElement;
     expect(slotSelect.value).toBe('D2S2');
   });
 
   it('5. moves focus inside dialog, wraps Tab focus, and restores opener focus on Escape', async () => {
     enterDemo();
-    const trigger = screen.getByRole('button', { name: '+ Disruption' });
+    const trigger = screen.getByRole('button', { name: 'Add disruption' });
     trigger.focus();
     fireEvent.click(trigger);
 

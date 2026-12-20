@@ -1,0 +1,1317 @@
+{
+  "name": "05-mid-event-cut",
+  "currency": "INR",
+  "totalAttendees": 5000,
+  "budget": 500000,
+  "slots": [
+    {
+      "id": "D1S1",
+      "index": 0,
+      "day": 1,
+      "start": "09:00",
+      "end": "10:30",
+      "label": "Day 1 · Slot 1"
+    },
+    {
+      "id": "D1S2",
+      "index": 1,
+      "day": 1,
+      "start": "10:30",
+      "end": "12:00",
+      "label": "Day 1 · Slot 2"
+    },
+    {
+      "id": "D1S3",
+      "index": 2,
+      "day": 1,
+      "start": "12:00",
+      "end": "13:30",
+      "label": "Day 1 · Slot 3"
+    },
+    {
+      "id": "D1S4",
+      "index": 3,
+      "day": 1,
+      "start": "14:00",
+      "end": "15:30",
+      "label": "Day 1 · Slot 4"
+    },
+    {
+      "id": "D1S5",
+      "index": 4,
+      "day": 1,
+      "start": "15:30",
+      "end": "17:00",
+      "label": "Day 1 · Slot 5"
+    },
+    {
+      "id": "D1S6",
+      "index": 5,
+      "day": 1,
+      "start": "17:00",
+      "end": "18:30",
+      "label": "Day 1 · Slot 6"
+    },
+    {
+      "id": "D2S1",
+      "index": 6,
+      "day": 2,
+      "start": "09:00",
+      "end": "10:30",
+      "label": "Day 2 · Slot 1"
+    },
+    {
+      "id": "D2S2",
+      "index": 7,
+      "day": 2,
+      "start": "10:30",
+      "end": "12:00",
+      "label": "Day 2 · Slot 2"
+    },
+    {
+      "id": "D2S3",
+      "index": 8,
+      "day": 2,
+      "start": "12:00",
+      "end": "13:30",
+      "label": "Day 2 · Slot 3"
+    },
+    {
+      "id": "D2S4",
+      "index": 9,
+      "day": 2,
+      "start": "14:00",
+      "end": "15:30",
+      "label": "Day 2 · Slot 4"
+    },
+    {
+      "id": "D2S5",
+      "index": 10,
+      "day": 2,
+      "start": "15:30",
+      "end": "17:00",
+      "label": "Day 2 · Slot 5"
+    },
+    {
+      "id": "D2S6",
+      "index": 11,
+      "day": 2,
+      "start": "17:00",
+      "end": "18:30",
+      "label": "Day 2 · Slot 6"
+    }
+  ],
+  "venues": [
+    {
+      "id": "V01",
+      "name": "Main Auditorium",
+      "capacity": 1500,
+      "costPerSlot": 14000,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V02",
+      "name": "Open Air Theatre",
+      "capacity": 900,
+      "costPerSlot": 10000,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V03",
+      "name": "Convention Hall",
+      "capacity": 500,
+      "costPerSlot": 7500,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V04",
+      "name": "Seminar Hall A",
+      "capacity": 300,
+      "costPerSlot": 5000,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V05",
+      "name": "Seminar Hall B",
+      "capacity": 250,
+      "costPerSlot": 4500,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V06",
+      "name": "Lecture Hall 220",
+      "capacity": 220,
+      "costPerSlot": 4000,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V07",
+      "name": "Innovation Studio",
+      "capacity": 180,
+      "costPerSlot": 3500,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V08",
+      "name": "CS Lab Complex",
+      "capacity": 150,
+      "costPerSlot": 3000,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V09",
+      "name": "Room 120",
+      "capacity": 120,
+      "costPerSlot": 2500,
+      "closedSlotIds": []
+    },
+    {
+      "id": "V10",
+      "name": "Robotics Lab",
+      "capacity": 80,
+      "costPerSlot": 2000,
+      "closedSlotIds": []
+    }
+  ],
+  "events": [
+    {
+      "id": "E01",
+      "name": "Inaugural AI Keynote",
+      "category": "keynote",
+      "priority": 10,
+      "expectedAttendance": 1200,
+      "durationSlots": 1,
+      "minVolunteers": 6,
+      "baseCost": 18000,
+      "speakerId": "SPK01",
+      "scheduledSlotId": "D1S1",
+      "scheduledVenueId": "V01"
+    },
+    {
+      "id": "E02",
+      "name": "Algorithmic Sprint Round 1",
+      "category": "competition",
+      "priority": 6,
+      "expectedAttendance": 120,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 5000,
+      "scheduledSlotId": "D1S1",
+      "scheduledVenueId": "V08"
+    },
+    {
+      "id": "E03",
+      "name": "Cloud Systems Architecture",
+      "category": "talk",
+      "priority": 8,
+      "expectedAttendance": 420,
+      "durationSlots": 1,
+      "minVolunteers": 4,
+      "baseCost": 9000,
+      "speakerId": "SPK02",
+      "scheduledSlotId": "D1S2",
+      "scheduledVenueId": "V03"
+    },
+    {
+      "id": "E04",
+      "name": "Full-Stack Robotics Bootcamp",
+      "category": "workshop",
+      "priority": 7,
+      "expectedAttendance": 190,
+      "durationSlots": 2,
+      "minVolunteers": 3,
+      "baseCost": 8000,
+      "scheduledSlotId": "D1S2",
+      "scheduledVenueId": "V06"
+    },
+    {
+      "id": "E05",
+      "name": "Micro-Drone Time Trial",
+      "category": "competition",
+      "priority": 5,
+      "expectedAttendance": 70,
+      "durationSlots": 1,
+      "minVolunteers": 2,
+      "baseCost": 4000,
+      "scheduledSlotId": "D1S2",
+      "scheduledVenueId": "V10"
+    },
+    {
+      "id": "E06",
+      "name": "Zero-Trust Security Talk",
+      "category": "talk",
+      "priority": 7,
+      "expectedAttendance": 260,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 7000,
+      "speakerId": "SPK03",
+      "scheduledSlotId": "D1S3",
+      "scheduledVenueId": "V04"
+    },
+    {
+      "id": "E07",
+      "name": "Product Design Critique",
+      "category": "workshop",
+      "priority": 5,
+      "expectedAttendance": 150,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 5500,
+      "scheduledSlotId": "D1S3",
+      "scheduledVenueId": "V07"
+    },
+    {
+      "id": "E08",
+      "name": "Capture The Flag Qualifiers",
+      "category": "competition",
+      "priority": 6,
+      "expectedAttendance": 210,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 6500,
+      "scheduledSlotId": "D1S4",
+      "scheduledVenueId": "V05"
+    },
+    {
+      "id": "E09",
+      "name": "Open-Source Maintainers Panel",
+      "category": "talk",
+      "priority": 4,
+      "expectedAttendance": 100,
+      "durationSlots": 1,
+      "minVolunteers": 2,
+      "baseCost": 4000,
+      "speakerId": "SPK04",
+      "scheduledSlotId": "D1S4",
+      "scheduledVenueId": "V09"
+    },
+    {
+      "id": "E10",
+      "name": "Quantum Hardware Frontiers",
+      "category": "talk",
+      "priority": 7,
+      "expectedAttendance": 240,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 9000,
+      "speakerId": "SPK05",
+      "scheduledSlotId": "D1S5",
+      "scheduledVenueId": "V04"
+    },
+    {
+      "id": "E11",
+      "name": "Edge ML Deployment Lab",
+      "category": "workshop",
+      "priority": 6,
+      "expectedAttendance": 180,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 6000,
+      "scheduledSlotId": "D1S5",
+      "scheduledVenueId": "V06"
+    },
+    {
+      "id": "E12",
+      "name": "UI Engineering Challenge",
+      "category": "competition",
+      "priority": 4,
+      "expectedAttendance": 130,
+      "durationSlots": 1,
+      "minVolunteers": 2,
+      "baseCost": 4500,
+      "scheduledSlotId": "D1S5",
+      "scheduledVenueId": "V08"
+    },
+    {
+      "id": "E13",
+      "name": "Fusion Band Night",
+      "category": "cultural",
+      "priority": 9,
+      "expectedAttendance": 800,
+      "durationSlots": 1,
+      "minVolunteers": 6,
+      "baseCost": 16000,
+      "scheduledSlotId": "D1S6",
+      "scheduledVenueId": "V02"
+    },
+    {
+      "id": "E14",
+      "name": "Creator Networking Mixer",
+      "category": "other",
+      "priority": 3,
+      "expectedAttendance": 90,
+      "durationSlots": 1,
+      "minVolunteers": 2,
+      "baseCost": 3500,
+      "scheduledSlotId": "D1S6",
+      "scheduledVenueId": "V09"
+    },
+    {
+      "id": "E15",
+      "name": "Day 2 Future of Compute Keynote",
+      "category": "keynote",
+      "priority": 9,
+      "expectedAttendance": 450,
+      "durationSlots": 1,
+      "minVolunteers": 4,
+      "baseCost": 10000,
+      "speakerId": "SPK06",
+      "scheduledSlotId": "D2S1",
+      "scheduledVenueId": "V03"
+    },
+    {
+      "id": "E16",
+      "name": "Distributed Databases Clinic",
+      "category": "workshop",
+      "priority": 8,
+      "expectedAttendance": 210,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 7000,
+      "scheduledSlotId": "D2S1",
+      "scheduledVenueId": "V04"
+    },
+    {
+      "id": "E17",
+      "name": "Embedded Firmware Golf",
+      "category": "competition",
+      "priority": 4,
+      "expectedAttendance": 65,
+      "durationSlots": 1,
+      "minVolunteers": 2,
+      "baseCost": 3500,
+      "scheduledSlotId": "D2S1",
+      "scheduledVenueId": "V10"
+    },
+    {
+      "id": "E18",
+      "name": "Autonomous Mobility Fireside",
+      "category": "talk",
+      "priority": 7,
+      "expectedAttendance": 230,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 8000,
+      "speakerId": "SPK07",
+      "scheduledSlotId": "D2S2",
+      "scheduledVenueId": "V05"
+    },
+    {
+      "id": "E19",
+      "name": "Shader Art & WebGPU Lab",
+      "category": "workshop",
+      "priority": 6,
+      "expectedAttendance": 140,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 6000,
+      "scheduledSlotId": "D2S2",
+      "scheduledVenueId": "V07"
+    },
+    {
+      "id": "E20",
+      "name": "Sponsor Lounge Showcase",
+      "category": "other",
+      "priority": 2,
+      "expectedAttendance": 95,
+      "durationSlots": 1,
+      "minVolunteers": 2,
+      "baseCost": 14000,
+      "scheduledSlotId": "D2S2",
+      "scheduledVenueId": "V09"
+    },
+    {
+      "id": "E21",
+      "name": "Generative AI Hands-on Workshop",
+      "category": "workshop",
+      "priority": 9,
+      "expectedAttendance": 200,
+      "durationSlots": 1,
+      "minVolunteers": 4,
+      "baseCost": 9000,
+      "scheduledSlotId": "D2S3",
+      "scheduledVenueId": "V04"
+    },
+    {
+      "id": "E22",
+      "name": "National collegiate Hackathon Semis",
+      "category": "competition",
+      "priority": 8,
+      "expectedAttendance": 460,
+      "durationSlots": 1,
+      "minVolunteers": 4,
+      "baseCost": 11000,
+      "scheduledSlotId": "D2S3",
+      "scheduledVenueId": "V03"
+    },
+    {
+      "id": "E23",
+      "name": "Bioinformatics & AI Talk",
+      "category": "talk",
+      "priority": 6,
+      "expectedAttendance": 240,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 7500,
+      "speakerId": "SPK08",
+      "scheduledSlotId": "D2S3",
+      "scheduledVenueId": "V05"
+    },
+    {
+      "id": "E24",
+      "name": "24h Hackathon Finale Pitch",
+      "category": "competition",
+      "priority": 8,
+      "expectedAttendance": 240,
+      "durationSlots": 2,
+      "minVolunteers": 4,
+      "baseCost": 12000,
+      "scheduledSlotId": "D2S4",
+      "scheduledVenueId": "V04"
+    },
+    {
+      "id": "E25",
+      "name": "Compiler Construction Workshop",
+      "category": "workshop",
+      "priority": 5,
+      "expectedAttendance": 160,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 5500,
+      "scheduledSlotId": "D2S4",
+      "scheduledVenueId": "V07"
+    },
+    {
+      "id": "E26",
+      "name": "Indie Acoustic Showcase",
+      "category": "cultural",
+      "priority": 2,
+      "expectedAttendance": 110,
+      "durationSlots": 1,
+      "minVolunteers": 2,
+      "baseCost": 15000,
+      "scheduledSlotId": "D2S4",
+      "scheduledVenueId": "V08"
+    },
+    {
+      "id": "E27",
+      "name": "Venture & DeepTech Panel",
+      "category": "talk",
+      "priority": 6,
+      "expectedAttendance": 195,
+      "durationSlots": 1,
+      "minVolunteers": 3,
+      "baseCost": 6500,
+      "speakerId": "SPK09",
+      "scheduledSlotId": "D2S5",
+      "scheduledVenueId": "V06"
+    },
+    {
+      "id": "E28",
+      "name": "Festival Merch & Raffle Hour",
+      "category": "other",
+      "priority": 1,
+      "expectedAttendance": 85,
+      "durationSlots": 1,
+      "minVolunteers": 2,
+      "baseCost": 13000,
+      "scheduledSlotId": "D2S5",
+      "scheduledVenueId": "V09"
+    },
+    {
+      "id": "E29",
+      "name": "Grand Valedictory & Pronite",
+      "category": "cultural",
+      "priority": 10,
+      "expectedAttendance": 1450,
+      "durationSlots": 1,
+      "minVolunteers": 8,
+      "baseCost": 22000,
+      "scheduledSlotId": "D2S6",
+      "scheduledVenueId": "V01"
+    },
+    {
+      "id": "E30",
+      "name": "Closing Lounge Mixer",
+      "category": "other",
+      "priority": 2,
+      "expectedAttendance": 120,
+      "durationSlots": 1,
+      "minVolunteers": 2,
+      "baseCost": 12000,
+      "scheduledSlotId": "D2S6",
+      "scheduledVenueId": "V08"
+    }
+  ],
+  "volunteers": [
+    {
+      "id": "VOL01",
+      "name": "Volunteer 01 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL02",
+      "name": "Volunteer 02 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL03",
+      "name": "Volunteer 03 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL04",
+      "name": "Volunteer 04 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL05",
+      "name": "Volunteer 05 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL06",
+      "name": "Volunteer 06 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL07",
+      "name": "Volunteer 07 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL08",
+      "name": "Volunteer 08 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL09",
+      "name": "Volunteer 09 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL10",
+      "name": "Volunteer 10 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL11",
+      "name": "Volunteer 11 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL12",
+      "name": "Volunteer 12 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL13",
+      "name": "Volunteer 13 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL14",
+      "name": "Volunteer 14 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL15",
+      "name": "Volunteer 15 (All-Access)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 8
+    },
+    {
+      "id": "VOL16",
+      "name": "Volunteer 16 (Day 1)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL17",
+      "name": "Volunteer 17 (Day 1)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL18",
+      "name": "Volunteer 18 (Day 1)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL19",
+      "name": "Volunteer 19 (Day 1)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL20",
+      "name": "Volunteer 20 (Day 1)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL21",
+      "name": "Volunteer 21 (Day 1)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL22",
+      "name": "Volunteer 22 (Day 1)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL23",
+      "name": "Volunteer 23 (Day 1)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL24",
+      "name": "Volunteer 24 (Day 1)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL25",
+      "name": "Volunteer 25 (Day 1)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D1S4",
+        "D1S5",
+        "D1S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL26",
+      "name": "Volunteer 26 (Day 2)",
+      "availableSlotIds": [
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL27",
+      "name": "Volunteer 27 (Day 2)",
+      "availableSlotIds": [
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL28",
+      "name": "Volunteer 28 (Day 2)",
+      "availableSlotIds": [
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL29",
+      "name": "Volunteer 29 (Day 2)",
+      "availableSlotIds": [
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL30",
+      "name": "Volunteer 30 (Day 2)",
+      "availableSlotIds": [
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL31",
+      "name": "Volunteer 31 (Day 2)",
+      "availableSlotIds": [
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL32",
+      "name": "Volunteer 32 (Day 2)",
+      "availableSlotIds": [
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL33",
+      "name": "Volunteer 33 (Day 2)",
+      "availableSlotIds": [
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL34",
+      "name": "Volunteer 34 (Day 2)",
+      "availableSlotIds": [
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL35",
+      "name": "Volunteer 35 (Day 2)",
+      "availableSlotIds": [
+        "D2S1",
+        "D2S2",
+        "D2S3",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 5
+    },
+    {
+      "id": "VOL36",
+      "name": "Volunteer 36 (Morning)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D2S1",
+        "D2S2",
+        "D2S3"
+      ],
+      "maxSlots": 4
+    },
+    {
+      "id": "VOL37",
+      "name": "Volunteer 37 (Morning)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D2S1",
+        "D2S2",
+        "D2S3"
+      ],
+      "maxSlots": 4
+    },
+    {
+      "id": "VOL38",
+      "name": "Volunteer 38 (Morning)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D2S1",
+        "D2S2",
+        "D2S3"
+      ],
+      "maxSlots": 4
+    },
+    {
+      "id": "VOL39",
+      "name": "Volunteer 39 (Morning)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D2S1",
+        "D2S2",
+        "D2S3"
+      ],
+      "maxSlots": 4
+    },
+    {
+      "id": "VOL40",
+      "name": "Volunteer 40 (Morning)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D2S1",
+        "D2S2",
+        "D2S3"
+      ],
+      "maxSlots": 4
+    },
+    {
+      "id": "VOL41",
+      "name": "Volunteer 41 (Morning)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D2S1",
+        "D2S2",
+        "D2S3"
+      ],
+      "maxSlots": 4
+    },
+    {
+      "id": "VOL42",
+      "name": "Volunteer 42 (Morning)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D2S1",
+        "D2S2",
+        "D2S3"
+      ],
+      "maxSlots": 4
+    },
+    {
+      "id": "VOL43",
+      "name": "Volunteer 43 (Morning)",
+      "availableSlotIds": [
+        "D1S1",
+        "D1S2",
+        "D1S3",
+        "D2S1",
+        "D2S2",
+        "D2S3"
+      ],
+      "maxSlots": 4
+    },
+    {
+      "id": "VOL44",
+      "name": "Volunteer 44 (Afternoon)",
+      "availableSlotIds": [
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 4
+    },
+    {
+      "id": "VOL45",
+      "name": "Volunteer 45 (Afternoon)",
+      "availableSlotIds": [
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 4
+    },
+    {
+      "id": "VOL46",
+      "name": "Volunteer 46 (Afternoon)",
+      "availableSlotIds": [
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 4
+    },
+    {
+      "id": "VOL47",
+      "name": "Volunteer 47 (Afternoon)",
+      "availableSlotIds": [
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 4
+    },
+    {
+      "id": "VOL48",
+      "name": "Volunteer 48 (Afternoon)",
+      "availableSlotIds": [
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 4
+    },
+    {
+      "id": "VOL49",
+      "name": "Volunteer 49 (Afternoon)",
+      "availableSlotIds": [
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 4
+    },
+    {
+      "id": "VOL50",
+      "name": "Volunteer 50 (Afternoon)",
+      "availableSlotIds": [
+        "D1S4",
+        "D1S5",
+        "D1S6",
+        "D2S4",
+        "D2S5",
+        "D2S6"
+      ],
+      "maxSlots": 4
+    }
+  ],
+  "operatingCosts": {
+    "volunteerCostPerSlot": 200,
+    "fixedOverhead": 35000
+  },
+  "updates": [
+    {
+      "id": "U1",
+      "atSlotId": "D1S2",
+      "type": "SPEAKER_CANCEL",
+      "speakerId": "SPK05"
+    },
+    {
+      "id": "U2",
+      "atSlotId": "D1S3",
+      "type": "VENUE_CLOSE",
+      "venueIds": [
+        "V01",
+        "V06"
+      ]
+    },
+    {
+      "id": "U3",
+      "atSlotId": "D1S4",
+      "type": "SPONSOR_WITHDRAW",
+      "percent": 30,
+      "sponsorName": "Apex Cloud Corp"
+    }
+  ]
+}

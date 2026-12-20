@@ -131,10 +131,10 @@ export function VolunteersEditor({ scenario, onChange }: VolunteersEditorProps) 
               const preset = detectPreset(scenario.slots, uniqueDays, vol.availableSlotIds);
               return (
                 <tr key={vol.id}>
-                  <td className="px-2 py-1.5 font-mono font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                  <td data-field="ID" className="px-2 py-1.5 font-mono font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                     {vol.id}
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td data-field="Name" className="px-2 py-1.5">
                     <input
                       type="text"
                       aria-label={`Volunteer ${vol.id} name`}
@@ -143,7 +143,7 @@ export function VolunteersEditor({ scenario, onChange }: VolunteersEditorProps) 
                       className={`${CELL_INPUT_CLASS} w-full min-w-[130px]`}
                     />
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td data-field="Shift preset" className="px-2 py-1.5">
                     <select
                       aria-label={`Volunteer ${vol.id} shift preset`}
                       value={preset}
@@ -164,7 +164,7 @@ export function VolunteersEditor({ scenario, onChange }: VolunteersEditorProps) 
                       <option value="second_half">Second Half</option>
                     </select>
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td data-field="Maximum slots" className="px-2 py-1.5">
                     <input
                       type="number"
                       min={0}

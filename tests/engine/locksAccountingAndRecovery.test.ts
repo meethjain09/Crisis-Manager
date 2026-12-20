@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   applyUpdateToWorldState,
+  buildStepWorlds,
   createInitialWorldState,
   solveScenario,
   validateSnapshot,
@@ -12,6 +13,8 @@ import {
   type Update,
 } from '../../src/engine/index.js';
 import { exportScheduleToCsv } from '../../src/lib/csv.js';
+import * as budgetOptimizer from '../../src/engine/budgetOptimizer.js';
+import * as budgetOneForTwo from '../../src/engine/budgetOneForTwo.js';
 
 const SLOTS_3: Slot[] = [
   { id: 'S1', index: 0, day: 1, start: '09:00', end: '10:00' },
@@ -159,13 +162,18 @@ describe('Prompt 18: running locks, historical immutability, accounting & recove
   it('5. reconciles default-scenario U2->U3 INR 1,26,800 savings exactly and catches 4/4 consistency probes', () => {
     const raw = readFileSync(resolve('samples/default-scenario.json'), 'utf8');
     const scenario = JSON.parse(raw) as Scenario;
-    const res = solveScenario(scenario);
+    const optimizeSpy = vi.spyOn(budgetOptimizer, 'optimizeBudgetSchedule').mockImplementation(() => ({ method: 'heuristic', limitReached: false }));
+    const exchangeSpy = vi.spyOn(budgetOneForTwo, 'runOneForTwoExchange').mockImplementation(() => {});
+    let res: ReturnType<typeof solveScenario>;
+    try {
+      res = solveScenario(scenario);
+    } finally {
+      optimizeSpy.mockRestore();
+      exchangeSpy.mockRestore();
+    }
     const u2 = res.snapshots.at(2)!;
     const u3 = res.snapshots.at(3)!;
-    const w3 = scenario.updates.reduce(
-      (w, u) => applyUpdateToWorldState(w, u),
-      createInitialWorldState(scenario),
-    );
+    const w3 = buildStepWorlds(scenario, res)[3]!;
 
     expect(u2.totalSpend - u3.totalSpend).toBe(126800);
     const cancelledLogs = u3.changeLog.filter((c) => c.action === 'cancelled');
@@ -186,11 +194,50 @@ describe('Prompt 18: running locks, historical immutability, accounting & recove
       mutate(copy);
       return validateSnapshot(w3, copy, u2).valid;
     };
+    expect(validateSnapshot(w3, u3, u2).valid).toBe(true);
     const firstCancelIdx = u3.changeLog.findIndex((c) => c.action === 'cancelled');
     expect(probe((c) => { const entry = c.changeLog.at(firstCancelIdx); if (entry) entry.action = 'scheduled'; })).toBe(false);
     expect(probe((c) => { c.impact.spendDelta = 12345; })).toBe(false);
     expect(probe((c) => { const entry = c.changeLog.at(firstCancelIdx); if (entry) entry.reason = ''; })).toBe(false);
     expect(probe((c) => { c.totalSpend += 1; })).toBe(false);
+  });
+
+  it('accounts for optimized room moves, event costs, and fixed overhead from the real ledger', () => {
+    const s = makeScenario({
+      budget: 50000,
+      venues: [
+        { id: 'EXP', name: 'Expensive', capacity: 100, costPerSlot: 9000, closedSlotIds: [] },
+        { id: 'CHEAP', name: 'Cheap', capacity: 100, costPerSlot: 2000, closedSlotIds: [] },
+      ],
+      events: [{ id: 'X', name: 'Talk', category: 'talk', priority: 8, expectedAttendance: 50, durationSlots: 1, minVolunteers: 0, baseCost: 1000, scheduledSlotId: 'S1', scheduledVenueId: 'EXP' }],
+      operatingCosts: { volunteerCostPerSlot: 0, fixedOverhead: 500 },
+    });
+    const result = solveScenario(s);
+    const assignment = result.final.assignments.find((a) => a.eventId === 'X')!;
+    expect(assignment.venueId).toBe('CHEAP');
+    expect(assignment.cost).toMatchObject({ base: 1000, venue: 2000, total: 3000 });
+    expect(result.final.totalSpend).toBe(result.final.assignments.reduce((sum, a) => sum + a.cost.total, 0) + 500);
+    expect(result.final.totalSpend).toBe(3500);
+    expect(result.final.totalSpend - (assignment.cost.base + 9000 + 500)).toBe(-7000);
+    expect(result.final.validation.valid).toBe(true);
+  });
+
+  it('reconciles the real default U2 to U3 per-event ledger, including moves and overhead', () => {
+    const scenario = JSON.parse(readFileSync(resolve('samples/default-scenario.json'), 'utf8')) as Scenario;
+    const result = solveScenario(scenario);
+    const u2 = result.snapshots[2]!;
+    const u3 = result.snapshots[3]!;
+    const u2ById = new Map(u2.assignments.map((a) => [a.eventId, a]));
+    const u3ById = new Map(u3.assignments.map((a) => [a.eventId, a]));
+    const eventSavings = [...u2ById].reduce((sum, [id, before]) => {
+      const after = u3ById.get(id);
+      return sum + (before?.cost.total ?? 0) - (after?.cost.total ?? 0);
+    }, 0);
+    const loggedDelta = u3.changeLog.reduce((sum, entry) => sum + (entry.costDelta ?? 0), 0);
+    expect(u2.totalSpend - u3.totalSpend).toBe(110900);
+    expect(eventSavings).toBe(110900);
+    expect(loggedDelta).toBe(-110900);
+    expect(u3.validation.valid).toBe(true);
   });
 
   it('6. handles scarce-staff, prune-refill, prune-vs-reslot, and 1-for-2 budget exchange', () => {

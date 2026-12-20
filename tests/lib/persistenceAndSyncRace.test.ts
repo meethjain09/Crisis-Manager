@@ -25,7 +25,7 @@ afterEach(() => {
 
 function enterDemo(): void {
   render(createElement(App));
-  const btn = screen.queryByRole('button', { name: 'Continue with Demo Workspace (1-Click)' });
+  const btn = screen.queryByRole('button', { name: 'Open local demo' });
   if (btn) fireEvent.click(btn);
 }
 

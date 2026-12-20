@@ -37,6 +37,14 @@ function checkSlotRef(
 
 export function refineUpdatePayload(update: Update, ctx: z.RefinementCtx): void {
   switch (update.type) {
+    case 'RESTART_APPROVE':
+      if (update.completedEventIds?.length) ctx.addIssue({ code: 'custom', message: 'Restart approval cannot declare completions' });
+      break;
+    case 'EVENT_ADD':
+      if (update.event.initialStatus === 'completed') {
+        ctx.addIssue({ code: 'custom', path: ['event', 'initialStatus'], message: 'Completed history belongs in the initial timetable' });
+      }
+      break;
     case 'SPEAKER_CANCEL':
       if (update.speakerId === undefined && update.eventId === undefined) {
         ctx.addIssue({
@@ -159,6 +167,12 @@ export function refineScenarioReferences(scenario: Scenario, ctx: z.RefinementCt
     );
   });
   scenario.events.forEach((ev, eIdx) => {
+    if (ev.initialStatus === 'completed' && (ev.scheduledSlotId === undefined || ev.scheduledVenueId === undefined)) {
+      addRefIssue(
+        ['events', eIdx, ev.scheduledVenueId === undefined ? 'scheduledVenueId' : 'scheduledSlotId'],
+        'Completed event history requires both scheduledSlotId and scheduledVenueId',
+      );
+    }
     if (ev.scheduledSlotId !== undefined) {
       checkSlotRef(slotIdSet, ev.scheduledSlotId, ['events', eIdx, 'scheduledSlotId'], ctx);
     }
@@ -183,7 +197,9 @@ export function refineScenarioReferences(scenario: Scenario, ctx: z.RefinementCt
         checkSlotRef(slotIdSet, sId, ['updates', uIdx, 'slotIds', sIdx], ctx),
       );
     }
-    if (upd.type === 'VENUE_CLOSE') {
+    if (upd.type === 'RESTART_APPROVE') {
+      if (!knownEventIds.has(upd.proposal.eventId)) addRefIssue(['updates', uIdx, 'proposal', 'eventId'], 'Unknown restart event');
+    } else if (upd.type === 'VENUE_CLOSE') {
       upd.venueIds.forEach((vId, vIdx) => {
         if (!knownVenueIds.has(vId)) addRefIssue(['updates', uIdx, 'venueIds', vIdx], `Unknown venueId "${vId}" in update "${upd.id}"`);
       });

@@ -239,6 +239,7 @@ describe('Prompt 17 — import fidelity, sequential refs & physical time overlap
     const { unassignedVolunteerIds, unassignedBySlot } = computeUnassignedVolunteers(w0, assignments);
     const forcedSnap: Snapshot = {
       step: 0, updateId: null, updateSummary: 'forced overlap', clockSlotId: null, budget: w0.budget,
+      incurredSpend: w0.operatingCosts.fixedOverhead, bookedSpend: totalSpend - w0.operatingCosts.fixedOverhead, commitmentDeficit: 0,
       fixedOverhead: w0.operatingCosts.fixedOverhead, lockedSpend: 0, totalSpend, remainingFunds: w0.budget - totalSpend,
       assignments, unassignedVolunteerIds, unassignedBySlot, changeLog: [],
       impact: { budgetBefore: w0.budget, budgetAfter: w0.budget, eventsCompletedLocked: 0, eventsKept: 2, eventsMoved: 0, eventsCancelledNow: 0, eventsReinstated: 0, spendDelta: 0, attendanceServedDelta: 0, priorityScoreDelta: 0 },

@@ -14,12 +14,18 @@ interface AuditSidebarProps {
 
 function formatPlacement(placement: Placement | null): string {
   if (!placement) return 'Cancelled';
-  return `${placement.slotId ?? '—'} / ${placement.venueId ?? '—'}`;
+  const slots = placement.slotIds;
+  const staff = placement.volunteerIds;
+  return `${slots?.length ? slots.join(', ') : placement.slotId ?? '—'} / ${placement.venueId ?? '—'} · Staff ${staff.length ? staff.join(', ') : 'none'}`;
+}
+
+function formatStatus(status: string | null | undefined): string {
+  return status ? status.split('_').join(' ') : '—';
 }
 
 function formatTransition(step: number, entry: ChangeLogEntry): string {
   if (entry.from === null && entry.to !== null) {
-    return `${step === 0 ? 'Initial placement' : 'New event'} → ${entry.to.slotId ?? '—'} / ${entry.to.venueId ?? '—'}`;
+    return `${step === 0 ? 'Initial placement' : 'New event'} → ${formatPlacement(entry.to)}`;
   }
   if (entry.from === null && entry.to === null) {
     return 'Initial check → Cancelled';
@@ -134,7 +140,9 @@ export function AuditSidebar({
             </strong>
           </span>
           <span>Overhead: {formatInr(activeSnapshot.fixedOverhead)}</span>
+          <span>Overhead change: {(activeSnapshot.impact.overheadDelta ?? 0) >= 0 ? '+' : '−'}{formatInr(Math.abs(activeSnapshot.impact.overheadDelta ?? 0))}</span>
           <span>Locked Spend: {formatInr(activeSnapshot.lockedSpend)}</span>
+          <span>Scenario {activeSnapshot.scenarioRevision ?? '—'} · Rules {activeSnapshot.rulesVersion ?? '—'}</span>
         </div>
 
         {briefing && briefing.step === activeSnapshot.step ? (
@@ -167,7 +175,9 @@ export function AuditSidebar({
         ) : null}
         {visibleEntries.length === 0 ? (
           <p className="text-sm text-slate-600 dark:text-slate-400 py-8 text-center">
-            No schedule changes were required on this step.
+            {filterSelectedOnly && selectedEventId ? 'No matching event changes.' :
+              activeSnapshot.impact.noEffect ? 'No event or financial changes at this step.' :
+                'Only the finances changed. Event assignments stayed the same.'}
           </p>
         ) : (
           visibleEntries.map(({ step, entry }, idx) => {
@@ -213,6 +223,11 @@ export function AuditSidebar({
                 <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
                   {entry.reason}
                 </p>
+                {entry.cause ? <p className="text-[11px] text-slate-600 dark:text-slate-400">Cause: {entry.cause}</p> : null}
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+                  <span>Status: {formatStatus(entry.statusBefore)} → {formatStatus(entry.statusAfter)}</span>
+                  {entry.costBefore !== undefined || entry.costAfter !== undefined ? <span>Cost: {formatInr(entry.costBefore ?? 0)} → {formatInr(entry.costAfter ?? 0)} ({(entry.costDelta ?? 0) >= 0 ? '+' : '−'}{formatInr(Math.abs(entry.costDelta ?? 0))})</span> : null}
+                </div>
               </div>
             );
           })

@@ -9,6 +9,9 @@ import { API_SECURITY_HEADERS } from '../../api/_lib/security';
 import { createHealthHandler } from '../../api/health';
 import { createSolveHandler } from '../../api/solve';
 import type { SolveResult } from '../../src/engine/types';
+import { fixture } from '../audit/fixtures';
+import { normalizeScenarioInput } from '../../src/engine/normalize';
+import { solveScenario } from '../../src/engine/updates';
 
 let activeServer: Server | undefined;
 
@@ -132,11 +135,35 @@ describe('Hardened API pipeline (/api/health & /api/solve)', () => {
       body: demoJson,
     });
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { ok: boolean; result: SolveResult };
+    const body = (await res.json()) as { ok: boolean; result: SolveResult; feasibility: { valid: boolean; steps: Array<{ step: number; outcome: string; violations: unknown[] }> } };
     expect(body.ok).toBe(true);
     expect(body.result.final.totalSpend).toBe(335750);
     expect(body.result.final.assignments.find((a) => a.eventId === 'WS200')?.venueId).toBe('V_220');
     expect(body.result.final.validation.valid).toBe(true);
+    expect(body.feasibility).toMatchObject({ valid: true });
+    expect(body.feasibility.steps).toEqual(body.result.snapshots.filter((s) => !s.validation.valid).map((s) => ({
+      step: s.step, updateId: s.updateId, summary: s.updateSummary,
+      outcome: s.search?.outcome ?? 'unresolved',
+      violations: s.validation.violations,
+    })));
+  });
+
+  it('POST /api/solve returns snapshot feasibility and exactly the direct replay result', async () => {
+    const base = await startTestServer(baseEnv());
+    const s = fixture(6);
+    s.events[0]!.scheduledVenueId = 'R';
+    const direct = JSON.parse(JSON.stringify(solveScenario(normalizeScenarioInput(s).scenario))) as SolveResult;
+    const response = await fetch(`${base}/api/solve`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenario: s }),
+    });
+    expect(response.status).toBe(200);
+    const body = await response.json() as { ok: boolean; result: SolveResult; feasibility: { valid: boolean; steps: Array<{ step: number; outcome: string; violations: unknown[] }> } };
+    expect(body.ok).toBe(true);
+    expect(body.result).toEqual(direct);
+    expect(body.feasibility.valid).toBe(false);
+    expect(body.feasibility.steps).toHaveLength(1);
+    expect(body.feasibility.steps[0]).toMatchObject({ step: 0, outcome: 'deficit' });
+    expect(body.feasibility.steps[0]?.violations.length).toBeGreaterThan(0);
   });
 
   it('5. POST /api/solve normalizes aliased JSON and strips XSS with warnings', async () => {
@@ -245,4 +272,24 @@ describe('Hardened API pipeline (/api/health & /api/solve)', () => {
     expect(msg).not.toContain('second line');
     expect(msg).toContain('[REDACTED]');
   });
+});
+
+it('replays an organizer approval through /api/solve with the same costs as the preview', async () => {
+  const url = await startTestServer(baseEnv());
+  const scenario = JSON.parse(readFileSync('tests/audit/inputs/10-zero-change-restart.json', 'utf8')) as import('../../src/engine/types').Scenario;
+  const post = async () => {
+    const response = await fetch(url + '/api/solve', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenario }),
+    });
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { result: SolveResult }).result.final;
+  };
+  const stopped = await post();
+  expect(stopped.totalSpend).toBe(150);
+  const proposal = stopped.restartProposals![0]!;
+  expect(proposal).toMatchObject({ eventId: 'E', extraCost: 300, remainingFunds: 9550 });
+  scenario.updates.push({ type: 'RESTART_APPROVE', atSlotId: stopped.clockSlotId, id: 'approve', proposal });
+  const restarted = await post();
+  expect(restarted).toMatchObject({ incurredSpend: 150, bookedSpend: 300, remainingFunds: 9550, validation: { valid: true } });
+  expect(restarted.assignments[0]).toMatchObject({ status: 'scheduled', venueId: 'R2', slotIds: ['B', 'C'], volunteerIds: ['V'] });
 });

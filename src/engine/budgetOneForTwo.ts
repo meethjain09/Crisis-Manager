@@ -1,5 +1,5 @@
 import { findBestPlacement, getUpcomingSlots, isEventBlockedAt, minEventNetCost, type BudgetState, type PlacementCand } from './budgetExchange.js';
-import { computeCancelledEventCost } from './cost.js';
+import { bookingBase, cancelledCost } from './ledger.js';
 import { formatInr, isResourceFree } from './plannerBudget.js';
 import { getOccupiedSlots } from './slots.js';
 import { compareIds } from './staffing.js';
@@ -18,7 +18,7 @@ function getOpenVenueSlots(
   state: BudgetState, event: FestEvent, maxCost: number, futureSlots: readonly Slot[], venuesByCost: readonly Venue[],
 ): Slot[] {
   const { world } = state;
-  const minBaseStaff = Math.round(event.baseCost) + Math.round(event.minVolunteers * world.operatingCosts.volunteerCostPerSlot * event.durationSlots);
+  const minBaseStaff = bookingBase(world, event) + Math.round(event.minVolunteers * world.operatingCosts.volunteerCostPerSlot * event.durationSlots);
   const fitVenues = venuesByCost.filter((v) => v.capacity >= event.expectedAttendance && minBaseStaff + Math.round(v.costPerSlot * event.durationSlots) <= maxCost);
   if (fitVenues.length === 0) return [];
   const open: Slot[] = [];
@@ -97,7 +97,7 @@ export function runBudgetUnlockingRefill(
     let improved = false;
     for (const ev of recoverable) {
       if (maxSlotFreeVol < ev.minVolunteers) continue;
-      const cancelCost = computeCancelledEventCost(ev).total;
+      const cancelCost = cancelledCost(state.world, ev).total;
       const rCand = findBestPlacement(state, ev, Infinity, true, futureSlots, venuesByCost);
       if (!rCand) continue;
       const deficit = (rCand.cost.total - cancelCost) - baseHeadroom;
@@ -108,7 +108,7 @@ export function runBudgetUnlockingRefill(
       }
       for (const act of activeList) {
         const actEv = state.world.events.get(act.eventId);
-        if (!actEv || act.cost.total - minEventNetCost(state.world, actEv) - computeCancelledEventCost(actEv).total < deficit) continue;
+        if (!actEv || act.cost.total - minEventNetCost(state.world, actEv) - cancelledCost(state.world, actEv).total < deficit) continue;
         const actSaved = state.save(actEv);
         state.unbook(actEv);
         const altAct = findBestPlacement(state, actEv, act.cost.total - deficit, true, futureSlots, venuesByCost);
@@ -156,7 +156,7 @@ export function runOneForTwoExchange(state: BudgetState, comparePriority: (a: Fe
     let maxGlobalHeadroom = -Infinity;
     let maxDropVolFreed = 0;
     for (const { assign, event } of activeList) {
-      const h = state.world.budget - (baseSpend - assign.cost.total + computeCancelledEventCost(event).total);
+      const h = state.world.budget - (baseSpend - assign.cost.total + cancelledCost(state.world, event).total);
       if (h > maxGlobalHeadroom) maxGlobalHeadroom = h;
       const vf = assign.volunteerIds.length * assign.slotIds.length;
       if (vf > maxDropVolFreed) maxDropVolFreed = vf;
@@ -183,7 +183,7 @@ export function runOneForTwoExchange(state: BudgetState, comparePriority: (a: Fe
     const openSlotsMap = new Map<EventId, Slot[]>();
     const baseCancelCostMap = new Map<EventId, number>();
     for (const r of globalViable) {
-      const cc = computeCancelledEventCost(r).total;
+      const cc = cancelledCost(state.world, r).total;
       baseCancelCostMap.set(r.id, cc);
       const maxCost = maxGlobalHeadroom + cc;
       const openSlots = getOpenVenueSlots(state, r, maxCost, futureSlots, venuesByCost);
@@ -193,7 +193,7 @@ export function runOneForTwoExchange(state: BudgetState, comparePriority: (a: Fe
 
     let improved = false;
     for (const { assign: dropAssign, event: dropEv } of activeList) {
-      const dropCancel = computeCancelledEventCost(dropEv).total;
+      const dropCancel = cancelledCost(state.world, dropEv).total;
       const maxHeadroom = state.world.budget - (baseSpend - dropAssign.cost.total + dropCancel);
       const maxVolBudget = baseFreeVolSlots + dropAssign.volunteerIds.length * dropAssign.slotIds.length;
       if (minCancelNet * 2 > maxHeadroom || minGlobalVol * 2 > maxVolBudget) continue;
@@ -235,8 +235,8 @@ export function runOneForTwoExchange(state: BudgetState, comparePriority: (a: Fe
         const rVol = volDemandMap.get(r.id) ?? Infinity;
         if (rMin + minCancelNet > maxHeadroom || rVol + minGlobalVol > maxVolBudget) continue;
         if (maxSlotFreeVol + dropAssign.volunteerIds.length < r.minVolunteers) continue;
-        if (!globalViable.some((o) => o.id !== r.id && r.priority + o.priority >= dropEv.priority && rMin + (minNetMap.get(o.id) ?? Infinity) <= maxHeadroom && rVol + (volDemandMap.get(o.id) ?? Infinity) <= maxVolBudget)) continue;
-        const cancelCost = baseCancelCostMap.get(r.id) ?? computeCancelledEventCost(r).total;
+        if (!globalViable.some((o) => o.id !== r.id && rMin + (minNetMap.get(o.id) ?? Infinity) <= maxHeadroom && rVol + (volDemandMap.get(o.id) ?? Infinity) <= maxVolBudget)) continue;
+        const cancelCost = baseCancelCostMap.get(r.id) ?? cancelledCost(state.world, r).total;
         const rawBase = baseCandMap.get(r.id);
         const usableBase = rawBase !== undefined && rawBase.cost.total <= maxHeadroom + cancelCost ? rawBase : undefined;
         const slots = searchSlotsFor(r);
@@ -250,7 +250,7 @@ export function runOneForTwoExchange(state: BudgetState, comparePriority: (a: Fe
           if (!v1) continue;
           for (let j = i + 1; j < viable.length && !improved; j++) {
             const v2 = viable.at(j);
-            if (!v2 || v1.ev.priority + v2.ev.priority < dropEv.priority || v1.net + v2.net > maxHeadroom || v1.volDemand + v2.volDemand > maxVolBudget) continue;
+          if (!v2 || v1.net + v2.net > maxHeadroom || v1.volDemand + v2.volDemand > maxVolBudget) continue;
             const r1Saved = state.save(v1.ev);
             const r2Saved = state.save(v2.ev);
             state.bookActive(v1.ev, v1.cand, addReason, '1-for-2 probe');

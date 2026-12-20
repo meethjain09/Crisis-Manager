@@ -160,6 +160,22 @@ const EventAddSchema = z.object({
   event: FestEventSchema,
 });
 
+const RestartApprovalSchema = z.object({
+  ...updateBaseShape,
+  type: z.literal('RESTART_APPROVE'),
+  proposal: z.object({
+    eventId: idSchema,
+    attempt: z.number().int().positive(),
+    revision: z.number().int().nonnegative(),
+    scheduleKey: z.string().min(1),
+    slotIds: z.array(idSchema).min(1),
+    venueId: idSchema,
+    volunteerIds: z.array(idSchema),
+    extraCost: z.number().int().nonnegative(),
+    remainingFunds: z.number().int().nonnegative(),
+  }).strict(),
+});
+
 export const UpdateSchema = z
   .discriminatedUnion('type', [
     SpeakerCancelSchema,
@@ -172,8 +188,11 @@ export const UpdateSchema = z
     EventCancelSchema,
     CostChangeSchema,
     EventAddSchema,
+    RestartApprovalSchema,
   ])
   .superRefine(refineUpdatePayload);
+
+export const DisruptionSchema = UpdateSchema.refine(u => u.type !== 'RESTART_APPROVE', 'Restarts require organizer approval');
 
 export const ScenarioSchema: z.ZodType<Scenario> = z
   .object({

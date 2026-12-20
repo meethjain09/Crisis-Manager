@@ -1,4 +1,5 @@
-import { computeActiveEventCost, computeCancelledEventCost, computeTotalSpend } from './cost.js';
+import { computeTotalSpend } from './cost.js';
+import { bookingCost, cancelledCost } from './ledger.js';
 import { bookResource, isResourceFree, releaseResource } from './plannerBudget.js';
 import { getOccupiedSlots, isSlotBeforeClock } from './slots.js';
 import { allocateVolunteersForEvent, commitVolunteers, releaseVolunteers, type VolunteerUsage } from './staffing.js';
@@ -108,13 +109,13 @@ export function setCancelledAssignment(
     status: 'cancelled',
     disposition,
     locked: false,
-    cost: computeCancelledEventCost(event),
+    cost: cancelledCost(ctx.world, event),
   });
   ctx.causalNotes.set(event.id, note);
 }
 
 export function tryCandidateAt(
-  ctx: StepContext,
+  ctx: Pick<StepContext, 'world' | 'venueBusy' | 'speakerBusy' | 'volUsage'>,
   event: FestEvent,
   startSlotId: SlotId,
   venueId: VenueId,
@@ -149,7 +150,7 @@ export function tryCandidateAt(
 
   const volunteerIds = allocateVolunteersForEvent(ctx.world, event, slotIds, ctx.volUsage, preferredVols);
   if (volunteerIds === null) return null;
-  const cost = computeActiveEventCost(event, venue, volunteerIds.length, ctx.world.operatingCosts);
+  const cost = bookingCost(ctx.world, event, venue, volunteerIds.length);
   return { slot, slotIds, venue, volunteerIds, cost };
 }
 

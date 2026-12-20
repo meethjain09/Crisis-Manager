@@ -3,6 +3,7 @@ import { MAX_PARSE_TEXT_LENGTH } from './defaults.js';
 import { parseInrAmount } from './normalizeHelpers.js';
 import { generateSecureId, sanitizeText } from './sanitize.js';
 import { UpdateSchema } from './schema.js';
+import { findPercentTargetPos, isNegatedAt } from './localCrisisParserHelpers.js';
 import type { Update } from './types.js';
 
 export const CrisisContextSchema = z.object({
@@ -28,11 +29,12 @@ const GRANT_KEYWORDS = ['grant', 'grants', 'bonus', 'topup', 'contribute', 'cont
 const CUT_KEYWORDS = ['withdraw', 'withdraws', 'withdrawal', 'withdrew', 'cut', 'cuts', 'drop', 'drops', 'dropped', 'lose', 'loses', 'lost', 'reduce', 'reduces', 'reduced', 'deduct'];
 const SET_TARGET_PHRASES = [
   'set budget to', 'budget set to', 'budget to ', 'drops to', 'drop to', 'dropped to',
+  'drops from', 'drop from', 'dropped from', 'falls from', 'fell from', 'reduced from', 'cut from',
   'falls to', 'fall to', 'fell to', 'reduced to', 'reduce to', 'cut to', 'cuts to',
   'increases to', 'increase to', 'rises to', 'rise to', 'revised budget is',
   'revised budget to', 'new budget', 'budget becomes', 'budget is now',
 ];
-const AMOUNT_SUFFIXES: ReadonlyArray<string> = ['crore', 'cr', 'lakhs', 'lakh', 'lac', 'thousand', 'k'];
+const AMOUNT_SUFFIXES: ReadonlyArray<string> = ['crore', 'cr', 'lakhs', 'lakh', 'lac', 'thousand', 'k', 'l'];
 const DOT_ABBREVS = new Set(['rs', 'mr', 'dr', 'prof', 'st']);
 
 const isDigit = (c: number): boolean => c >= 48 && c <= 57;
@@ -132,9 +134,10 @@ function extractFirstPercent(text: string): number | undefined {
   return undefined;
 }
 
-function extractFirstInrAmount(text: string, slotIds: readonly string[]): number | undefined {
+function extractFirstInrAmount(text: string, slotIds: readonly string[], last = false): number | undefined {
   const lower = text.toLowerCase();
   const len = text.length;
+  let found: number | undefined;
   let i = 0;
   while (i < len) {
     if (!isDigit(text.charCodeAt(i))) { i++; continue; }
@@ -156,9 +159,12 @@ function extractFirstInrAmount(text: string, slotIds: readonly string[]): number
     const numericVal = Number(numRaw.split(',').join(''));
     if (!Number.isFinite(numericVal) || (!hasCurrencyPrefix && suffix.length === 0 && numericVal < 100)) continue;
     const parsed = parseInrAmount(`${numRaw}${suffix}`);
-    if (parsed !== undefined && parsed > 0) return parsed;
+    if (parsed !== undefined && parsed > 0) {
+      if (!last) return parsed;
+      found = parsed;
+    }
   }
-  return undefined;
+  return found;
 }
 
 export function sanitizeUpdateStrings(update: Update): Update {
@@ -183,7 +189,8 @@ function parseClause(clause: string, context: CrisisContext): { actions: Array<{
   }
 
   const venueWord = findWordPos(lower, 'venue') !== -1 || findWordPos(lower, 'room') !== -1 || findWordPos(lower, 'hall') !== -1;
-  const closePos = firstKeywordPos(lower, CLOSE_KEYWORDS);
+  const rawClosePos = firstKeywordPos(lower, CLOSE_KEYWORDS);
+  const closePos = isNegatedAt(lower, rawClosePos) ? -1 : rawClosePos;
   const unavailPos = findWordPos(lower, 'unavailable');
   const effClosePos = closePos !== -1 ? closePos : (venueWord ? unavailPos : -1);
   if (effClosePos !== -1) {
@@ -200,15 +207,35 @@ function parseClause(clause: string, context: CrisisContext): { actions: Array<{
       }
     }
     if (matches.size > 0) {
-      const venueIds = Array.from(matches.entries()).sort((a, b) => a[1] - b[1]).map(([id]) => id);
-      const firstVenuePos = Math.min(...matches.values());
-      actions.push({ pos: Math.min(effClosePos, firstVenuePos), raw: { id: generateSecureId('U_AI'), type: 'VENUE_CLOSE', atSlotId, venueIds, description: clause } });
+      const slotMentions = context.slotIds.flatMap((id) => {
+        const pos = findWordPos(lower, id);
+        return pos === -1 ? [] : [{ id, pos }];
+      });
+      const grouped = new Map<string | null, string[]>();
+      for (const [id, venuePos] of Array.from(matches.entries()).sort((a, b) => a[1] - b[1])) {
+        const slot = slotMentions.reduce<{ id: string; distance: number } | undefined>((best, item) => {
+          const distance = Math.abs(item.pos - venuePos);
+          return best === undefined || distance < best.distance ? { id: item.id, distance } : best;
+        }, undefined);
+        const effectiveSlot = slot?.id ?? atSlotId;
+        const ids = grouped.get(effectiveSlot) ?? [];
+        ids.push(id);
+        grouped.set(effectiveSlot, ids);
+      }
+      for (const [slotId, venueIds] of grouped) {
+        const firstVenuePos = Math.min(...venueIds.map((id) => matches.get(id) ?? 0));
+        actions.push({
+          pos: Math.min(effClosePos, firstVenuePos),
+          raw: { id: generateSecureId('U_AI'), type: 'VENUE_CLOSE', atSlotId: slotId, venueIds, description: clause },
+        });
+      }
     } else if (venueWord) {
       ambiguities.push(`Could not match a known venue ID/name in "${clause}"`);
     }
   }
 
-  const speakerPos = firstKeywordPos(lower, SPEAKER_KEYWORDS);
+  const rawSpeakerPos = firstKeywordPos(lower, SPEAKER_KEYWORDS);
+  const speakerPos = isNegatedAt(lower, rawSpeakerPos) ? -1 : rawSpeakerPos;
   if (speakerPos !== -1) {
     const matchedSpeaker = context.speakerIds.find((sId) => findWordPos(lower, sId) !== -1);
     const matchedEvent = context.eventIds.find((eId) => findWordPos(lower, eId) !== -1);
@@ -220,26 +247,37 @@ function parseClause(clause: string, context: CrisisContext): { actions: Array<{
   }
 
   const volPos = firstKeywordPos(lower, VOLUNTEER_KEYWORDS);
-  if (volPos !== -1) {
+  const notUnavailable = /\bnot\s+unavailable\b/.test(lower);
+  const explicitlyUnavailable = !notUnavailable && /\b(?:unavailable|not available|no longer available|cannot attend|can't attend)\b/.test(lower);
+  const explicitlyAvailable = notUnavailable || (/\bavailable\b/.test(lower) && !explicitlyUnavailable);
+  if (volPos !== -1 && explicitlyUnavailable) {
     const matchedVols = context.volunteerIds.filter((vId) => findWordPos(lower, vId) !== -1);
     if (matchedVols.length > 0) {
       actions.push({ pos: volPos, raw: { id: generateSecureId('U_AI'), type: 'VOLUNTEER_UNAVAILABLE', atSlotId, volunteerIds: matchedVols, description: clause } });
     } else {
       ambiguities.push(`Could not match a known volunteer ID in "${clause}"`);
     }
+  } else if (volPos !== -1 && !explicitlyAvailable) {
+    ambiguities.push(`Clarify whether a volunteer is unavailable in "${clause}"`);
   }
 
-  const targetPos = firstPhrasePos(lower, SET_TARGET_PHRASES);
+  const explicitPercentTarget = findPercentTargetPos(lower);
+  const phraseTarget = firstPhrasePos(lower, SET_TARGET_PHRASES);
+  const rawTargetPos = phraseTarget === -1 ? explicitPercentTarget
+    : explicitPercentTarget === -1 ? phraseTarget : Math.min(phraseTarget, explicitPercentTarget);
+  const targetPos = isNegatedAt(lower, rawTargetPos) ? -1 : rawTargetPos;
   const isSetTargetBudget = targetPos !== -1;
-  const grantPos = isSetTargetBudget ? -1 : firstKeywordPos(lower, GRANT_KEYWORDS);
-  const cutPos = isSetTargetBudget ? -1 : firstKeywordPos(lower, CUT_KEYWORDS);
+  const rawGrantPos = isSetTargetBudget ? -1 : firstKeywordPos(lower, GRANT_KEYWORDS);
+  const rawCutPos = isSetTargetBudget ? -1 : firstKeywordPos(lower, CUT_KEYWORDS);
+  const grantPos = isNegatedAt(lower, rawGrantPos) ? -1 : rawGrantPos;
+  const cutPos = isNegatedAt(lower, rawCutPos) ? -1 : rawCutPos;
   const hasGrantIntent = grantPos !== -1;
   const hasCutIntent = cutPos !== -1;
   const sponsorPos = findWordPos(lower, 'sponsor');
   const budgetPos = findWordPos(lower, 'budget');
   if (isSetTargetBudget || hasGrantIntent || hasCutIntent || sponsorPos !== -1 || budgetPos !== -1) {
     const pctVal = extractFirstPercent(clause);
-    const amountVal = extractFirstInrAmount(clause, context.slotIds);
+    const amountVal = extractFirstInrAmount(clause, context.slotIds, isSetTargetBudget);
     const finPos = targetPos !== -1 ? targetPos : grantPos !== -1 ? grantPos : cutPos !== -1 ? cutPos : sponsorPos !== -1 ? sponsorPos : budgetPos;
     if (hasGrantIntent && hasCutIntent) {
       ambiguities.push(`Conflicting grant and withdrawal terms in "${clause}"`);
@@ -250,7 +288,7 @@ function parseClause(clause: string, context: CrisisContext): { actions: Array<{
       if (amountVal !== undefined) actions.push({ pos: finPos, raw: { id: generateSecureId('U_AI'), type: 'BUDGET_CHANGE', atSlotId, delta: amountVal, description: clause } });
       else if (pctVal !== undefined) actions.push({ pos: finPos, raw: { id: generateSecureId('U_AI'), type: 'BUDGET_CHANGE', atSlotId, percentDelta: pctVal, description: clause } });
       else ambiguities.push(`Specify a grant INR amount or percentage in "${clause}"`);
-    } else if (hasCutIntent || (sponsorPos !== -1 && (pctVal !== undefined || amountVal !== undefined))) {
+    } else if (hasCutIntent || (sponsorPos !== -1 && rawCutPos === -1 && (pctVal !== undefined || amountVal !== undefined))) {
       if (pctVal !== undefined) actions.push({ pos: finPos, raw: { id: generateSecureId('U_AI'), type: 'SPONSOR_WITHDRAW', atSlotId, percent: pctVal, description: clause } });
       else if (amountVal !== undefined) actions.push({ pos: finPos, raw: { id: generateSecureId('U_AI'), type: 'SPONSOR_WITHDRAW', atSlotId, amount: amountVal, description: clause } });
       else ambiguities.push(`Specify a withdrawal INR amount or percentage in "${clause}"`);

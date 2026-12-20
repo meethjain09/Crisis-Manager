@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import type { Snapshot, WorldState } from '../../engine';
+import { useMemo, useState } from 'react';
+import { isSlotBeforeClock, type Snapshot, type WorldState } from '../../engine';
 
 interface VolunteersViewProps {
   world: WorldState;
@@ -7,24 +7,33 @@ interface VolunteersViewProps {
 }
 
 export function VolunteersView({ world, snapshot }: VolunteersViewProps) {
+  const [selectedSlotId, setSelectedSlotId] = useState('');
   const volunteerStats = useMemo(() => {
     const eventsByVol = new Map<string, string[]>();
-    const slotsByVol = new Map<string, number>();
+    const slotsByVol = new Map<string, Set<string>>();
 
-    for (const a of snapshot.assignments) {
-      if (a.status === 'cancelled') continue;
-      for (const volId of a.volunteerIds) {
-        const list = eventsByVol.get(volId) ?? [];
-        list.push(a.eventId);
-        eventsByVol.set(volId, list);
-        slotsByVol.set(volId, (slotsByVol.get(volId) ?? 0) + a.slotIds.length);
+    function record(eventId: string, staff: string[], slots: string[]) {
+      if (!slots.length) return;
+      for (const id of staff) {
+        const events = eventsByVol.get(id) ?? [];
+        if (!events.includes(eventId)) events.push(eventId);
+        eventsByVol.set(id, events);
+        const used = slotsByVol.get(id) ?? new Set<string>();
+        for (const slot of slots) used.add(slot);
+        slotsByVol.set(id, used);
       }
+    }
+    for (const a of snapshot.assignments) {
+      for (const attempt of a.attempts ?? []) {
+        record(a.eventId, attempt.volunteerIds, attempt.worked.map(work => work.slotId));
+      }
+      if (a.status !== 'cancelled') record(a.eventId, a.volunteerIds, a.slotIds);
     }
 
     return Array.from(world.volunteers.values()).map((vol) => ({
       vol,
       assignedEvents: eventsByVol.get(vol.id) ?? [],
-      assignedSlots: slotsByVol.get(vol.id) ?? 0,
+      assignedSlots: slotsByVol.get(vol.id)?.size ?? 0,
     }));
   }, [snapshot.assignments, world.volunteers]);
 
@@ -40,7 +49,7 @@ export function VolunteersView({ world, snapshot }: VolunteersViewProps) {
           </div>
           {snapshot.unassignedVolunteerIds.length === 0 ? (
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-              Every volunteer is assigned to at least one active event.
+              Every volunteer has worked or is assigned to an event.
             </p>
           ) : (
             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -60,9 +69,17 @@ export function VolunteersView({ world, snapshot }: VolunteersViewProps) {
           )}
         </div>
 
+        <div className="mt-3">
+          <select className="cm-control" aria-label="Volunteer slot" value={selectedSlotId} onChange={(event) => setSelectedSlotId(event.target.value)}>
+            <option value="">All slots</option>
+            {world.slots.map((slot) => <option value={slot.id} key={slot.id}>{slot.id} · Day {slot.day} {slot.start}</option>)}
+          </select>
+        </div>
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-          {world.slots.map((slot) => {
-            const idleIds =
+          {world.slots.filter((slot) => !selectedSlotId || selectedSlotId === slot.id).map((slot) => {
+            const isPast = world.clockSlotId !== null &&
+              isSlotBeforeClock(world.slotMap, slot.id, world.clockSlotId);
+            const idleIds = isPast ? [] :
               (Reflect.get(snapshot.unassignedBySlot, slot.id) as string[] | undefined) ?? [];
             const onShiftVols = volunteerStats.filter(({ vol }) =>
               vol.availableSlotIds.includes(slot.id),
@@ -85,9 +102,9 @@ export function VolunteersView({ world, snapshot }: VolunteersViewProps) {
                 className="rounded-lg border border-slate-200 dark:border-slate-800 p-2.5 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-1 font-semibold text-slate-800 dark:text-slate-200">
-                  <span className="font-mono">{slot.id}</span>
+                  <span className="font-mono">{slot.id}{isPast ? ' · past' : ''}</span>
                   <span>
-                    {idleIds.length} eligible idle / {availableTotal} on-shift{atCapCount > 0 ? ` (${atCapCount} at shift cap)` : ''}
+                    {isPast ? 'Past slot' : `${idleIds.length} free for future slot / ${availableTotal} on-shift${atCapCount > 0 ? ` (${atCapCount} at shift cap)` : ''}`}
                   </span>
                 </div>
                 <div

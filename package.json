@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
+    "test:audit": "vitest run --config tests/audit/vitest.config.ts",
     "build-samples": "tsx scripts/build-samples.ts",
     "check-data": "tsx scripts/check-data.ts"
   },

@@ -15,23 +15,23 @@ afterEach(() => {
 
 function renderDemoApp(): void {
   render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: 'Continue with Demo Workspace (1-Click)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open local demo' }));
 }
 
 describe('App requirements, accessibility, and Light/Dark theme', () => {
   it('0. renders AuthScreen on cold start, switches to Create Account, enters demo, and signs out', () => {
     render(<App />);
-    expect(document.body.textContent ?? '').toContain('Crisis Manager — Multi-User Festival Disruption Planner');
+    expect(screen.getByRole('heading', { name: 'Keep the festival running when plans change.' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Sign In' }).getAttribute('aria-selected')).toBe('true');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Create Account' }));
     expect(screen.getByLabelText('Full Name')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Continue with Demo Workspace (1-Click)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open local demo' }));
     expect(document.body.textContent ?? '').toContain('Demo Organizer');
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
-    expect(screen.getByRole('button', { name: 'Continue with Demo Workspace (1-Click)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open local demo' })).toBeTruthy();
   });
 
   it('1. renders skip link, main landmark, lang=en, and default 30-event VALID plan immediately', () => {
@@ -44,7 +44,7 @@ describe('App requirements, accessibility, and Light/Dark theme', () => {
     const text = document.body.textContent ?? '';
     expect(text).toContain('30 Events');
     expect(text).toContain('VALID ✓');
-    expect(text).toContain('₹4,80,300');
+    expect(text).toContain('₹4,73,300');
   });
 
   it('2. toggles Light and Dark mode and persists to localStorage', () => {
@@ -65,8 +65,7 @@ describe('App requirements, accessibility, and Light/Dark theme', () => {
     const planSelect = screen.getByLabelText('My Plans');
     fireEvent.change(planSelect, { target: { value: 'preset-demo' } });
 
-    const step2Btn = screen.getByRole('button', { name: /^2\.\s*U2/i });
-    fireEvent.click(step2Btn);
+    fireEvent.change(screen.getByLabelText('Replay step'), { target: { value: '2' } });
 
     const text = document.body.textContent ?? '';
     expect(text).toContain('WS200');
@@ -96,7 +95,7 @@ describe('App requirements, accessibility, and Light/Dark theme', () => {
 
   it('5. opens lazy AddDisruptionModal and injects a live SPONSOR_WITHDRAW update advancing timeline', async () => {
     renderDemoApp();
-    const addBtn = screen.getByRole('button', { name: '+ Disruption' });
+    const addBtn = screen.getByRole('button', { name: 'Add disruption' });
     fireEvent.click(addBtn);
 
     const dialog = await screen.findByRole('dialog');
@@ -113,7 +112,7 @@ describe('App requirements, accessibility, and Light/Dark theme', () => {
 
   it('6. opens lazy + New Plan wizard and creates a new valid festival plan', async () => {
     renderDemoApp();
-    fireEvent.click(screen.getByRole('button', { name: '+ New Plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New Plan' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent ?? '').toContain('Create New Festival Plan');
 

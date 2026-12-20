@@ -1,5 +1,6 @@
 export * from './defaults.js';
 export * from './types.js';
+export * from './revision.js';
 export * from './schema.js';
 export * from './sanitize.js';
 export * from './slots.js';

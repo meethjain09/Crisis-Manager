@@ -2,13 +2,15 @@ import { Fragment, useMemo, useState } from 'react';
 import type { Assignment, ChangeLogEntry, Snapshot, WorldState } from '../../engine';
 import { formatInr, formatSlotShort, getStatusMeta } from '../../lib/format';
 
-type ScheduleFilter = 'all' | 'changed' | 'completed' | 'scheduled' | 'cancelled';
+type ScheduleFilter = 'all' | 'changed' | 'completed' | 'scheduled' | 'in_progress' | 'cancelled';
 
 interface ScheduleTableProps {
   world: WorldState;
   snapshot: Snapshot;
   prevSnapshot: Snapshot | null;
   selectedEventId: string | null;
+  slotId?: string | null;
+  onClearSlot?: () => void;
   onSelectEvent: (eventId: string) => void;
   onViewHistory?: (eventId: string) => void;
 }
@@ -18,6 +20,7 @@ const FILTER_OPTIONS: ReadonlyArray<{ id: ScheduleFilter; label: string }> = [
   { id: 'changed', label: 'Changed' },
   { id: 'completed', label: 'Completed' },
   { id: 'scheduled', label: 'Scheduled' },
+  { id: 'in_progress', label: 'Running' },
   { id: 'cancelled', label: 'Cancelled' },
 ];
 
@@ -26,12 +29,18 @@ export function ScheduleTable({
   snapshot,
   prevSnapshot,
   selectedEventId,
+  slotId,
+  onClearSlot,
   onSelectEvent,
   onViewHistory,
 }: ScheduleTableProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<ScheduleFilter>('all');
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
+  const plannedVisits = useMemo(() => snapshot.assignments.reduce((count, assignment) => {
+    if (assignment.status === 'cancelled') return count;
+    return count + (assignment.effectiveAttendance ?? world.events.get(assignment.eventId)?.expectedAttendance ?? 0);
+  }, 0), [snapshot.assignments, world.events]);
 
   const changeByEvent = useMemo(() => {
     const map = new Map<string, ChangeLogEntry>();
@@ -52,10 +61,9 @@ export function ScheduleTable({
     return snapshot.assignments.filter((assignment) => {
       const event = world.events.get(assignment.eventId);
       if (!event) return false;
+      if (slotId && !assignment.slotIds.includes(slotId)) return false;
       if (filter === 'changed' && !changeByEvent.has(assignment.eventId)) return false;
-      if (filter === 'scheduled' && assignment.status !== 'scheduled' && assignment.status !== 'in_progress') return false;
-      if (filter === 'completed' && assignment.status !== 'completed') return false;
-      if (filter === 'cancelled' && assignment.status !== 'cancelled') return false;
+      if (filter !== 'all' && filter !== 'changed' && assignment.status !== filter) return false;
       if (!needle) return true;
       const venue = assignment.venueId ? world.venues.get(assignment.venueId) : undefined;
       return (
@@ -64,10 +72,10 @@ export function ScheduleTable({
         event.category.toLowerCase().includes(needle) ||
         (venue?.id.toLowerCase().includes(needle) ?? false) ||
         (venue?.name.toLowerCase().includes(needle) ?? false) ||
-        (assignment.slotId?.toLowerCase().includes(needle) ?? false)
+        assignment.slotIds.some((id) => id.toLowerCase().includes(needle))
       );
     });
-  }, [snapshot.assignments, world.events, world.venues, filter, changeByEvent, query]);
+  }, [snapshot.assignments, world.events, world.venues, filter, changeByEvent, query, slotId]);
 
   const toggleExpand = (eventId: string): void => {
     onSelectEvent(eventId);
@@ -75,7 +83,7 @@ export function ScheduleTable({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+    <div className="cm-surface cm-schedule">
       <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
         <div className="flex-1 min-w-[200px] max-w-sm">
           <label htmlFor="event-search" className="sr-only">
@@ -112,8 +120,13 @@ export function ScheduleTable({
         </div>
       </div>
 
+      <div className="px-4 py-2 flex flex-wrap items-center gap-3 text-sm cm-muted">
+        <p>Showing {rows.length} of {snapshot.assignments.length}{slotId ? ` · Slot ${slotId}` : ''}</p>
+        <p>{plannedVisits.toLocaleString('en-IN')} planned event visits across festival</p>
+        {slotId && <button type="button" className="cm-link" onClick={onClearSlot}>Clear slot filter</button>}
+      </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs border-collapse">
+        <table role="table" aria-label="Event schedule" className="w-full text-left text-xs border-collapse">
           <thead className="bg-slate-50/80 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
             <tr>
               <th className="px-4 py-3 font-semibold">Event</th>
@@ -150,15 +163,15 @@ export function ScheduleTable({
                 return (
                   <Fragment key={a.eventId}>
                     <tr
-                      className={
+                      className={`cm-schedule-row ${
                         isExpanded || isSelected
                           ? 'bg-blue-50/60 dark:bg-blue-950/30'
                           : a.status === 'cancelled'
                             ? 'bg-rose-50/25 dark:bg-rose-950/15'
                             : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
-                      }
+                      }`}
                     >
-                      <td className="px-4 py-3.5 min-w-[200px]">
+                      <td data-column="event" className="px-4 py-3.5 min-w-[200px]">
                         <button
                           type="button"
                           aria-expanded={isExpanded}
@@ -173,7 +186,7 @@ export function ScheduleTable({
                           </div>
                         </button>
                       </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
+                      <td data-column="slot" className="px-4 py-3.5">
                         {a.slotId ? (
                           <div className="space-y-0.5">
                             <div className="font-mono font-medium text-slate-900 dark:text-slate-100">
@@ -189,7 +202,7 @@ export function ScheduleTable({
                           <span className="text-slate-400">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
+                      <td data-column="room" className="px-4 py-3.5">
                         {venue ? (
                           <div className="space-y-0.5">
                             <div className="font-medium text-slate-900 dark:text-slate-100">
@@ -205,10 +218,11 @@ export function ScheduleTable({
                           <span className="text-slate-400">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap font-mono text-slate-800 dark:text-slate-200 tabular-nums">
-                        {a.status === 'cancelled' ? `0 / ${event.minVolunteers}` : `${a.volunteerIds.length} / ${event.minVolunteers}`}
+                      <td data-column="staff" className="px-4 py-3.5 font-mono text-slate-800 dark:text-slate-200 tabular-nums">
+                        <span>{a.status === 'cancelled' ? `0 / ${event.minVolunteers}` : `${a.volunteerIds.length} / ${event.minVolunteers}`}</span>
+                        {a.volunteerIds.length > 0 ? <span className="block text-[10px] text-slate-500 dark:text-slate-400">{a.volunteerIds.join(', ')}</span> : null}
                       </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
+                      <td data-column="status" className="px-4 py-3.5">
                         <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClass}`}>
                           {a.locked ? (
                             <svg aria-hidden="true" className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -219,7 +233,7 @@ export function ScheduleTable({
                           {statusMeta.label}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-right whitespace-nowrap font-mono font-semibold text-slate-900 dark:text-slate-50 tabular-nums">
+                      <td data-column="cost" className="px-4 py-3.5 text-right font-mono font-semibold text-slate-900 dark:text-slate-50 tabular-nums">
                         {formatInr(a.cost.total)}
                       </td>
                     </tr>
@@ -250,6 +264,24 @@ export function ScheduleTable({
                               </div>
                             </div>
                           </div>
+                          {event.requiredSkills?.length ? (
+                            <p className="mt-2 cm-muted">Required skills · {event.requiredSkills.map((skill) => {
+                              const staff = a.volunteerIds.filter((id) => world.volunteers.get(id)?.skills?.includes(skill));
+                              return `${skill} (${staff.join(', ') || 'uncovered'})`;
+                            }).join(' · ')}</p>
+                          ) : null}
+                          {a.attempts?.length ? (
+                            <div className="mt-3 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50/60 dark:bg-amber-950/20 p-3 text-xs">
+                              <div className="font-semibold text-amber-900 dark:text-amber-300">Past placement attempts</div>
+                              <ul className="mt-1 space-y-1 text-slate-700 dark:text-slate-300">
+                                {a.attempts.map((attempt) => (
+                                  <li key={`${a.eventId}-attempt-${attempt.number}`}>
+                                    Attempt {attempt.number}: {attempt.venueId} · {attempt.worked.map((work) => work.slotId).join(', ') || 'No occupied slots'} · Staff {attempt.volunteerIds.join(', ') || 'none'}{attempt.cause ? ` · ${attempt.cause}` : ''}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : null}
                           {changeEntry || onViewHistory ? (
                             <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-2">
                               <p className="text-xs text-slate-700 dark:text-slate-300">

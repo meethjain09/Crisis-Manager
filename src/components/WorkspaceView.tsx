@@ -1,8 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { ChargesAndRestarts } from './ChargesAndRestarts';
 import { AuditSidebar } from './changelog/AuditSidebar';
 import { KpiStrip } from './kpi/KpiStrip';
 import { ValidationModal } from './kpi/ValidationModal';
 import { HeaderBar } from './layout/HeaderBar';
+import { Icon } from './layout/Icon';
+import { WorkspaceRail, type WorkspaceTab } from './layout/WorkspaceRail';
+import { OverviewView } from './overview/OverviewView';
 import { ScheduleTable } from './schedule/ScheduleTable';
 import { VenueSlotGrid } from './schedule/VenueSlotGrid';
 import { UpdateStepper } from './timeline/UpdateStepper';
@@ -12,7 +16,7 @@ import { generateSecureId, safeParseScenarioStrict, type Scenario, type Update }
 import type { UserSession } from '../lib/auth/authService';
 import type { ThemeMode } from '../lib/theme';
 import { clearPlanDraft, loadPlanDrafts, savePlanDraft, type PlanDraft } from '../lib/workspace/planDraftStore';
-import { deletePlan, duplicatePlan, loadUserPlans, saveUserPlans, type SavedPlan } from '../lib/workspace/scenarioStore';
+import { deletePlan, duplicatePlan, loadUserPlans, originalPlan, saveUserPlans, type SavedPlan } from '../lib/workspace/scenarioStore';
 import { useCloudSync } from '../lib/workspace/useCloudSync';
 import { useWorkspaceSolve } from '../lib/workspace/useWorkspaceSolve';
 
@@ -22,34 +26,51 @@ const ApiInfoModal = lazy(() => import('./modals/ApiInfoModal').then((m) => ({ d
 const CreatePlanModal = lazy(() => import('./modals/CreatePlanModal').then((m) => ({ default: m.CreatePlanModal })));
 const ScenarioEditorView = lazy(() => import('./editor/ScenarioEditorView').then((m) => ({ default: m.ScenarioEditorView })));
 
-type WorkspaceTab = 'table' | 'grid' | 'changes' | 'volunteers' | 'editor';
-interface WorkspaceViewProps { session: UserSession; theme: ThemeMode; onToggleTheme: () => void; onSignOut: () => void; }
+interface WorkspaceViewProps { session: UserSession; theme: ThemeMode; demoEntrance?: boolean; onToggleTheme: () => void; onSignOut: () => void; }
 
-export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: WorkspaceViewProps) {
+export function WorkspaceView({ session, theme, demoEntrance = false, onToggleTheme, onSignOut }: WorkspaceViewProps) {
   const [plans, setPlans] = useState<SavedPlan[]>(() => loadUserPlans(session.userId));
   const [drafts, setDrafts] = useState<Map<string, PlanDraft>>(() => loadPlanDrafts(session.userId));
   const [activePlanId, setActivePlanId] = useState<string>(() => plans.at(0)?.id ?? '');
   const [activeStep, setActiveStep] = useState<number>(0);
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('table');
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [scheduleSlotId, setScheduleSlotId] = useState<string | null>(null);
+  const [planViewVersion, setPlanViewVersion] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [animateOverview, setAnimateOverview] = useState(demoEntrance);
+  const mainRef = useRef<HTMLElement>(null);
   const [historyRequestNonce, setHistoryRequestNonce] = useState<number>(0);
-  const [validationOpen, setValidationOpen] = useState<boolean>(false);
-  const [importExportOpen, setImportExportOpen] = useState<boolean>(false);
-  const [addDisruptionOpen, setAddDisruptionOpen] = useState<boolean>(false);
-  const [createPlanOpen, setCreatePlanOpen] = useState<boolean>(false);
-  const [apiInfoOpen, setApiInfoOpen] = useState<boolean>(false);
+  const [modal, setModal] = useState<'validation' | 'files' | 'disruption' | 'plan' | 'api' | null>(null);
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
   const mountedRef = useRef(false);
+  const resetSelection = useCallback(() => {
+    setActiveStep(0);
+    setSelectedEventId(null);
+    setScheduleSlotId(null);
+    setHistoryRequestNonce(0);
+    setPlanViewVersion((version) => version + 1);
+  }, []);
 
   useEffect(() => {
     if (!mountedRef.current) { mountedRef.current = true; return; }
     saveUserPlans(session.userId, plans);
   }, [session.userId, plans]);
 
+  useEffect(() => {
+    if (!animateOverview) return;
+    const timer = window.setTimeout(() => setAnimateOverview(false), 250);
+    return () => window.clearTimeout(timer);
+  }, [animateOverview]);
+
   const handleApplyMergedPlans = useCallback((merged: SavedPlan[]) => {
     setPlans(merged);
-    setActivePlanId((curr) => (merged.some((p) => p.id === curr) ? curr : (merged.at(0)?.id ?? '')));
-  }, []);
+    if (!merged.some((p) => p.id === activePlanId)) {
+      setActivePlanId(merged.at(0)?.id ?? '');
+      resetSelection();
+      setImportWarnings([]);
+    }
+  }, [activePlanId, resetSelection]);
 
   const { syncStatus, triggerSync, markLocalMutation, markPlanDeleted } = useCloudSync({
     session, plans, onApplyMergedPlans: handleApplyMergedPlans,
@@ -60,11 +81,21 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
   const activeDraft = drafts.get(resolvedPlanId) ?? null;
   const fallbackScenario = activePlan ? activePlan.scenario : createMinimalCustomScenario();
   const scenario = activeDraft ? activeDraft.scenario : fallbackScenario;
-  const { solveResult, maxStep, clampedStep, activeSnapshot, prevSnapshot, activeWorld } = useWorkspaceSolve({
+  const { blocked, solveResult, maxStep, clampedStep, activeSnapshot, prevSnapshot, activeWorld } = useWorkspaceSolve({
     scenario, fallbackScenario, activeDraft, activeStep,
   });
-  const attendeeCount = scenario.totalAttendees ?? Array.from(activeWorld.events.values()).reduce((sum, ev) => sum + ev.expectedAttendance, 0);
-  const anyModalOpen = validationOpen || importExportOpen || addDisruptionOpen || createPlanOpen || apiInfoOpen;
+  const planViewKey = `${resolvedPlanId}-${planViewVersion}`;
+  const viewKey = `${planViewKey}-${solveResult.scenarioRevision}-${clampedStep}`;
+  const attendeeCount = scenario.totalAttendees;
+  const currentEventId = selectedEventId && activeWorld.events.has(selectedEventId) ? selectedEventId : null;
+  const interruptions = activeSnapshot.assignments.some((assignment) => assignment.interrupted);
+
+  useEffect(() => {
+    const desktop = window.matchMedia?.('(min-width: 960px)');
+    const closeOnDesktop = () => { if (desktop?.matches) setMenuOpen(false); };
+    desktop?.addEventListener('change', closeOnDesktop);
+    return () => desktop?.removeEventListener('change', closeOnDesktop);
+  }, []);
 
   const dropDraft = useCallback((planId: string) => {
     clearPlanDraft(session.userId, planId);
@@ -83,39 +114,39 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
   }, [resolvedPlanId, markLocalMutation]);
 
   const handleSelectPlan = useCallback((planId: string) => {
-    setActivePlanId(planId); setActiveStep(0); setSelectedEventId(null); setValidationOpen(false); setImportWarnings([]);
-  }, []);
+    setActivePlanId(planId); resetSelection(); setModal(null); setImportWarnings([]);
+  }, [resetSelection]);
 
   const handleCreatePlan = useCallback((plan: SavedPlan, includeStarterEvents: boolean) => {
-    setPlans((prev) => [...prev, plan]); setActivePlanId(plan.id); setActiveStep(0); setSelectedEventId(null);
-    setImportWarnings([]); setActiveTab(includeStarterEvents ? 'table' : 'editor'); markLocalMutation();
-  }, [markLocalMutation]);
+    setPlans((prev) => [...prev, plan]); setActivePlanId(plan.id); resetSelection();
+    setImportWarnings([]); setActiveTab(includeStarterEvents ? 'overview' : 'editor'); markLocalMutation();
+  }, [markLocalMutation, resetSelection]);
 
   const handleDuplicatePlan = useCallback(() => {
     const result = duplicatePlan(plans, resolvedPlanId);
     if (!result) return;
-    setPlans(result.plans); setActivePlanId(result.created.id); setActiveStep(0); setSelectedEventId(null); markLocalMutation();
-  }, [plans, resolvedPlanId, markLocalMutation]);
+    setPlans(result.plans); setActivePlanId(result.created.id); resetSelection(); setImportWarnings([]); markLocalMutation();
+  }, [plans, resolvedPlanId, markLocalMutation, resetSelection]);
 
   const handleDeletePlan = useCallback(() => {
     if (plans.length <= 1) return;
     const nextPlans = deletePlan(plans, resolvedPlanId);
     dropDraft(resolvedPlanId);
-    setPlans(nextPlans); setActivePlanId(nextPlans.at(0)?.id ?? ''); setActiveStep(0); setSelectedEventId(null);
+    setPlans(nextPlans); setActivePlanId(nextPlans.at(0)?.id ?? ''); resetSelection(); setImportWarnings([]);
     markPlanDeleted(resolvedPlanId);
-  }, [plans, resolvedPlanId, dropDraft, markPlanDeleted]);
+  }, [plans, resolvedPlanId, dropDraft, markPlanDeleted, resetSelection]);
 
   const handleImportScenario = useCallback((imported: Scenario, warnings: string[]) => {
     dropDraft(resolvedPlanId);
     updateActiveScenario(() => imported);
-    setActiveStep(0); setSelectedEventId(null); setImportWarnings(warnings);
-  }, [resolvedPlanId, dropDraft, updateActiveScenario]);
+    resetSelection(); setImportWarnings(warnings);
+  }, [resolvedPlanId, dropDraft, updateActiveScenario, resetSelection]);
 
   const handleImportAsNewPlan = useCallback((imported: Scenario, warnings: string[]) => {
     const created: SavedPlan = { id: generateSecureId('PLAN'), scenario: imported, updatedAt: new Date().toISOString() };
     setPlans((prev) => [...prev, created]); setActivePlanId(created.id);
-    setActiveStep(0); setSelectedEventId(null); setImportWarnings(warnings); markLocalMutation();
-  }, [markLocalMutation]);
+    resetSelection(); setActiveTab('overview'); setImportWarnings(warnings); markLocalMutation();
+  }, [markLocalMutation, resetSelection]);
 
   const handleAddUpdate = useCallback((update: Update) => {
     updateActiveScenario((prev) => {
@@ -162,55 +193,85 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
 
   const handleLoadBlankStarter = useCallback(() => {
     dropDraft(resolvedPlanId); updateActiveScenario(() => createMinimalCustomScenario());
-    setActiveStep(0); setSelectedEventId(null); setImportWarnings([]);
-  }, [resolvedPlanId, dropDraft, updateActiveScenario]);
+    resetSelection(); setImportWarnings([]);
+  }, [resolvedPlanId, dropDraft, updateActiveScenario, resetSelection]);
 
   const handleResetPreset = useCallback(() => {
     dropDraft(resolvedPlanId);
     const match = SCENARIO_PRESETS.find((p) => `preset-${p.id}` === resolvedPlanId);
     updateActiveScenario(() => (match ? structuredClone(match.scenario) : createMinimalCustomScenario()));
-    setActiveStep(0); setSelectedEventId(null); setImportWarnings([]);
-  }, [resolvedPlanId, dropDraft, updateActiveScenario]);
+    resetSelection(); setImportWarnings([]);
+  }, [resolvedPlanId, dropDraft, updateActiveScenario, resetSelection]);
 
   const handleViewHistory = useCallback((eventId: string) => {
     setSelectedEventId(eventId); setHistoryRequestNonce((n) => n + 1); setActiveTab('changes');
+    requestAnimationFrame(() => mainRef.current?.focus());
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (anyModalOpen) return;
-      const target = event.target as HTMLElement | null;
-      const tag = target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
-      if (event.key === 'ArrowLeft') setActiveStep((prev) => Math.max(0, prev - 1));
-      else if (event.key === 'ArrowRight') setActiveStep((prev) => Math.min(maxStep, prev + 1));
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [maxStep, anyModalOpen]);
-
   const tabs: ReadonlyArray<{ id: WorkspaceTab; label: string }> = [
+    { id: 'overview', label: 'Overview' },
     { id: 'table', label: 'Schedule' },
     { id: 'grid', label: 'Venue Grid' },
-    { id: 'changes', label: `Changes (${activeSnapshot.changeLog.length})` },
-    { id: 'volunteers', label: `Volunteers (${activeWorld.volunteers.size})` },
+    { id: 'changes', label: blocked ? 'Changes' : `Changes (${activeSnapshot.changeLog.length})` },
+    { id: 'volunteers', label: 'Volunteers' },
     { id: 'editor', label: 'Edit Setup' },
   ];
 
+  const openDisruption = () => blocked ? setActiveTab('editor') : setModal('disruption');
+  const navigate = (tab: WorkspaceTab) => {
+    setAnimateOverview(false);
+    if (tab === 'table') setScheduleSlotId(null);
+    if (tab === 'changes') setHistoryRequestNonce(0);
+    setActiveTab(tab);
+    if (menuOpen) {
+      setMenuOpen(false);
+      requestAnimationFrame(() => mainRef.current?.focus());
+    }
+  };
+  const openSchedule = (slotId: string | null) => {
+    setScheduleSlotId(slotId);
+    setActiveTab('table');
+    requestAnimationFrame(() => mainRef.current?.focus());
+  };
+  const afterMenu = (action: () => void) => {
+    setMenuOpen(false);
+    action();
+  };
+  const scale = `${attendeeCount === undefined ? '' : `${attendeeCount.toLocaleString('en-IN')} Attendees · `}${scenario.volunteers.length} Volunteers · ${blocked ? scenario.venues.length : activeWorld.venues.size} Venues · ${blocked ? scenario.events.length : activeWorld.events.size} Events`;
+  const dialogLoading = <div className="cm-surface cm-panel cm-dialog-loading" role="status">Opening dialog…</div>;
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="cm-app">
+      <div className={`cm-shell${animateOverview && !blocked && clampedStep === 0 ? ' cm-enter-overview' : ''}`} data-modal-background>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-blue-600 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white">
         Skip to main content
       </a>
 
+      <WorkspaceRail tabs={tabs} activeTab={activeTab} onTab={navigate} open={menuOpen} onClose={() => setMenuOpen(false)}
+        onNewPlan={() => afterMenu(() => setModal('plan'))}
+        onDisruption={!blocked && clampedStep < maxStep ? () => afterMenu(openDisruption) : undefined}
+        onApi={() => afterMenu(() => setModal('api'))} onSignOut={onSignOut} name={session.name} />
+      <div className="cm-work" data-modal-background>
       <HeaderBar
-        plans={plans} activePlanId={resolvedPlanId} onSelectPlan={handleSelectPlan} session={session} onSignOut={onSignOut}
+        plans={plans} activePlanId={resolvedPlanId} onSelectPlan={handleSelectPlan} scale={scale}
         syncStatus={syncStatus} onRetrySync={triggerSync} theme={theme} onToggleTheme={onToggleTheme}
-        onOpenCreatePlan={() => setCreatePlanOpen(true)} onOpenImportExport={() => setImportExportOpen(true)}
-        onOpenAddDisruption={() => setAddDisruptionOpen(true)} onOpenApiInfo={() => setApiInfoOpen(true)}
+        onOpenImportExport={() => setModal('files')}
+        menu={<button type="button" className="cm-control cm-menu-button" aria-label="Open navigation" aria-expanded={menuOpen}
+          aria-controls="workspace-rail" onClick={() => setMenuOpen(true)}><Icon name="menu" /></button>}
       />
 
-      <UpdateStepper snapshots={solveResult.snapshots} activeStep={clampedStep} onSelectStep={(step) => setActiveStep(Math.max(0, Math.min(maxStep, step)))} />
+      {blocked ? (
+        <div role="alert" className="cm-surface cm-panel cm-warning text-sm">
+          <button type="button" className="mr-3 font-semibold underline" onClick={() => setModal('validation')}>
+            Schedule Health · INVALID
+          </button>
+          Results unavailable. {activeSnapshot.validation.violations.at(0)?.message} Fix the draft in Edit Setup or download the raw input.
+        </div>
+      ) : <UpdateStepper snapshots={solveResult.snapshots} activeStep={clampedStep} update={clampedStep > 0 ? scenario.updates.at(clampedStep - 1) : undefined} onSelectStep={(step) => {
+        setAnimateOverview(false);
+        setScheduleSlotId(null);
+        setActiveStep(Math.max(0, Math.min(maxStep, step)));
+      }} onOpenValidation={() => setModal('validation')} onOpenDisruption={openDisruption} />}
 
       {importWarnings.length > 0 ? (
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-4">
@@ -221,45 +282,39 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
         </div>
       ) : null}
 
-      <KpiStrip snapshot={activeSnapshot} onJumpToVolunteers={() => setActiveTab('volunteers')} onOpenValidation={() => setValidationOpen(true)} />
-
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Workspace views">
-            {tabs.map((tab) => {
-              const selected = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id} id={`tab-${tab.id}`} type="button" role="tab" aria-selected={selected} aria-controls={`panel-${tab.id}`}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={selected ? 'rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 px-3.5 py-1.5 text-xs font-semibold shadow-xs' : 'rounded-lg px-3.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {attendeeCount.toLocaleString('en-IN')} Attendees · {activeWorld.volunteers.size} Volunteers · {activeWorld.venues.size} Venues · {activeWorld.events.size} Events
-          </p>
-        </div>
+      <main id="main-content" ref={mainRef} tabIndex={-1} className="cm-main">
+        {!blocked && (activeTab !== 'overview' || interruptions) && <ChargesAndRestarts key={resolvedPlanId} snapshot={activeSnapshot} world={activeWorld}
+          latest={clampedStep === maxStep} onApprove={handleAddUpdate} />}
 
         <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
-          {activeTab === 'table' ? (
-            <ScheduleTable world={activeWorld} snapshot={activeSnapshot} prevSnapshot={prevSnapshot} selectedEventId={selectedEventId} onSelectEvent={setSelectedEventId} onViewHistory={handleViewHistory} />
+          {blocked && activeTab !== 'editor' ? (
+            <button className="font-semibold text-sm underline" onClick={() => setActiveTab('editor')}>Review draft in Edit Setup</button>
+          ) : activeTab === 'overview' ? (
+            <>
+              <KpiStrip snapshot={activeSnapshot} rosterSize={activeWorld.volunteers.size} onJumpToVolunteers={() => navigate('volunteers')}
+                onOpenValidation={() => setModal('validation')} showHealth={false} />
+              <OverviewView key={viewKey} world={activeWorld} snapshot={activeSnapshot} previous={prevSnapshot}
+                snapshots={solveResult.snapshots} selectedEventId={currentEventId} onSelectEvent={setSelectedEventId}
+                onSchedule={openSchedule} onChanges={() => navigate('changes')} onHistory={handleViewHistory} />
+              {!interruptions && <ChargesAndRestarts key={resolvedPlanId} snapshot={activeSnapshot} world={activeWorld}
+                latest={clampedStep === maxStep} onApprove={handleAddUpdate} compact />}
+            </>
+          ) : activeTab === 'table' ? (
+            <ScheduleTable key={planViewKey} world={activeWorld} snapshot={activeSnapshot} prevSnapshot={prevSnapshot} selectedEventId={currentEventId}
+              slotId={scheduleSlotId} onClearSlot={() => setScheduleSlotId(null)} onSelectEvent={setSelectedEventId} onViewHistory={handleViewHistory} />
           ) : activeTab === 'grid' ? (
-            <VenueSlotGrid world={activeWorld} snapshot={activeSnapshot} selectedEventId={selectedEventId} onSelectEvent={setSelectedEventId} />
+            <VenueSlotGrid key={planViewKey} world={activeWorld} snapshot={activeSnapshot} selectedEventId={currentEventId} onSelectEvent={setSelectedEventId} />
           ) : activeTab === 'changes' ? (
-            <AuditSidebar
+            <AuditSidebar key={viewKey}
               snapshots={solveResult.snapshots} activeSnapshot={activeSnapshot}
-              selectedEventId={selectedEventId} historyRequestNonce={historyRequestNonce}
+              selectedEventId={currentEventId} historyRequestNonce={historyRequestNonce}
               onSelectEvent={setSelectedEventId} onClearFilter={() => setSelectedEventId(null)}
             />
           ) : activeTab === 'volunteers' ? (
-            <VolunteersView world={activeWorld} snapshot={activeSnapshot} />
+            <VolunteersView key={planViewKey} world={activeWorld} snapshot={activeSnapshot} />
           ) : (
-            <Suspense fallback={null}>
-              <ScenarioEditorView
+            <Suspense fallback={<p role="status" className="cm-surface cm-panel">Opening setup…</p>}>
+              <ScenarioEditorView key={planViewKey}
                 scenario={scenario} onChangeScenario={handleChangeScenario} onResetPreset={handleResetPreset}
                 onLoadBlankStarter={handleLoadBlankStarter} onDuplicatePlan={handleDuplicatePlan} onDeletePlan={handleDeletePlan}
                 canDeletePlan={plans.length > 1} draftIssues={activeDraft?.issues ?? []} onDiscardDraft={() => dropDraft(resolvedPlanId)}
@@ -269,15 +324,17 @@ export function WorkspaceView({ session, theme, onToggleTheme, onSignOut }: Work
         </div>
       </main>
 
-      <div aria-live="polite" className="sr-only">
-        Showing step {clampedStep} of {maxStep}: {activeSnapshot.updateSummary}. Status {activeSnapshot.validation.valid ? 'valid' : 'invalid'} ({activeSnapshot.validation.violations.length} violations).
+      <div aria-live="polite" aria-atomic="true" className="sr-only">
+        {!blocked && `Showing step ${clampedStep} of ${maxStep}. ${activeSnapshot.updateSummary}. Schedule ${activeSnapshot.validation.valid ? 'valid' : 'invalid'}.`}
+      </div>
+      </div>
       </div>
 
-      <ValidationModal open={validationOpen} snapshot={activeSnapshot} onClose={() => setValidationOpen(false)} />
-      {createPlanOpen ? <Suspense fallback={null}><CreatePlanModal open={createPlanOpen} onCreatePlan={handleCreatePlan} onClose={() => setCreatePlanOpen(false)} /></Suspense> : null}
-      {importExportOpen ? <Suspense fallback={null}><ImportExportModal open={importExportOpen} scenario={scenario} activePlanName={fallbackScenario.name} world={activeWorld} snapshot={activeSnapshot} solveResult={solveResult} onImportScenario={handleImportScenario} onImportAsNewPlan={handleImportAsNewPlan} onClose={() => setImportExportOpen(false)} /></Suspense> : null}
-      {addDisruptionOpen ? <Suspense fallback={null}><AddDisruptionModal key={`${resolvedPlanId}-${scenario.name}`} open={addDisruptionOpen} scenario={scenario} onAddUpdate={handleAddUpdate} onAddUpdates={handleAddUpdates} onRemoveUpdate={handleRemoveUpdate} onResetUpdates={handleResetUpdates} onClose={() => setAddDisruptionOpen(false)} /></Suspense> : null}
-      {apiInfoOpen ? <Suspense fallback={null}><ApiInfoModal open={apiInfoOpen} onClose={() => setApiInfoOpen(false)} /></Suspense> : null}
+      <ValidationModal open={modal === 'validation'} snapshot={activeSnapshot} onClose={() => setModal(null)} />
+      {modal === 'plan' ? <Suspense fallback={dialogLoading}><CreatePlanModal open onCreatePlan={handleCreatePlan} onClose={() => setModal(null)} /></Suspense> : null}
+      {modal === 'files' ? <Suspense fallback={dialogLoading}><ImportExportModal key={viewKey} original={originalPlan(session.userId, resolvedPlanId)} open scenario={scenario} activePlanName={fallbackScenario.name} world={activeWorld} snapshot={activeSnapshot} solveResult={solveResult} onImportScenario={handleImportScenario} onImportAsNewPlan={handleImportAsNewPlan} onClose={() => setModal(null)} /></Suspense> : null}
+      {modal === 'disruption' ? <Suspense fallback={dialogLoading}><AddDisruptionModal key={resolvedPlanId} open scenario={scenario} appendAfterStep={maxStep} onAddUpdate={handleAddUpdate} onAddUpdates={handleAddUpdates} onRemoveUpdate={handleRemoveUpdate} onResetUpdates={handleResetUpdates} onClose={() => setModal(null)} /></Suspense> : null}
+      {modal === 'api' ? <Suspense fallback={dialogLoading}><ApiInfoModal open onClose={() => setModal(null)} /></Suspense> : null}
     </div>
   );
 }

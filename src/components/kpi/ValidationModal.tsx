@@ -27,6 +27,7 @@ export function ValidationModal({ open, snapshot, onClose }: ValidationModalProp
   if (!open) return null;
 
   const { validation } = snapshot;
+  const draft = validation.violations.some(v => v.code === 'INVALID_DRAFT');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
@@ -63,7 +64,12 @@ export function ValidationModal({ open, snapshot, onClose }: ValidationModalProp
           <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
             Hard Constraint Checks
           </h3>
-          {CONSTRAINT_CHECKS.map((check) => {
+          {draft ? (
+            <div role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+              <p>Fix these input issues before checking the schedule.</p>
+              {validation.violations.map((issue, i) => <p key={i}>{issue.message}</p>)}
+            </div>
+          ) : CONSTRAINT_CHECKS.map((check) => {
             const matched = validation.violations.filter((v) => check.codes.includes(v.code));
             const passed = matched.length === 0;
             return (

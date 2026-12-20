@@ -4,7 +4,7 @@ import {
   parseStrictNumberField,
   parseStrictPercentField,
 } from './normalizeStrict.js';
-import { sanitizeText } from './sanitize.js';
+import { ScenarioInputError, sanitizeText } from './sanitize.js';
 import type { EventCategory } from './types.js';
 
 export {
@@ -35,9 +35,12 @@ export function readProp(obj: Record<string, unknown>, ...keys: string[]): { val
   return { value: undefined, key: undefined };
 }
 
-export function asStringArray(value: unknown): string[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  return value.filter((item): item is string => typeof item === 'string').map((s) => s.trim());
+export function asStringArray(value: unknown, field: string): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
+    throw new ScenarioInputError('SCHEMA_INVALID', `${field}: expected a list of strings`);
+  }
+  return value.map((s: string) => s.trim());
 }
 
 export function noteAlias(warnings: string[], scope: string, usedKey: string | undefined, canonical: string): void {
@@ -97,7 +100,7 @@ export function normalizeVenue(raw: unknown, idx: number, warnings: string[]): R
     name: sanitizeText(typeof nameRaw === 'string' && nameRaw.trim() ? nameRaw : id, 120),
     capacity: parseStrictNumberField(capProp.value, `Venue ${id}.capacity`),
     costPerSlot: parseStrictInrField(costProp.value, `Venue ${id}.costPerSlot`, 0, warnings),
-    closedSlotIds: asStringArray(closedProp.value) ?? [],
+    closedSlotIds: asStringArray(closedProp.value, `Venue ${id}.closedSlotIds`) ?? [],
   };
 }
 
@@ -136,7 +139,7 @@ export function normalizeEvent(raw: unknown, idx: number, warnings: string[]): R
     minVolunteers: parseStrictNumberField(volProp.value, `Event ${id}.minVolunteers`, 0),
     baseCost: parseStrictInrField(baseProp.value, `Event ${id}.baseCost`, 0, warnings),
   };
-  const requiredSkills = asStringArray(readProp(raw, 'requiredSkills', 'skills').value);
+  const requiredSkills = asStringArray(readProp(raw, 'requiredSkills', 'skills').value, `Event ${id}.requiredSkills`);
   if (requiredSkills !== undefined) Reflect.set(out, 'requiredSkills', requiredSkills);
   const sunkRaw = readProp(raw, 'sunkCost').value;
   if (!isBlankInput(sunkRaw)) Reflect.set(out, 'sunkCost', parseStrictInrField(sunkRaw, `Event ${id}.sunkCost`));
@@ -144,7 +147,7 @@ export function normalizeEvent(raw: unknown, idx: number, warnings: string[]): R
   if (typeof speakerId === 'string' && speakerId.trim()) Reflect.set(out, 'speakerId', speakerId.trim());
   if (typeof slotProp.value === 'string' && slotProp.value.trim()) Reflect.set(out, 'scheduledSlotId', slotProp.value.trim());
   if (typeof venueProp.value === 'string' && venueProp.value.trim()) Reflect.set(out, 'scheduledVenueId', venueProp.value.trim());
-  const allowedSlotIds = asStringArray(readProp(raw, 'allowedSlotIds').value);
+  const allowedSlotIds = asStringArray(readProp(raw, 'allowedSlotIds').value, `Event ${id}.allowedSlotIds`);
   if (allowedSlotIds !== undefined) Reflect.set(out, 'allowedSlotIds', allowedSlotIds);
   if (readProp(raw, 'initialStatus').value === 'completed') Reflect.set(out, 'initialStatus', 'completed');
   return out;
@@ -169,18 +172,20 @@ export function normalizeUpdate(raw: unknown, idx: number, warnings: string[]): 
   };
   const desc = readProp(raw, 'description', 'reason', 'message').value;
   if (typeof desc === 'string' && desc.trim()) Reflect.set(out, 'description', sanitizeText(desc, 240));
-  const completed = asStringArray(readProp(raw, 'completedEventIds').value);
+  const completed = asStringArray(readProp(raw, 'completedEventIds').value, `Update ${id}.completedEventIds`);
   if (completed !== undefined) Reflect.set(out, 'completedEventIds', completed);
-  const slotIds = asStringArray(readProp(raw, 'slotIds').value);
+  const slotIds = asStringArray(readProp(raw, 'slotIds').value, `Update ${id}.slotIds`);
   if (slotIds !== undefined) Reflect.set(out, 'slotIds', slotIds);
 
-  if (type === 'SPEAKER_CANCEL') {
+  if (type === 'RESTART_APPROVE') {
+    Reflect.set(out, 'proposal', readProp(raw, 'proposal').value);
+  } else if (type === 'SPEAKER_CANCEL') {
     const spk = readProp(raw, 'speakerId', 'speaker').value;
     const ev = readProp(raw, 'eventId').value;
     if (typeof spk === 'string' && spk.trim()) Reflect.set(out, 'speakerId', spk.trim());
     if (typeof ev === 'string' && ev.trim()) Reflect.set(out, 'eventId', ev.trim());
   } else if (type === 'VENUE_CLOSE') {
-    const plural = asStringArray(readProp(raw, 'venueIds', 'venues', 'rooms').value);
+    const plural = asStringArray(readProp(raw, 'venueIds', 'venues', 'rooms').value, `Update ${id}.venueIds`);
     const single = readProp(raw, 'venueId', 'roomId', 'room').value;
     if (plural !== undefined) Reflect.set(out, 'venueIds', plural);
     else if (typeof single === 'string' && single.trim()) {
@@ -202,7 +207,7 @@ export function normalizeUpdate(raw: unknown, idx: number, warnings: string[]): 
     if (delta !== undefined) Reflect.set(out, 'delta', delta);
     if (percentDelta !== undefined) Reflect.set(out, 'percentDelta', percentDelta);
   } else if (type === 'VOLUNTEER_UNAVAILABLE') {
-    const plural = asStringArray(readProp(raw, 'volunteerIds', 'volunteers').value);
+    const plural = asStringArray(readProp(raw, 'volunteerIds', 'volunteers').value, `Update ${id}.volunteerIds`);
     const single = readProp(raw, 'volunteerId').value;
     if (plural !== undefined) Reflect.set(out, 'volunteerIds', plural);
     else if (typeof single === 'string' && single.trim()) {

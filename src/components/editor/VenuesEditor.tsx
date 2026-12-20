@@ -96,10 +96,10 @@ export function VenuesEditor({ scenario, onChange }: VenuesEditorProps) {
           <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
             {scenario.venues.map((venue) => (
               <tr key={venue.id}>
-                <td className="px-2 py-1.5 font-mono font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                <td data-field="ID" className="px-2 py-1.5 font-mono font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                   {venue.id}
                 </td>
-                <td className="px-2 py-1.5">
+                <td data-field="Name" className="px-2 py-1.5">
                   <input
                     type="text"
                     aria-label={`Venue ${venue.id} name`}
@@ -110,7 +110,7 @@ export function VenuesEditor({ scenario, onChange }: VenuesEditorProps) {
                     className={`${CELL_INPUT_CLASS} w-full min-w-[140px]`}
                   />
                 </td>
-                <td className="px-2 py-1.5">
+                <td data-field="Capacity" className="px-2 py-1.5">
                   <input
                     type="number"
                     min={1}
@@ -122,7 +122,7 @@ export function VenuesEditor({ scenario, onChange }: VenuesEditorProps) {
                     className={`${CELL_INPUT_CLASS} w-20`}
                   />
                 </td>
-                <td className="px-2 py-1.5">
+                <td data-field="Cost per slot (INR)" className="px-2 py-1.5">
                   <input
                     type="number"
                     min={0}

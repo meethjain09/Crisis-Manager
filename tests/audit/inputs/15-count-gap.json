@@ -1,0 +1,204 @@
+{
+  "name": "batch98",
+  "currency": "INR",
+  "budget": 20000,
+  "slots": [
+    {
+      "id": "A",
+      "index": 0,
+      "day": 1,
+      "start": "09:00",
+      "end": "10:00"
+    },
+    {
+      "id": "B",
+      "index": 1,
+      "day": 1,
+      "start": "10:00",
+      "end": "11:00"
+    },
+    {
+      "id": "C",
+      "index": 2,
+      "day": 1,
+      "start": "11:00",
+      "end": "12:00"
+    }
+  ],
+  "venues": [
+    {
+      "id": "Small",
+      "name": "Small",
+      "capacity": 100,
+      "costPerSlot": 500,
+      "closedSlotIds": []
+    },
+    {
+      "id": "Medium",
+      "name": "Medium",
+      "capacity": 170,
+      "costPerSlot": 1500,
+      "closedSlotIds": []
+    },
+    {
+      "id": "Large",
+      "name": "Large",
+      "capacity": 250,
+      "costPerSlot": 1500,
+      "closedSlotIds": []
+    }
+  ],
+  "events": [
+    {
+      "id": "E0",
+      "name": "E0",
+      "category": "workshop",
+      "priority": 5,
+      "expectedAttendance": 201,
+      "durationSlots": 1,
+      "minVolunteers": 1,
+      "baseCost": 3000,
+      "speakerId": "P0",
+      "allowedSlotIds": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "id": "E1",
+      "name": "E1",
+      "category": "workshop",
+      "priority": 5,
+      "expectedAttendance": 209,
+      "durationSlots": 1,
+      "minVolunteers": 1,
+      "baseCost": 3000,
+      "speakerId": "P1",
+      "allowedSlotIds": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "id": "E2",
+      "name": "E2",
+      "category": "workshop",
+      "priority": 5,
+      "expectedAttendance": 111,
+      "durationSlots": 1,
+      "minVolunteers": 1,
+      "baseCost": 4000,
+      "speakerId": "P2",
+      "allowedSlotIds": [
+        "B"
+      ]
+    },
+    {
+      "id": "E3",
+      "name": "E3",
+      "category": "workshop",
+      "priority": 5,
+      "expectedAttendance": 103,
+      "durationSlots": 1,
+      "minVolunteers": 1,
+      "baseCost": 1500,
+      "speakerId": "P3",
+      "allowedSlotIds": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "id": "E4",
+      "name": "E4",
+      "category": "workshop",
+      "priority": 5,
+      "expectedAttendance": 81,
+      "durationSlots": 1,
+      "minVolunteers": 1,
+      "baseCost": 3000,
+      "speakerId": "P4",
+      "allowedSlotIds": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "id": "E5",
+      "name": "E5",
+      "category": "workshop",
+      "priority": 5,
+      "expectedAttendance": 48,
+      "durationSlots": 1,
+      "minVolunteers": 1,
+      "baseCost": 4500,
+      "speakerId": "P5",
+      "allowedSlotIds": [
+        "A",
+        "B",
+        "C"
+      ]
+    }
+  ],
+  "volunteers": [
+    {
+      "id": "V0",
+      "name": "V0",
+      "availableSlotIds": [
+        "A",
+        "B"
+      ],
+      "maxSlots": 2
+    },
+    {
+      "id": "V1",
+      "name": "V1",
+      "availableSlotIds": [
+        "B",
+        "C"
+      ],
+      "maxSlots": 3
+    },
+    {
+      "id": "V2",
+      "name": "V2",
+      "availableSlotIds": [
+        "A",
+        "B",
+        "C"
+      ],
+      "maxSlots": 2
+    }
+  ],
+  "operatingCosts": {
+    "volunteerCostPerSlot": 50,
+    "fixedOverhead": 0
+  },
+  "updates": [
+    {
+      "id": "U1",
+      "atSlotId": null,
+      "type": "SPEAKER_CANCEL",
+      "speakerId": "P5"
+    },
+    {
+      "id": "U2",
+      "atSlotId": null,
+      "type": "VENUE_CLOSE",
+      "venueIds": [
+        "Small",
+        "Large"
+      ]
+    },
+    {
+      "id": "U3",
+      "atSlotId": null,
+      "type": "SPONSOR_WITHDRAW",
+      "percent": 30
+    }
+  ]
+}
