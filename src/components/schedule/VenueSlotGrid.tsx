@@ -110,7 +110,7 @@ export function VenueSlotGrid({
           </thead>
           <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
             {venues.map((venue) => (
-              <tr key={venue.id}>
+              <tr key={venue.id} data-motion-row={venue.id}>
                 <th className="sticky left-0 z-10 bg-white dark:bg-slate-900 px-3 py-2 text-left align-top border-r border-slate-200 dark:border-slate-700">
                   <div className="font-semibold text-slate-900 dark:text-slate-100">
                     {venue.id} · {venue.name}

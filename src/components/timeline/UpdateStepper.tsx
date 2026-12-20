@@ -39,7 +39,7 @@ export function UpdateStepper({ snapshots, activeStep, update, onSelectStep, onO
   return (
     <nav aria-label="Disruption update timeline" className="cm-surface cm-stepper">
       <div className="cm-step-content">
-        <div className="cm-step-meta">
+        <div key={activeStep} className="cm-step-meta">
           <span>{maxStep ? `Step ${activeStep} of ${maxStep}` : 'Baseline'}</span>
           <span aria-hidden="true">·</span>
           <span>{current.clockSlotId ?? 'Pre-fest'}</span>
@@ -66,7 +66,7 @@ export function UpdateStepper({ snapshots, activeStep, update, onSelectStep, onO
         </button>
       </div>
       {maxStep > 0 && <div role="progressbar" aria-label="Timeline step progress" aria-valuemin={0} aria-valuemax={maxStep} aria-valuenow={activeStep} className="cm-timeline-bar">
-        <div style={{ width: `${100 * activeStep / maxStep}%` }} />
+        <div style={{ transform: `scaleX(${activeStep / maxStep})` }} />
       </div>}
     </nav>
   );

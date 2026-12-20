@@ -24,7 +24,8 @@ function action(before: Assignment | undefined, after: Assignment) {
   const moved = before.venueId !== after.venueId;
   if (before.slotId !== after.slotId) return moved ? 'moved_slot_and_venue' : 'moved_slot';
   if (moved) return 'moved_venue';
-  return sameIds(before.volunteerIds, after.volunteerIds) ? 'cost_updated' : 'restaffed';
+  if (!sameIds(before.volunteerIds, after.volunteerIds)) return 'restaffed';
+  return before.effectiveAttendance !== after.effectiveAttendance ? 'attendance_updated' : 'cost_updated';
 }
 
 function minute(day: number, time: string) {
@@ -81,6 +82,8 @@ export function check(scenario: Scenario, snapshots: Snapshot[]): string[] {
     for (const id of u?.completedEventIds ?? []) {
       if (!completed.has(id)) flag('unverified completion:' + id);
     }
+    const priorAttendance = u?.type === 'ATTENDANCE_CHANGE'
+      ? s.events.find(e => e.id === u.eventId)?.expectedAttendance : undefined;
     switch (u?.type) {
       case 'VENUE_ADD': s.venues.push(u.venue); break;
       case 'EVENT_ADD': s.events.push(u.event); break;
@@ -215,10 +218,15 @@ export function check(scenario: Scenario, snapshots: Snapshot[]): string[] {
       if (a.cost.total !== amount || a.cost.base + a.cost.venue + a.cost.staff + a.cost.sunk !== amount) flag('cost:' + e.id);
       const before = priorCost.get(e.id) ?? 0;
       priorCost.set(e.id, amount);
-      if (!prev || !samePlacement(prev, a) || prev.status !== a.status || before !== amount) {
+      const resized = u?.type === 'ATTENDANCE_CHANGE' && u.eventId === e.id && priorAttendance !== e.expectedAttendance;
+      if (!prev || !samePlacement(prev, a) || prev.status !== a.status || before !== amount || resized) {
         changed.push(e.id);
         const log = snap.changeLog.find(row => row.eventId === e.id);
         if (!log?.reason.trim()) flag('reason:' + e.id);
+        if (resized && (a.effectiveAttendance !== e.expectedAttendance ||
+            log?.attendanceBefore !== priorAttendance || log?.attendanceAfter !== e.expectedAttendance)) {
+          flag('attendance log:' + e.id);
+        }
         if (log?.action !== action(prev, a) || log.updateId !== snap.updateId) flag('action:' + e.id);
         if (log && (!matchesLog(prev, log.from) || !matchesLog(a, log.to))) flag('log placement:' + e.id);
         if (log?.costBefore !== before || log.costAfter !== amount ||

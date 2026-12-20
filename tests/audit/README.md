@@ -1,6 +1,10 @@
-# Phase 1 verification baseline
+# Verification history
 
-The current scheduler passes its original 140 tests. The stricter acceptance run found 22 failing assertions, including one covering nine full-size scenarios. The same root cause can affect several assertions. These are known public regressions and cannot establish an independent contest score.
+The [Phase 8 review](../../docs/reports/24-report.md) records the latest totals and reproduction commands. Earlier sections preserve the results of the revisions tested at the time.
+
+## Phase 1 verification baseline
+
+The original scheduler passed 140 tests. The stricter acceptance run found 22 failing assertions, including one covering nine full-size scenarios. The same root cause can affect several assertions. These are known public regressions and cannot establish an independent contest score.
 
 ## Reproduce
 

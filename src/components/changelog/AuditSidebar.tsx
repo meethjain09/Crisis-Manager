@@ -83,7 +83,7 @@ export function AuditSidebar({
       aria-label="Audit and change log"
       className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs"
     >
-      <div className="p-5 border-b border-slate-200 dark:border-slate-800 space-y-4">
+      <div data-motion-value="audit-summary" className="p-5 border-b border-slate-200 dark:border-slate-800 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
@@ -185,6 +185,7 @@ export function AuditSidebar({
             return (
               <div
                 key={`${step}-${entry.eventId}-${idx}`}
+                data-audit-entry=""
                 className={`rounded-xl border p-4 text-xs transition-colors space-y-1.5 ${
                   highlighted
                     ? 'border-blue-500 ring-2 ring-blue-500/30 bg-blue-50/50 dark:bg-blue-950/30'

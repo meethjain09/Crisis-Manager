@@ -7,7 +7,7 @@ export type WorkspaceTab = 'overview' | 'table' | 'grid' | 'changes' | 'voluntee
 interface RailProps {
   tabs: ReadonlyArray<{ id: WorkspaceTab; label: string }>;
   activeTab: WorkspaceTab;
-  onTab: (id: WorkspaceTab) => void;
+  onTab: (id: WorkspaceTab, pointer: boolean) => void;
   open: boolean;
   onClose: () => void;
   onNewPlan: () => void;
@@ -51,7 +51,7 @@ export function WorkspaceRail({ tabs, activeTab, onTab, open, onClose, onNewPlan
       </div>
       <div className="cm-rail-tabs" role="tablist" aria-label="Workspace views" aria-orientation="vertical" ref={tablist} onKeyDown={onKeyDown}>
         {tabs.map(({ id, label }) => <button key={id} id={`tab-${id}`} type="button" role="tab"
-          aria-selected={id === activeTab} aria-controls={`panel-${id}`} tabIndex={id === activeTab ? 0 : -1} title={label} onClick={() => onTab(id)}>
+          aria-selected={id === activeTab} aria-controls={`panel-${id}`} tabIndex={id === activeTab ? 0 : -1} title={label} onClick={event => onTab(id, event.detail > 0)}>
           <Icon name={id} /><span>{label}</span>
         </button>)}
       </div>

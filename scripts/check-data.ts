@@ -40,6 +40,19 @@ for (const file of SAMPLE_FILES) {
       continue;
     }
     const allValid = result.snapshots.every((s) => s.validation.valid);
+    if (result.snapshots.length !== scenario.updates.length + 1) {
+      throw new Error('Expected a baseline and one snapshot per update');
+    }
+    for (const snap of result.snapshots) {
+      const spend = snap.assignments.reduce((sum, a) => sum + a.cost.total, snap.fixedOverhead);
+      if (spend !== snap.totalSpend || snap.incurredSpend + snap.bookedSpend !== spend ||
+          snap.budget - spend !== snap.remainingFunds) {
+        throw new Error(`Unreconciled charges at step ${snap.step}`);
+      }
+      const done = snap.assignments.filter(a => a.status === 'completed').length;
+      const retained = snap.assignments.filter(a => a.status !== 'cancelled').length;
+      console.log(`  ${snap.updateId ?? 'Baseline'} · ${done} completed · ${retained} retained · ${formatINR(spend)} spent · ${formatINR(snap.remainingFunds)} left`);
+    }
     const s0Active = step0.assignments.filter((a) => a.status !== 'cancelled').length;
     const finCompleted = fin.assignments.filter((a) => a.status === 'completed').length;
     const finScheduled = fin.assignments.filter((a) => a.status === 'scheduled' || a.status === 'in_progress').length;

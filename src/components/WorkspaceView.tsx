@@ -4,6 +4,8 @@ import { AuditSidebar } from './changelog/AuditSidebar';
 import { KpiStrip } from './kpi/KpiStrip';
 import { ValidationModal } from './kpi/ValidationModal';
 import { HeaderBar } from './layout/HeaderBar';
+import { CursorGlow } from './layout/WorkspaceMotion';
+import { useReplayMotion } from './layout/useReplayMotion';
 import { Icon } from './layout/Icon';
 import { WorkspaceRail, type WorkspaceTab } from './layout/WorkspaceRail';
 import { OverviewView } from './overview/OverviewView';
@@ -38,7 +40,7 @@ export function WorkspaceView({ session, theme, demoEntrance = false, onToggleTh
   const [scheduleSlotId, setScheduleSlotId] = useState<string | null>(null);
   const [planViewVersion, setPlanViewVersion] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [animateOverview, setAnimateOverview] = useState(demoEntrance);
+  const [entrance, setEntrance] = useState<WorkspaceTab | 'demo' | null>(demoEntrance ? 'demo' : null);
   const mainRef = useRef<HTMLElement>(null);
   const [historyRequestNonce, setHistoryRequestNonce] = useState<number>(0);
   const [modal, setModal] = useState<'validation' | 'files' | 'disruption' | 'plan' | 'api' | null>(null);
@@ -58,10 +60,10 @@ export function WorkspaceView({ session, theme, demoEntrance = false, onToggleTh
   }, [session.userId, plans]);
 
   useEffect(() => {
-    if (!animateOverview) return;
-    const timer = window.setTimeout(() => setAnimateOverview(false), 250);
+    if (!entrance) return;
+    const timer = window.setTimeout(() => setEntrance(null), 950);
     return () => window.clearTimeout(timer);
-  }, [animateOverview]);
+  }, [entrance]);
 
   const handleApplyMergedPlans = useCallback((merged: SavedPlan[]) => {
     setPlans(merged);
@@ -86,6 +88,7 @@ export function WorkspaceView({ session, theme, demoEntrance = false, onToggleTh
   });
   const planViewKey = `${resolvedPlanId}-${planViewVersion}`;
   const viewKey = `${planViewKey}-${solveResult.scenarioRevision}-${clampedStep}`;
+  useReplayMotion(mainRef, blocked ? 'editor' : activeTab, viewKey, clampedStep);
   const attendeeCount = scenario.totalAttendees;
   const currentEventId = selectedEventId && activeWorld.events.has(selectedEventId) ? selectedEventId : null;
   const interruptions = activeSnapshot.assignments.some((assignment) => assignment.interrupted);
@@ -218,8 +221,8 @@ export function WorkspaceView({ session, theme, demoEntrance = false, onToggleTh
   ];
 
   const openDisruption = () => blocked ? setActiveTab('editor') : setModal('disruption');
-  const navigate = (tab: WorkspaceTab) => {
-    setAnimateOverview(false);
+  const navigate = (tab: WorkspaceTab, pointer = true) => {
+    setEntrance(pointer && tab !== activeTab ? tab : null);
     if (tab === 'table') setScheduleSlotId(null);
     if (tab === 'changes') setHistoryRequestNonce(0);
     setActiveTab(tab);
@@ -241,8 +244,9 @@ export function WorkspaceView({ session, theme, demoEntrance = false, onToggleTh
   const dialogLoading = <div className="cm-surface cm-panel cm-dialog-loading" role="status">Opening dialog…</div>;
 
   return (
-    <div className="cm-app">
-      <div className={`cm-shell${animateOverview && !blocked && clampedStep === 0 ? ' cm-enter-overview' : ''}`} data-modal-background>
+    <div className="cm-app cm-workspace" data-view={activeTab}>
+      <CursorGlow />
+      <div className="cm-shell" data-entrance={entrance ?? undefined} data-modal-background>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-blue-600 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white">
         Skip to main content
       </a>
@@ -268,7 +272,7 @@ export function WorkspaceView({ session, theme, demoEntrance = false, onToggleTh
           Results unavailable. {activeSnapshot.validation.violations.at(0)?.message} Fix the draft in Edit Setup or download the raw input.
         </div>
       ) : <UpdateStepper snapshots={solveResult.snapshots} activeStep={clampedStep} update={clampedStep > 0 ? scenario.updates.at(clampedStep - 1) : undefined} onSelectStep={(step) => {
-        setAnimateOverview(false);
+        setEntrance(null);
         setScheduleSlotId(null);
         setActiveStep(Math.max(0, Math.min(maxStep, step)));
       }} onOpenValidation={() => setModal('validation')} onOpenDisruption={openDisruption} />}
@@ -286,7 +290,7 @@ export function WorkspaceView({ session, theme, demoEntrance = false, onToggleTh
         {!blocked && (activeTab !== 'overview' || interruptions) && <ChargesAndRestarts key={resolvedPlanId} snapshot={activeSnapshot} world={activeWorld}
           latest={clampedStep === maxStep} onApprove={handleAddUpdate} />}
 
-        <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
+        <div key={activeTab} id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
           {blocked && activeTab !== 'editor' ? (
             <button className="font-semibold text-sm underline" onClick={() => setActiveTab('editor')}>Review draft in Edit Setup</button>
           ) : activeTab === 'overview' ? (

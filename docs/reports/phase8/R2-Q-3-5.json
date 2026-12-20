@@ -1,0 +1,1253 @@
+{
+  "name": "R2-Q-3-5",
+  "currency": "INR",
+  "totalAttendees": 5000,
+  "budget": 500000,
+  "events": [
+    {
+      "id": "E0",
+      "name": "Session 0",
+      "category": "workshop",
+      "scheduledSlotId": "T0",
+      "allowedSlotIds": [
+        "T0"
+      ],
+      "priority": 10,
+      "baseCost": 6700,
+      "expectedAttendance": 59,
+      "minVolunteers": 3,
+      "durationSlots": 1,
+      "speakerId": "P0"
+    },
+    {
+      "id": "E1",
+      "name": "Session 1",
+      "category": "workshop",
+      "scheduledSlotId": "T1",
+      "allowedSlotIds": [
+        "T1"
+      ],
+      "priority": 3,
+      "baseCost": 11900,
+      "expectedAttendance": 57,
+      "minVolunteers": 3,
+      "durationSlots": 1,
+      "speakerId": "P1"
+    },
+    {
+      "id": "E2",
+      "name": "Session 2",
+      "category": "workshop",
+      "scheduledSlotId": "T2",
+      "allowedSlotIds": [
+        "T2"
+      ],
+      "priority": 8,
+      "baseCost": 11100,
+      "expectedAttendance": 58,
+      "minVolunteers": 2,
+      "durationSlots": 1,
+      "speakerId": "P2"
+    },
+    {
+      "id": "E3",
+      "name": "Session 3",
+      "category": "workshop",
+      "scheduledSlotId": "T3",
+      "allowedSlotIds": [
+        "T3"
+      ],
+      "priority": 2,
+      "baseCost": 8800,
+      "expectedAttendance": 58,
+      "minVolunteers": 1,
+      "durationSlots": 1,
+      "speakerId": "P3"
+    },
+    {
+      "id": "E4",
+      "name": "Session 4",
+      "category": "workshop",
+      "scheduledSlotId": "T4",
+      "allowedSlotIds": [
+        "T4"
+      ],
+      "priority": 6,
+      "baseCost": 8800,
+      "expectedAttendance": 58,
+      "minVolunteers": 3,
+      "durationSlots": 1,
+      "speakerId": "P4"
+    },
+    {
+      "id": "E5",
+      "name": "Session 5",
+      "category": "workshop",
+      "scheduledSlotId": "T0",
+      "allowedSlotIds": [
+        "T0"
+      ],
+      "priority": 4,
+      "baseCost": 7300,
+      "expectedAttendance": 81,
+      "minVolunteers": 2,
+      "durationSlots": 1,
+      "speakerId": "P5"
+    },
+    {
+      "id": "E6",
+      "name": "Session 6",
+      "category": "workshop",
+      "scheduledSlotId": "T1",
+      "allowedSlotIds": [
+        "T1"
+      ],
+      "priority": 8,
+      "baseCost": 9300,
+      "expectedAttendance": 80,
+      "minVolunteers": 1,
+      "durationSlots": 1,
+      "speakerId": "P6"
+    },
+    {
+      "id": "E7",
+      "name": "Session 7",
+      "category": "workshop",
+      "scheduledSlotId": "T2",
+      "allowedSlotIds": [
+        "T2"
+      ],
+      "priority": 10,
+      "baseCost": 13100,
+      "expectedAttendance": 82,
+      "minVolunteers": 2,
+      "durationSlots": 1,
+      "speakerId": "P7"
+    },
+    {
+      "id": "E8",
+      "name": "Session 8",
+      "category": "workshop",
+      "scheduledSlotId": "T3",
+      "allowedSlotIds": [
+        "T3"
+      ],
+      "priority": 3,
+      "baseCost": 10800,
+      "expectedAttendance": 80,
+      "minVolunteers": 3,
+      "durationSlots": 1,
+      "speakerId": "P8"
+    },
+    {
+      "id": "E9",
+      "name": "Session 9",
+      "category": "workshop",
+      "scheduledSlotId": "T4",
+      "allowedSlotIds": [
+        "T4"
+      ],
+      "priority": 2,
+      "baseCost": 7800,
+      "expectedAttendance": 83,
+      "minVolunteers": 3,
+      "durationSlots": 1,
+      "speakerId": "P9"
+    },
+    {
+      "id": "E10",
+      "name": "Session 10",
+      "category": "workshop",
+      "scheduledSlotId": "T0",
+      "allowedSlotIds": [
+        "T0"
+      ],
+      "priority": 5,
+      "baseCost": 9200,
+      "expectedAttendance": 105,
+      "minVolunteers": 2,
+      "durationSlots": 1,
+      "speakerId": "P10"
+    },
+    {
+      "id": "E11",
+      "name": "Session 11",
+      "category": "workshop",
+      "scheduledSlotId": "T1",
+      "allowedSlotIds": [
+        "T1"
+      ],
+      "priority": 4,
+      "baseCost": 7500,
+      "expectedAttendance": 106,
+      "minVolunteers": 3,
+      "durationSlots": 1,
+      "speakerId": "P11"
+    },
+    {
+      "id": "E12",
+      "name": "Session 12",
+      "category": "workshop",
+      "scheduledSlotId": "T2",
+      "allowedSlotIds": [
+        "T2"
+      ],
+      "priority": 3,
+      "baseCost": 12600,
+      "expectedAttendance": 109,
+      "minVolunteers": 1,
+      "durationSlots": 1,
+      "speakerId": "P12"
+    },
+    {
+      "id": "E13",
+      "name": "Session 13",
+      "category": "workshop",
+      "scheduledSlotId": "T3",
+      "allowedSlotIds": [
+        "T3"
+      ],
+      "priority": 5,
+      "baseCost": 9300,
+      "expectedAttendance": 109,
+      "minVolunteers": 3,
+      "durationSlots": 1,
+      "speakerId": "P13"
+    },
+    {
+      "id": "E14",
+      "name": "Session 14",
+      "category": "workshop",
+      "scheduledSlotId": "T4",
+      "allowedSlotIds": [
+        "T4"
+      ],
+      "priority": 4,
+      "baseCost": 12600,
+      "expectedAttendance": 107,
+      "minVolunteers": 1,
+      "durationSlots": 1,
+      "speakerId": "P14"
+    },
+    {
+      "id": "E15",
+      "name": "Session 15",
+      "category": "workshop",
+      "scheduledSlotId": "T0",
+      "allowedSlotIds": [
+        "T0"
+      ],
+      "priority": 7,
+      "baseCost": 11700,
+      "expectedAttendance": 117,
+      "minVolunteers": 1,
+      "durationSlots": 1,
+      "speakerId": "P15"
+    },
+    {
+      "id": "E16",
+      "name": "Session 16",
+      "category": "workshop",
+      "scheduledSlotId": "T1",
+      "allowedSlotIds": [
+        "T1"
+      ],
+      "priority": 9,
+      "baseCost": 10400,
+      "expectedAttendance": 117,
+      "minVolunteers": 2,
+      "durationSlots": 1,
+      "speakerId": "P16"
+    },
+    {
+      "id": "E17",
+      "name": "Session 17",
+      "category": "workshop",
+      "scheduledSlotId": "T2",
+      "allowedSlotIds": [
+        "T2"
+      ],
+      "priority": 1,
+      "baseCost": 7900,
+      "expectedAttendance": 118,
+      "minVolunteers": 1,
+      "durationSlots": 1,
+      "speakerId": "P17"
+    },
+    {
+      "id": "E18",
+      "name": "Session 18",
+      "category": "workshop",
+      "scheduledSlotId": "T3",
+      "allowedSlotIds": [
+        "T3"
+      ],
+      "priority": 7,
+      "baseCost": 6400,
+      "expectedAttendance": 116,
+      "minVolunteers": 1,
+      "durationSlots": 1,
+      "speakerId": "P18"
+    },
+    {
+      "id": "E19",
+      "name": "Session 19",
+      "category": "workshop",
+      "scheduledSlotId": "T4",
+      "allowedSlotIds": [
+        "T4"
+      ],
+      "priority": 4,
+      "baseCost": 10300,
+      "expectedAttendance": 118,
+      "minVolunteers": 2,
+      "durationSlots": 1,
+      "speakerId": "P19"
+    },
+    {
+      "id": "E20",
+      "name": "Session 20",
+      "category": "workshop",
+      "scheduledSlotId": "T0",
+      "allowedSlotIds": [
+        "T0"
+      ],
+      "priority": 10,
+      "baseCost": 9400,
+      "expectedAttendance": 145,
+      "minVolunteers": 3,
+      "durationSlots": 1,
+      "speakerId": "P20"
+    },
+    {
+      "id": "E21",
+      "name": "Session 21",
+      "category": "workshop",
+      "scheduledSlotId": "T1",
+      "allowedSlotIds": [
+        "T1"
+      ],
+      "priority": 1,
+      "baseCost": 12700,
+      "expectedAttendance": 148,
+      "minVolunteers": 2,
+      "durationSlots": 1,
+      "speakerId": "P21"
+    },
+    {
+      "id": "E22",
+      "name": "Session 22",
+      "category": "workshop",
+      "scheduledSlotId": "T2",
+      "allowedSlotIds": [
+        "T2"
+      ],
+      "priority": 3,
+      "baseCost": 9900,
+      "expectedAttendance": 148,
+      "minVolunteers": 2,
+      "durationSlots": 1,
+      "speakerId": "P22"
+    },
+    {
+      "id": "E23",
+      "name": "Session 23",
+      "category": "workshop",
+      "scheduledSlotId": "T3",
+      "allowedSlotIds": [
+        "T3"
+      ],
+      "priority": 1,
+      "baseCost": 6600,
+      "expectedAttendance": 146,
+      "minVolunteers": 2,
+      "durationSlots": 1,
+      "speakerId": "P23"
+    },
+    {
+      "id": "E24",
+      "name": "Session 24",
+      "category": "workshop",
+      "scheduledSlotId": "T4",
+      "allowedSlotIds": [
+        "T4"
+      ],
+      "priority": 5,
+      "baseCost": 8000,
+      "expectedAttendance": 145,
+      "minVolunteers": 1,
+      "durationSlots": 1,
+      "speakerId": "P24"
+    },
+    {
+      "id": "E25",
+      "name": "Session 25",
+      "category": "workshop",
+      "scheduledSlotId": "T0",
+      "allowedSlotIds": [
+        "T0"
+      ],
+      "priority": 6,
+      "baseCost": 9300,
+      "expectedAttendance": 176,
+      "minVolunteers": 3,
+      "durationSlots": 1,
+      "speakerId": "P25"
+    },
+    {
+      "id": "E26",
+      "name": "Session 26",
+      "category": "workshop",
+      "scheduledSlotId": "T1",
+      "allowedSlotIds": [
+        "T1"
+      ],
+      "priority": 1,
+      "baseCost": 11100,
+      "expectedAttendance": 177,
+      "minVolunteers": 1,
+      "durationSlots": 1,
+      "speakerId": "P26"
+    },
+    {
+      "id": "E27",
+      "name": "Session 27",
+      "category": "workshop",
+      "scheduledSlotId": "T2",
+      "allowedSlotIds": [
+        "T2"
+      ],
+      "priority": 6,
+      "baseCost": 8200,
+      "expectedAttendance": 175,
+      "minVolunteers": 1,
+      "durationSlots": 1,
+      "speakerId": "P27"
+    },
+    {
+      "id": "E28",
+      "name": "Session 28",
+      "category": "workshop",
+      "scheduledSlotId": "T3",
+      "allowedSlotIds": [
+        "T3"
+      ],
+      "priority": 8,
+      "baseCost": 10900,
+      "expectedAttendance": 177,
+      "minVolunteers": 3,
+      "durationSlots": 1,
+      "speakerId": "P28"
+    },
+    {
+      "id": "E29",
+      "name": "Session 29",
+      "category": "workshop",
+      "scheduledSlotId": "T4",
+      "allowedSlotIds": [
+        "T4"
+      ],
+      "priority": 3,
+      "baseCost": 7600,
+      "expectedAttendance": 200,
+      "minVolunteers": 1,
+      "durationSlots": 1,
+      "speakerId": "P29"
+    }
+  ],
+  "venues": [
+    {
+      "id": "R0",
+      "name": "Hall 0",
+      "capacity": 70,
+      "costPerSlot": 1000,
+      "closedSlotIds": []
+    },
+    {
+      "id": "R1",
+      "name": "Hall 1",
+      "capacity": 90,
+      "costPerSlot": 1400,
+      "closedSlotIds": []
+    },
+    {
+      "id": "R2",
+      "name": "Hall 2",
+      "capacity": 110,
+      "costPerSlot": 1500,
+      "closedSlotIds": []
+    },
+    {
+      "id": "R3",
+      "name": "Hall 3",
+      "capacity": 120,
+      "costPerSlot": 1900,
+      "closedSlotIds": []
+    },
+    {
+      "id": "R4",
+      "name": "Hall 4",
+      "capacity": 145,
+      "costPerSlot": 1000,
+      "closedSlotIds": []
+    },
+    {
+      "id": "R5",
+      "name": "Hall 5",
+      "capacity": 180,
+      "costPerSlot": 2100,
+      "closedSlotIds": []
+    },
+    {
+      "id": "R6",
+      "name": "Hall 6",
+      "capacity": 195,
+      "costPerSlot": 1800,
+      "closedSlotIds": []
+    },
+    {
+      "id": "R7",
+      "name": "Hall 7",
+      "capacity": 220,
+      "costPerSlot": 1800,
+      "closedSlotIds": [
+        "T4"
+      ]
+    },
+    {
+      "id": "R8",
+      "name": "Hall 8",
+      "capacity": 300,
+      "costPerSlot": 2100,
+      "closedSlotIds": []
+    },
+    {
+      "id": "R9",
+      "name": "Hall 9",
+      "capacity": 450,
+      "costPerSlot": 1900,
+      "closedSlotIds": []
+    }
+  ],
+  "volunteers": [
+    {
+      "id": "V0",
+      "name": "Crew 0",
+      "availableSlotIds": [
+        "T0",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V1",
+      "name": "Crew 1",
+      "availableSlotIds": [
+        "T0",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V2",
+      "name": "Crew 2",
+      "availableSlotIds": [
+        "T0",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V3",
+      "name": "Crew 3",
+      "availableSlotIds": [
+        "T0",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V4",
+      "name": "Crew 4",
+      "availableSlotIds": [
+        "T0",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V5",
+      "name": "Crew 5",
+      "availableSlotIds": [
+        "T0",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V6",
+      "name": "Crew 6",
+      "availableSlotIds": [
+        "T0",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V7",
+      "name": "Crew 7",
+      "availableSlotIds": [
+        "T0",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V8",
+      "name": "Crew 8",
+      "availableSlotIds": [
+        "T0",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V9",
+      "name": "Crew 9",
+      "availableSlotIds": [
+        "T0",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V10",
+      "name": "Crew 10",
+      "availableSlotIds": [
+        "T0",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V11",
+      "name": "Crew 11",
+      "availableSlotIds": [
+        "T0",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V12",
+      "name": "Crew 12",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V13",
+      "name": "Crew 13",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V14",
+      "name": "Crew 14",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V15",
+      "name": "Crew 15",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V16",
+      "name": "Crew 16",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V17",
+      "name": "Crew 17",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V18",
+      "name": "Crew 18",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V19",
+      "name": "Crew 19",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V20",
+      "name": "Crew 20",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V21",
+      "name": "Crew 21",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V22",
+      "name": "Crew 22",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V23",
+      "name": "Crew 23",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V24",
+      "name": "Crew 24",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V25",
+      "name": "Crew 25",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V26",
+      "name": "Crew 26",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V27",
+      "name": "Crew 27",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V28",
+      "name": "Crew 28",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V29",
+      "name": "Crew 29",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V30",
+      "name": "Crew 30",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V31",
+      "name": "Crew 31",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V32",
+      "name": "Crew 32",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V33",
+      "name": "Crew 33",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V34",
+      "name": "Crew 34",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V35",
+      "name": "Crew 35",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V36",
+      "name": "Crew 36",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V37",
+      "name": "Crew 37",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V38",
+      "name": "Crew 38",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V39",
+      "name": "Crew 39",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V40",
+      "name": "Crew 40",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V41",
+      "name": "Crew 41",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V42",
+      "name": "Crew 42",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V43",
+      "name": "Crew 43",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V44",
+      "name": "Crew 44",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V45",
+      "name": "Crew 45",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V46",
+      "name": "Crew 46",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V47",
+      "name": "Crew 47",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V48",
+      "name": "Crew 48",
+      "availableSlotIds": [
+        "T0",
+        "T2",
+        "T4"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    },
+    {
+      "id": "V49",
+      "name": "Crew 49",
+      "availableSlotIds": [
+        "T1",
+        "T3"
+      ],
+      "maxSlots": 5,
+      "skills": [
+        "host"
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "T0",
+      "index": 0,
+      "day": 1,
+      "start": "10:00",
+      "end": "11:00"
+    },
+    {
+      "id": "T1",
+      "index": 1,
+      "day": 1,
+      "start": "12:00",
+      "end": "13:00"
+    },
+    {
+      "id": "T2",
+      "index": 2,
+      "day": 1,
+      "start": "14:00",
+      "end": "15:00"
+    },
+    {
+      "id": "T3",
+      "index": 3,
+      "day": 2,
+      "start": "10:00",
+      "end": "11:00"
+    },
+    {
+      "id": "T4",
+      "index": 4,
+      "day": 2,
+      "start": "12:00",
+      "end": "13:00"
+    }
+  ],
+  "operatingCosts": {
+    "fixedOverhead": 25000,
+    "volunteerCostPerSlot": 200
+  },
+  "updates": [
+    {
+      "type": "SPEAKER_CANCEL",
+      "speakerId": "P8",
+      "atSlotId": "T1",
+      "id": "U1"
+    },
+    {
+      "type": "SPONSOR_WITHDRAW",
+      "percent": 34,
+      "atSlotId": "T2",
+      "id": "U2"
+    },
+    {
+      "type": "VENUE_CLOSE",
+      "venueIds": [
+        "R8",
+        "R9"
+      ],
+      "atSlotId": "T2",
+      "id": "U3"
+    }
+  ]
+}

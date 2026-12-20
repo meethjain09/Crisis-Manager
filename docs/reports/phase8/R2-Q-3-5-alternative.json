@@ -1,0 +1,303 @@
+{
+  "count": 27,
+  "priority": 133,
+  "cost": 329700,
+  "rows": [
+    {
+      "slot": "T0",
+      "id": "E0",
+      "cost": 8300,
+      "priority": 10,
+      "room": "R0",
+      "staff": [
+        "V22",
+        "V24",
+        "V26"
+      ]
+    },
+    {
+      "slot": "T1",
+      "id": "E1",
+      "cost": 13500,
+      "priority": 3,
+      "room": "R0",
+      "staff": [
+        "V45",
+        "V47",
+        "V49"
+      ]
+    },
+    {
+      "slot": "T0",
+      "id": "E5",
+      "cost": 9100,
+      "priority": 4,
+      "room": "R1",
+      "staff": [
+        "V28",
+        "V30"
+      ]
+    },
+    {
+      "slot": "T1",
+      "id": "E6",
+      "cost": 10500,
+      "priority": 8,
+      "room": "R4",
+      "staff": [
+        "V23"
+      ]
+    },
+    {
+      "slot": "T0",
+      "id": "E10",
+      "cost": 11100,
+      "priority": 5,
+      "room": "R2",
+      "staff": [
+        "V18",
+        "V20"
+      ]
+    },
+    {
+      "slot": "T1",
+      "id": "E11",
+      "cost": 9600,
+      "priority": 4,
+      "room": "R2",
+      "staff": [
+        "V33",
+        "V35",
+        "V37"
+      ]
+    },
+    {
+      "slot": "T0",
+      "id": "E15",
+      "cost": 13700,
+      "priority": 7,
+      "room": "R6",
+      "staff": [
+        "V32"
+      ]
+    },
+    {
+      "slot": "T1",
+      "id": "E16",
+      "cost": 12600,
+      "priority": 9,
+      "room": "R7",
+      "staff": [
+        "V13",
+        "V15"
+      ]
+    },
+    {
+      "slot": "T0",
+      "id": "E20",
+      "cost": 11000,
+      "priority": 10,
+      "room": "R4",
+      "staff": [
+        "V12",
+        "V14",
+        "V16"
+      ]
+    },
+    {
+      "slot": "T1",
+      "id": "E21",
+      "cost": 14900,
+      "priority": 1,
+      "room": "R6",
+      "staff": [
+        "V19",
+        "V21"
+      ]
+    },
+    {
+      "slot": "T0",
+      "id": "E25",
+      "cost": 11700,
+      "priority": 6,
+      "room": "R7",
+      "staff": [
+        "V34",
+        "V36",
+        "V38"
+      ]
+    },
+    {
+      "slot": "T1",
+      "id": "E26",
+      "cost": 13200,
+      "priority": 1,
+      "room": "R9",
+      "staff": [
+        "V17"
+      ]
+    },
+    {
+      "id": "E27",
+      "room": "R6",
+      "slot": "T2",
+      "staff": [
+        "V0"
+      ],
+      "priority": 6,
+      "cost": 10200
+    },
+    {
+      "id": "E22",
+      "room": "R7",
+      "slot": "T2",
+      "staff": [
+        "V1",
+        "V2"
+      ],
+      "priority": 3,
+      "cost": 12100
+    },
+    {
+      "id": "E17",
+      "room": "R4",
+      "slot": "T2",
+      "staff": [
+        "V3"
+      ],
+      "priority": 1,
+      "cost": 9100
+    },
+    {
+      "id": "E12",
+      "room": "R2",
+      "slot": "T2",
+      "staff": [
+        "V4"
+      ],
+      "priority": 3,
+      "cost": 14300
+    },
+    {
+      "id": "E2",
+      "room": "R0",
+      "slot": "T2",
+      "staff": [
+        "V5",
+        "V6"
+      ],
+      "priority": 8,
+      "cost": 12500
+    },
+    {
+      "id": "E28",
+      "room": "R6",
+      "slot": "T3",
+      "staff": [
+        "V0",
+        "V1",
+        "V2"
+      ],
+      "priority": 8,
+      "cost": 13300
+    },
+    {
+      "id": "E23",
+      "room": "R7",
+      "slot": "T3",
+      "staff": [
+        "V3",
+        "V4"
+      ],
+      "priority": 1,
+      "cost": 8800
+    },
+    {
+      "id": "E18",
+      "room": "R4",
+      "slot": "T3",
+      "staff": [
+        "V5"
+      ],
+      "priority": 7,
+      "cost": 7600
+    },
+    {
+      "id": "E13",
+      "room": "R2",
+      "slot": "T3",
+      "staff": [
+        "V6",
+        "V7",
+        "V8"
+      ],
+      "priority": 5,
+      "cost": 11400
+    },
+    {
+      "id": "E3",
+      "room": "R0",
+      "slot": "T3",
+      "staff": [
+        "V9"
+      ],
+      "priority": 2,
+      "cost": 10000
+    },
+    {
+      "id": "E24",
+      "room": "R4",
+      "slot": "T4",
+      "staff": [
+        "V0"
+      ],
+      "priority": 5,
+      "cost": 9200
+    },
+    {
+      "id": "E19",
+      "room": "R6",
+      "slot": "T4",
+      "staff": [
+        "V1",
+        "V2"
+      ],
+      "priority": 4,
+      "cost": 12500
+    },
+    {
+      "id": "E14",
+      "room": "R2",
+      "slot": "T4",
+      "staff": [
+        "V3"
+      ],
+      "priority": 4,
+      "cost": 14300
+    },
+    {
+      "id": "E9",
+      "room": "R1",
+      "slot": "T4",
+      "staff": [
+        "V4",
+        "V5",
+        "V6"
+      ],
+      "priority": 2,
+      "cost": 9800
+    },
+    {
+      "id": "E4",
+      "room": "R0",
+      "slot": "T4",
+      "staff": [
+        "V7",
+        "V8",
+        "V9"
+      ],
+      "priority": 6,
+      "cost": 10400
+    }
+  ]
+}

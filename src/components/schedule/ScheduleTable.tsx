@@ -163,6 +163,7 @@ export function ScheduleTable({
                 return (
                   <Fragment key={a.eventId}>
                     <tr
+                      data-motion-row={a.eventId}
                       className={`cm-schedule-row ${
                         isExpanded || isSelected
                           ? 'bg-blue-50/60 dark:bg-blue-950/30'

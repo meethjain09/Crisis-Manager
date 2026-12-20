@@ -243,3 +243,13 @@ Following an independent review of `aff969a`, we audited the codebase for deeper
   - **Runtime (`kit/judge.mjs`):** `4x` (120 events, 3 updates) dropped from **`3,271.6 ms` median (`3,490.6 ms` p95)** to **`42.7 ms` median (`57.0 ms` p95)** (**76.7x faster**) with `0` dropped events and `valid: true`; `2x` (60 events) dropped `6.43 ms -> 2.69 ms`; `Main` (30 events) stayed **`2.01 ms` median (`3.00 ms` p95)**; `History` (30 updates) stayed **`8.44 ms` median (`10.68 ms` p95)**.
   - **300-Seed Exact Comparisons (`kit/judge.mjs`):** Missed-maximum counts dropped **`27 -> 8` (Step 0: `292/300`, `99.3%` optimal events)**, **`30 -> 5` (Step 1: `295/300`, `99.5%`)**, and **`11 -> 7` (Step 2: `293/300`, `99.2%`)**; Step-2 equal-count extra spend dropped `₹78,500 -> ₹52,500`; `0` invalid schedules.
   - **Gates & Live Verification:** All 6 repo gates (`27/27` files, `140/140` tests, `0` lint warnings, `0` audit vulns, `0` files `>= 300` lines), all 4 unchanged `--strict` kit scripts (`37/37` named checks, `135/135` closure pairs `0` errors), and `5/5` fresh held-out cases exited `0`. Live Vercel production (`https://crisis-manager-six.vercel.app/`) verified serving matching `ee219a0` bundle (`assets/index-Ce5swkOc.js`, `200 OK`, `X-Frame-Options: DENY`).
+
+---
+
+## 24 — Phase 8 judge rehearsal and release decision
+
+The organizer chose event count first, full charges for started slots, one fixed fee at first start, and explicit approval for a restart. The UI direction came from a supplied motion reference and later feedback on graph values, wide margins and replay transitions.
+
+The final request was “fine finish phase 8” and “be honest and judge”. I froze the local application, checked the public clone and demo, and compared the planner with a separate reference on two internally generated rounds. A correct attendance-only change initially failed the checker. I reproduced that with a small test and added negative controls for a missing log and incorrect attendance. I rejected counting those four checker errors as planner failures. I also withheld the 96+ claim because the cases were authored during the review.
+
+The [report and rerun commands](docs/reports/24-report.md) include two reproducible recovery misses, a separate sequential API failure, the local browser comparison and the limits of the evidence. The [case results](docs/reports/phase8/measurements.csv) preserve the misses. The public log above describes prior revisions.

@@ -6,6 +6,8 @@
 - **Public GitHub Repo:** https://github.com/meethjain09/Crisis-Manager
 - **AI-Usage & Steering Log:** [`PROMPTS.md`](PROMPTS.md)
 
+**Judge walkthrough** — Open the local demo, select update 2 and inspect E25 moving from V07 to V06. Advance to the sponsor cut to see the approved budget, completed events and future bookings. Use **Import / Export** to load another case or download a step. See the [Phase 8 review](docs/reports/24-report.md) for limits and reproducible examples.
+
 A deterministic college festival scheduler and sequential disruption-recovery engine built for **5,000 attendees, 50 volunteers, 10 venues, 30 events, and a ₹5,00,000 budget** — complete with an independent 19-rule + 3-way consistency validator, formula-safe CSV/JSON exports, Light/Dark accessible UI, hardened REST API, and optional server-only AI crisis parsing.
 
 ---
@@ -14,11 +16,11 @@ A deterministic college festival scheduler and sequential disruption-recovery en
 
 In automated scoring, **infeasible assignments earn 0 completion credit** and schedule/cost/log drift fails consistency checks. Instead of asking an LLM to assign rooms and budgets, Crisis Manager runs a **pure, side-effect-free TypeScript solver** (`src/engine/`) with zero randomness, zero network calls, and zero input mutation:
 
-- **Step 0 starting plan:** honors feasible baseline placements, repairs broken rooms/conflicts/missing staff, downsizes oversized rooms before cancelling, and prunes over-budget schedules by value-per-rupee.
+- **Step 0 starting plan:** honors feasible baseline placements, repairs broken rooms/conflicts/missing staff, downsizes oversized rooms before cancelling, and ranks feasible recoveries by event count, priority, cost and disruption. Full festivals use bounded search and may miss feasible recoveries.
 - **Sequential update engine:** advances a monotonic clock (`completed` and running events stay `locked: true`, unlocked events never move into past slots).
 - **6-rung repair ladder:** (1) same-slot alternative venue, (2) 1-hop room chain-swap, (3) same-venue nearest upcoming slot, (4) upcoming slot + tightest fitting room, (5) 1-event priority bump, (6) clean cancellation with quantitative `reason`.
 - **Independent 19-rule & 3-way consistency validator:** verifies capacity, shift availability, `maxSlots`, `requiredSkills`, venue/volunteer/speaker conflicts, day boundaries, `allowedSlotIds`, budget cap, lock immutability, exact INR cost totals, and 1:1 `changeLog` diff.
-- **Optional server-only AI:** **NVIDIA NIM (Primary)** (`Authorization: Bearer`) → **Gemini 2.5 Flash (Fallback)** (`x-goog-api-key`) → **Offline Local Parser**. Works **100% offline and keyless**.
+- **Optional server-only AI:** **NVIDIA NIM (Primary)** (`Authorization: Bearer`) → **Gemini 2.5 Flash (Fallback)** (`x-goog-api-key`) → **Offline Local Parser**. Once loaded, the local demo can solve and export without a provider key.
 
 ```mermaid
 flowchart LR
@@ -40,15 +42,22 @@ Run `npm run check-data` to reproduce these exact numbers locally:
 
 | Sample Scenario | Step 0 Baseline | Disruptions Applied | Final Step Result | Violations |
 | :--- | :--- | :--- | :--- | :---: |
-| [`samples/default-scenario.json`](samples/default-scenario.json) | 30/30 scheduled · `₹4,80,300` (rem `₹19,700`) | `U1` speaker cancel, `U2` close `V04` & `V07`, `U3` `-30%` budget (`₹3,50,000`) | 23 retained (`16` completed, `7` scheduled) / 7 cancelled · `₹3,35,900` (rem `₹14,100`) | `0` |
-| [`samples/demo-case.json`](samples/demo-case.json) | 6/6 active · `₹4,63,250` (rem `₹36,750`) | `U1` `-30%` budget (`₹3,50,000`), `U2` close `V_300` (`V_120` vs `V_220`) | `WS200 → V_220` (never `V_120`) · `₹3,35,750` (rem `₹14,250`) | `0` |
-| [`samples/cascade-recovery.json`](samples/cascade-recovery.json) | 5/5 active · `₹2,84,750` (rem `₹15,250`) | `U1` 1-hop swap (`C3: V_220→V_120`, `C2: V_300→V_220`), `U2` `-₹80k`, `U3` `+₹85k` | 5/5 active (`C5` reinstated) · `₹2,78,250` (rem `₹26,750`) | `0` |
+| [`samples/default-scenario.json`](samples/default-scenario.json) | 30/30 scheduled · `₹4,73,300` (rem `₹26,700`) | `U1` speaker cancel, `U2` close `V04` & `V07`, `U3` `-30%` budget (`₹3,50,000`) | 24 retained (`16` completed, `8` scheduled) / 6 cancelled · `₹3,48,800` (rem `₹1,200`) | `0` |
+| [`samples/demo-case.json`](samples/demo-case.json) | 6/6 active · `₹4,55,250` (rem `₹44,750`) | `U1` `-30%` budget (`₹3,50,000`), `U2` close `V_300` (`V_120` vs `V_220`) | `WS200 already in V_220 at baseline` (never `V_120`) · `₹3,35,750` (rem `₹14,250`) | `0` |
+| [`samples/cascade-recovery.json`](samples/cascade-recovery.json) | 5/5 active · `₹2,78,250` (rem `₹21,750`) | `U1` venue closure, `U2` `-₹80k`, `U3` `+₹85k` | 5/5 active (`C5` reinstated) · `₹2,78,250` (rem `₹26,750`) | `0` |
 
 ---
 
+### Accounting and replay
+
+Retained includes completed, running and scheduled events. Completed counts only events already finished. Projected spend equals overhead plus all event charges, including charges retained on cancellation. Remaining funds equal the revised cap less projected spend. One fixed fee applies at the first start. Each started slot incurs its full room and staff charges. Completed placements stay fixed. A stopped event requires explicit organizer approval before a new attempt.
+
+For a complete example import [the interrupted workshop](tests/audit/inputs/10-zero-change-restart.json). At step 2, ₹150 has been incurred and the workshop is stopped. Open **Charges and restarts** and approve the proposed booking in R2 for slots B and C. The [resulting scenario](docs/reports/phase8/approved-restart.json) books ₹300 more and leaves ₹9,550. For API replay append the current proposal unchanged in a RESTART_APPROVE update with a unique ID and the current clock. Re-solve the full scenario.
+
 ## Inputs, Outputs & Live REST API
 
-- **Inputs (JSON, CSV & Live Editor):** Canonical `Scenario` JSON, lenient aliased JSON (`rooms`, `timetable`, `minStaff`, `"3.5 lakh"`, `"30%"`, `disruptions`), **full Format-A multi-record or Format-B flat timetable CSV upload/paste** (with a downloadable `crisis-manager-template.csv`, user-editable CSV fallback defaults, and `{ csv }` support on `POST /api/solve`), or live edits inside the lazy-loaded **`Edit Setup` Quick-Form Editor** (editable Budget, Attendees, Operating Costs, Slots, Venues, Events, and Volunteers). All inputs pass linear sanitization and strict Zod v4 validation via `normalizeScenarioInput`.
+- **Inputs (JSON, CSV & Live Editor):** Canonical `Scenario` JSON, lenient aliased JSON (`rooms`, `timetable`, `minStaff`, `"3.5 lakh"`, `"30%"`, `disruptions`), Format A multi-record or Format B flat timetable CSV upload/paste (with a downloadable `crisis-manager-template.csv`, user-editable CSV fallback defaults, and `{ csv }` support on `POST /api/solve`), or live edits inside the lazy-loaded **`Edit Setup` Quick-Form Editor** (editable Budget, Attendees, Operating Costs, Slots, Venues, Events, and Volunteers). All inputs pass linear sanitization and strict Zod v4 validation via `normalizeScenarioInput`.
+- **CSV limits** — 1,048,576 bytes per upload, 2,000 non-empty rows, 32 columns. Format A uses positional records. Use the event ID for speaker cancellations in this format. A custom speaker column on an EVENT row is ignored. Flat CSV estimates volunteers and starts with no updates. Review import warnings. Use JSON for full speaker relationships, required skills, allowed slots, detailed history and approvals.
 - **Outputs (every step):** Schedule assignments (`eventId`, `slotId`/`slotIds`, `venueId`, `volunteerIds`, `status`, `disposition`, `cost`), `totalSpend`, `remainingFunds`, `unassignedVolunteerIds` + `unassignedBySlot`, `impact` deltas, 1:1 `changeLog`, and independent `validation` (`valid` + `violations`).
 - **Exports:** One-click Full `SolveResult` JSON, formula-safe Schedule CSV (with financial summary rows), Change Log CSV, and Active Scenario JSON.
 
@@ -80,14 +89,14 @@ curl -s -X POST https://crisis-manager-six.vercel.app/api/solve \
 ## Local Setup & Verification Gates
 
 ```bash
-npm install
+npm ci
 npm run dev          # Vite + local /api/* parity middleware
 npm run typecheck    # tsc --noEmit (strict + noUncheckedIndexedAccess)
 npm run lint         # eslint . --max-warnings 0 (eslint-plugin-security + no-console)
 npm test             # Vitest unit, API, UI/WCAG, LCG fuzz & security audit suites
 npm run check-data   # End-to-end solve + validation across all 3 sample JSONs
 npm run build        # Production build (sourcemap: false, split vendor/modal chunks)
-npm audit --omit=dev # Production dependency vulnerability scan (0 vulns)
+npm run test:audit   # Additional scheduling and independent reconciliation checks
 ```
 
 ---
@@ -95,10 +104,10 @@ npm audit --omit=dev # Production dependency vulnerability scan (0 vulns)
 ## UI, Accessibility & Security Posture
 
 - **Multi-User Auth & Workspaces:** **PBKDF2-HMAC-SHA256** Sign-Up / Sign-In (`100,000` iterations, random 16-byte CSPRNG salt, constant-time verification, zero wrong-password bypass) plus a **1-click local-only Demo Workspace**. Each user owns per-plan isolated multi-scenario workspaces (with recoverable drafts so an invalid intermediate edit in one plan never resets sibling plans) and a **`+ New Plan` creation wizard**. Registered accounts sync across devices via the server-only Supabase PostgREST proxy with revision-safe LWW + tombstone concurrency.
-- **UI & Accessibility:** Calm, full-width **Light + Dark mode** layout (`localStorage` Zod-validated, system preference fallback) with a single-row header, compact timeline stepper, 3-card summary strip (reporting `completed`, `scheduled`, and `cancelled` counts separately), 5 full-width tabs (`Schedule`, `Venue Grid`, `Changes`, `Volunteers`, `Edit Setup`), 1-click full-steps per-event history drill-down, import preview disclosing synthesized CSV estimates before applying, native `<button type="button">` semantics, `<label htmlFor>` on all controls, ARIA `role="tablist"`/`role="tabpanel"` and `role="progressbar"` trackers, full keyboard focus-trapped & focus-restoring lazy modals (`Escape` + `Tab`/`Shift+Tab` containment), `aria-live` step announcer, and `ArrowLeft`/`ArrowRight` timeline stepping.
+- **UI and accessibility** — Overview has four metrics, planned seats by slot and booking evidence. Schedule, Venue Grid, Changes, Volunteers and Edit Setup are available through navigation. Use the step selector or Back and Next update for replay. Keyboard users can focus slot buttons for seat details.
 - **Security Hardening:** 11 HTTP security headers mirrored 1:1 in `vercel.json`, strict CORS origin allowlist (never `*` or `null`), sliding-window IP rate limiter (`429` + `Retry-After`), `1 MB` body & upload caps (`413`), optional `STRICT_AUTH_LOCKDOWN` (`timingSafeEqual` Bearer check), secret-redacting error envelopes (zero stack traces), linear `charCodeAt` XSS/control-char sanitizer, CSV formula neutralization, Web Crypto CSPRNG IDs (zero `Math.random()`), and server-only AI keys validated via Zod at startup.
 
 ---
 
 - **Pre-Built Disclosure:** *None — built completely from scratch during Klymb AI Hackathon 2026 (Dec 18–20, 2026).*
-- **Deployed Branch & Verified Commit:** `main` (implementation commit `ee219a0`, auto-deployed to `https://crisis-manager-six.vercel.app/`, verified live on `/`, `/api/health`, `/api/solve`, and `/api/ai/parse-disruption`; full adversarial audit and steering log in [`PROMPTS.md`](PROMPTS.md) and [`docs/reports/23-report.md`](docs/reports/23-report.md)).
+- **Deployment observed on 20 Dec 2026** — Public main at [0bdfbe0](https://github.com/meethjain09/Crisis-Manager/commit/0bdfbe05947121ca17d28670dad770296c1f23f3) reproduced the live entry filenames index-D6HktGwq.js and index-yxDEp3nm.css. The newer local animation build has different assets. This comparison does not verify the server revision. Review the [release status](docs/reports/24-report.md) before submitting.

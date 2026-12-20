@@ -1,0 +1,110 @@
+{
+  "name": "10-zero-change-restart",
+  "currency": "INR",
+  "budget": 10000,
+  "slots": [
+    {
+      "id": "A",
+      "index": 0,
+      "day": 1,
+      "start": "09:00",
+      "end": "10:00"
+    },
+    {
+      "id": "B",
+      "index": 1,
+      "day": 1,
+      "start": "10:00",
+      "end": "11:00"
+    },
+    {
+      "id": "C",
+      "index": 2,
+      "day": 1,
+      "start": "11:00",
+      "end": "12:00"
+    }
+  ],
+  "venues": [
+    {
+      "id": "R",
+      "name": "R",
+      "capacity": 220,
+      "costPerSlot": 100,
+      "closedSlotIds": []
+    },
+    {
+      "id": "R2",
+      "name": "R2",
+      "capacity": 220,
+      "costPerSlot": 100,
+      "closedSlotIds": []
+    }
+  ],
+  "events": [
+    {
+      "id": "E",
+      "name": "E",
+      "category": "workshop",
+      "priority": 5,
+      "expectedAttendance": 200,
+      "durationSlots": 2,
+      "minVolunteers": 1,
+      "baseCost": 0,
+      "scheduledSlotId": "A",
+      "scheduledVenueId": "R"
+    }
+  ],
+  "volunteers": [
+    {
+      "id": "V",
+      "name": "V",
+      "availableSlotIds": [
+        "A",
+        "B",
+        "C"
+      ]
+    }
+  ],
+  "operatingCosts": {
+    "volunteerCostPerSlot": 50,
+    "fixedOverhead": 0
+  },
+  "updates": [
+    {
+      "id": "interrupt",
+      "atSlotId": "B",
+      "type": "VENUE_CLOSE",
+      "venueIds": [
+        "R"
+      ]
+    },
+    {
+      "id": "noop",
+      "atSlotId": "B",
+      "type": "BUDGET_CHANGE",
+      "delta": 0
+    },
+    {
+      "id": "approved",
+      "type": "RESTART_APPROVE",
+      "atSlotId": "B",
+      "proposal": {
+        "eventId": "E",
+        "attempt": 1,
+        "revision": 2,
+        "scheduleKey": "[\"B\",10000,0,50,[[\"E\",\"cancelled\",null,[],[],150]],[[\"A\",1,\"09:00\",\"10:00\"],[\"B\",1,\"10:00\",\"11:00\"],[\"C\",1,\"11:00\",\"12:00\"]],\"B\",\"R\",[\"V\"],200,[],null,1,220,100]",
+        "slotIds": [
+          "B",
+          "C"
+        ],
+        "venueId": "R2",
+        "volunteerIds": [
+          "V"
+        ],
+        "extraCost": 300,
+        "remainingFunds": 9550
+      }
+    }
+  ]
+}

@@ -11,6 +11,18 @@ function pair(): Scenario {
   return s;
 }
 
+it('checks attendance-only changes even when room, staff and cost stay the same', () => {
+  const s = fixture(13);
+  s.updates = [{ id: 'resize', type: 'ATTENDANCE_CHANGE', atSlotId: null, eventId: 'E', expectedAttendance: 210 }];
+  const { snapshots } = solveScenario(s);
+  expect(check(s, snapshots)).toEqual([]);
+  const log = snapshots[1]!.changeLog[0]!;
+  log.attendanceAfter = 200;
+  expect(check(s, snapshots)).toContain('1:attendance log:E');
+  snapshots[1]!.changeLog = [];
+  expect(check(s, snapshots)).toContain('1:reason:E');
+});
+
 it('accepts adjacent room and staff bookings and equally valid alternative rooms', () => {
   for (const room of ['R', 'R2']) {
     const s = pair();

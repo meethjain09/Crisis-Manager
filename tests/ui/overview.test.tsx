@@ -11,6 +11,27 @@ afterEach(() => { cleanup(); localStorage.clear(); });
 const step = (value: number) => fireEvent.change(screen.getByLabelText('Replay step'), { target: { value: String(value) } });
 const view = (name: string) => screen.getByRole('region', { name });
 
+it('previews seats without changing the active booking until a slot is picked', () => {
+  signInDemoWorkspace();
+  render(<App />);
+  step(2);
+  const plot = view('Planned seats by slot');
+  const last = plot.querySelector('rect:last-child')!;
+  fireEvent.mouseOver(last);
+  expect(screen.getByRole('tooltip').textContent).toMatch(/1,570 seats.*D2S6.*17:00/);
+  expect(plot.textContent).toContain('510 seats');
+  expect(view('Booking evidence').textContent).toContain('E25');
+  fireEvent.mouseLeave(last);
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  const button = within(plot).getByRole('button', { name: /D2S2/ });
+  fireEvent.focus(button);
+  expect(screen.getByRole('tooltip').textContent).toContain('465 seats');
+  fireEvent.keyDown(button, { key: 'Escape' });
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  fireEvent.click(last);
+  expect((screen.getByLabelText('Plot slot') as HTMLSelectElement).value).toBe('D2S6');
+});
+
 it('opens the local demo at baseline and compares the actual closure move at step two', () => {
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: 'Open local demo' }));

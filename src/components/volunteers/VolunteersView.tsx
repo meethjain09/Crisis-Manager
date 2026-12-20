@@ -43,7 +43,7 @@ export function VolunteersView({ world, snapshot }: VolunteersViewProps) {
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
           Unassigned Volunteers Summary
         </h2>
-        <div className="mt-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
+        <div data-motion-value="idle" className="mt-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
           <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
             Idle Full-Festival ({snapshot.unassignedVolunteerIds.length})
           </div>
@@ -99,6 +99,7 @@ export function VolunteersView({ world, snapshot }: VolunteersViewProps) {
             return (
               <div
                 key={slot.id}
+                data-motion-value={`slot:${slot.id}`}
                 className="rounded-lg border border-slate-200 dark:border-slate-800 p-2.5 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-1 font-semibold text-slate-800 dark:text-slate-200">
@@ -117,7 +118,7 @@ export function VolunteersView({ world, snapshot }: VolunteersViewProps) {
                 >
                   <div
                     className="h-full bg-blue-600 dark:bg-blue-500"
-                    style={{ width: `${pct}%` }}
+                    style={{ transform: `scaleX(${pct / 100})` }}
                   />
                 </div>
                 <div className="mt-1.5 font-mono text-[10px] text-slate-600 dark:text-slate-400 break-words">
@@ -150,7 +151,7 @@ export function VolunteersView({ world, snapshot }: VolunteersViewProps) {
               {volunteerStats.map(({ vol, assignedEvents, assignedSlots }) => {
                 const cap = vol.maxSlots ?? vol.availableSlotIds.length;
                 return (
-                  <tr key={vol.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                  <tr key={vol.id} data-motion-row={vol.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                     <td className="px-3 py-2 font-mono font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                       {vol.id}
                     </td>
