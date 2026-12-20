@@ -6,7 +6,7 @@
 - **Public GitHub Repo:** https://github.com/meethjain09/Crisis-Manager
 - **AI-Usage & Steering Log:** [`PROMPTS.md`](PROMPTS.md)
 - **Architecture:** [`ARCHITECTURE.md`](ARCHITECTURE.md)
-- **Verified deployed commit:** [`081d7cc`](https://github.com/meethjain09/Crisis-Manager/commit/081d7cc7d4881c83eb048b91d46fc9af31ec55bf)
+- **Verified deployed commit:** [`b6147bc`](https://github.com/meethjain09/Crisis-Manager/commit/b6147bc11e59c933da61a389c83d7ae455136fea) *(bundle `assets/index-Dw6dJzjH.js`)*
 
 **Judge walkthrough** — Open the live app and choose **Open local demo**. Replay U1 for the speaker cancellation, then U2 for the two venue closures. In **Changes**, inspect E25 moving from V07 to V06. At U3 the budget is ₹3,50,000, with ₹3,48,800 spent and ₹1,200 left. The schedule has 16 completed and 8 upcoming events. Open **Import / Export** to load a new case or download the schedule, change log and full replay. See the [Phase 8 review](docs/reports/24-report.md) for reproducible cases and the [follow-up](docs/reports/25-report.md) for the release fixes.
 
