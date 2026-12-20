@@ -53,7 +53,7 @@ export function normalizeScenarioInput(
   if (nameRaw === undefined) warnings.push('Root: defaulted name to "Imported Festival Scenario"');
   const attProp = readProp(root, 'totalAttendees', 'attendees', 'festivalAttendees');
   noteAlias(warnings, 'Root', attProp.key, 'totalAttendees');
-  const budgetProp = readProp(root, 'budget', 'availableBudget', 'remainingBudget');
+  const budgetProp = readProp(root, 'budget', 'availableBudget', 'remainingBudget', 'totalBudget');
   noteAlias(warnings, 'Root', budgetProp.key, 'budget');
   const slotsProp = readProp(root, 'slots', 'timetable', 'timeSlots');
   noteAlias(warnings, 'Root', slotsProp.key, 'slots');
@@ -111,9 +111,15 @@ export function normalizeScenarioInput(
   });
 
   const rawCosts = isRecord(costsProp.value) ? costsProp.value : {};
+  const volCostProp = readProp(rawCosts, 'volunteerCostPerSlot', 'staffCostPerSlot', 'staffRate');
+  const rootVolCostProp = readProp(root, 'volunteerCostPerSlot', 'staffCostPerSlot', 'staffRate');
+  const overheadProp = readProp(rawCosts, 'fixedOverhead', 'overhead');
+  const rootOverheadProp = readProp(root, 'fixedOverhead', 'overhead');
   const operatingCosts = {
-    volunteerCostPerSlot: parseStrictInrField(readProp(rawCosts, 'volunteerCostPerSlot', 'staffCostPerSlot').value, 'operatingCosts.volunteerCostPerSlot', 0) ?? 0,
-    fixedOverhead: parseStrictInrField(readProp(rawCosts, 'fixedOverhead', 'overhead').value, 'operatingCosts.fixedOverhead', 0) ?? 0,
+    volunteerCostPerSlot:
+      parseStrictInrField(volCostProp.value ?? rootVolCostProp.value, 'operatingCosts.volunteerCostPerSlot', 0) ?? 0,
+    fixedOverhead:
+      parseStrictInrField(overheadProp.value ?? rootOverheadProp.value, 'operatingCosts.fixedOverhead', 0) ?? 0,
   };
   const updates = readArray(updatesProp.value, 'Root.updates').map((u, i) => normalizeUpdate(u, i, warnings));
 

@@ -261,3 +261,13 @@ The organizer asked Codex to fix the gaps found during the rehearsal. The fixed-
 The organizer then asked for the remaining major correctness fix. A failing CSV regression showed two upcoming events still scheduled after their speaker cancelled. Another reproduced the same symptom with an event-ID target whose update row appeared first. Codex added the optional speaker column and resolved event IDs after reading all rows. The regressions then passed, including the HTTP path, and confirmed that the completed event stayed locked.
 
 The [release follow-up](docs/reports/25-report.md) records what the fixed-start panel and local load checks establish. The [judge walkthrough](README.md) uses the default demo's E25 venue move and the sponsor cut.
+
+---
+
+## 26 — Pre-Submission Strict Judge Audit, Input Schema Polish & Live Deployment Sync
+- **Goal:** Run an independent pre-submission judge audit across 9 qualifying + 9 fresh unseen adversarial live cases against `https://crisis-manager-six.vercel.app/` and close remaining UX/doc/deployment friction before the 8:45 PM IST deadline.
+- **Findings & Surgical Fixes:**
+  1. **Self-Documenting Input Formats (`README.md` & `GET /api/solve`):** External judge probing exposed friction when authoring fresh cases without inspecting `src/engine/schema.ts`. Documented every `Scenario` field, all 11 `Update` union shapes, Format-A positional CSV columns, and Format-B flat CSV headers in `README.md` and `GET /api/solve`, and added non-breaking judge aliases (`totalBudget`, root `overhead`/`staffRate`, `newAttendance`, `budget_grant`, and `SPONSOR_WITHDRAW` with `newBudget` while keeping empty `SPONSOR_WITHDRAW` rejected).
+  2. **Optional AI Structured-Output Reliability (`api/ai/parse-disruption.ts` & `api/_lib/aiProviders.ts`):** Added explicit `Update` union JSON templates to `PARSE_SYSTEM_PROMPT`, `thinkingBudget: 0` + thought-part skipping for Gemini 2.5 Flash, `max_tokens: 512` without unsupported `response_format` for NVIDIA NIM Llama-3.1-8B, and fenced-JSON extraction while preserving deterministic offline fallback.
+  3. **Cold-Worker Timing Stability (`tests/engine/updates.test.ts`):** Added a single warmup `solveScenario(scenario)` call prior to timing under 32-worker parallel Vitest runs while keeping the `< 100 ms` assertion unchanged (warm runtime `~3 ms`).
+  4. **GitHub & Live Vercel Parity:** Pushed `ARCHITECTURE.md`, schema documentation, and pinned verified deployed commit hash to `origin/main` and re-verified live production endpoints.

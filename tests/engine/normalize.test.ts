@@ -81,4 +81,44 @@ describe('normalizeScenarioInput & parseInrAmount', () => {
       expect((err as ScenarioInputError).code).toBe('DISGUISED_MARKUP');
     }
   });
+
+  it('supports judge aliases totalBudget, root overhead/staffRate, newAttendance, budget_grant, and SPONSOR_WITHDRAW newBudget while rejecting empty SPONSOR_WITHDRAW', () => {
+    const { scenario, warnings } = normalizeScenarioInput({
+      title: 'Judge Aliases Extended',
+      totalBudget: '5 lakh',
+      overhead: '20,000',
+      staffRate: 250,
+      timetable: [
+        { id: 'S1', day: 1, start: '09:00', end: '11:00' },
+        { id: 'S2', day: 1, start: '11:00', end: '13:00' },
+      ],
+      rooms: [{ id: 'R1', name: 'Main', seats: 300, cost: 8000 }],
+      events: [{ id: 'E1', name: 'Talk', attendance: 150, minStaff: 1, cost: 10000, slot: 'S2', room: 'R1' }],
+      volunteers: [{ id: 'V1', shifts: ['S1', 'S2'] }],
+      disruptions: [
+        { id: 'U1', atSlotId: 'S2', type: 'SPONSOR_WITHDRAW', newBudget: '3.5 lakh' },
+        { id: 'U2', atSlotId: 'S2', type: 'ATTENDANCE_CHANGE', eventId: 'E1', newAttendance: 220 },
+        { id: 'U3', atSlotId: 'S2', type: 'budget_grant', delta: 25000 },
+      ],
+    });
+    expect(scenario.budget).toBe(500000);
+    expect(scenario.operatingCosts).toEqual({ volunteerCostPerSlot: 250, fixedOverhead: 20000 });
+    expect(scenario.updates.at(0)).toMatchObject({ type: 'BUDGET_CHANGE', newBudget: 350000 });
+    expect(scenario.updates.at(1)).toMatchObject({ type: 'ATTENDANCE_CHANGE', expectedAttendance: 220 });
+    expect(scenario.updates.at(2)).toMatchObject({ type: 'BUDGET_CHANGE', delta: 25000 });
+    expect(warnings.some((w) => w.includes('SPONSOR_WITHDRAW with newBudget'))).toBe(true);
+
+    expect(() =>
+      normalizeScenarioInput({
+        name: 'Empty Withdraw',
+        budget: 100000,
+        slots: [{ id: 'S1', day: 1, start: '09:00', end: '11:00' }],
+        venues: [{ id: 'V1', name: 'V1', capacity: 100, costPerSlot: 1000, closedSlotIds: [] }],
+        events: [{ id: 'E1', name: 'E1', expectedAttendance: 50, minVolunteers: 0, baseCost: 1000 }],
+        volunteers: [],
+        operatingCosts: { volunteerCostPerSlot: 0, fixedOverhead: 0 },
+        updates: [{ id: 'U1', atSlotId: 'S1', type: 'SPONSOR_WITHDRAW' }],
+      }),
+    ).toThrow(/SPONSOR_WITHDRAW/);
+  });
 });

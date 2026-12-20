@@ -65,6 +65,35 @@ export function createSolveHandler(deps: SolveHandlerDeps = {}) {
       res,
       { allowedMethods: ['GET', 'POST'], env: resolvedEnv, limiter },
       async ({ requestId }) => {
+const SUPPORTED_UPDATE_TYPES = {
+  SPEAKER_CANCEL: '{ id, atSlotId, type: "SPEAKER_CANCEL", speakerId?: string, eventId?: string, slotIds?: string[] }',
+  VENUE_CLOSE: '{ id, atSlotId, type: "VENUE_CLOSE", venueIds: string[], slotIds?: string[] }',
+  SPONSOR_WITHDRAW: '{ id, atSlotId, type: "SPONSOR_WITHDRAW", amount?: number, percent?: number, sponsorName?: string }',
+  BUDGET_CHANGE: '{ id, atSlotId, type: "BUDGET_CHANGE", newBudget?: number, delta?: number, percentDelta?: number }',
+  VOLUNTEER_UNAVAILABLE: '{ id, atSlotId, type: "VOLUNTEER_UNAVAILABLE", volunteerIds: string[], slotIds?: string[] }',
+  ATTENDANCE_CHANGE: '{ id, atSlotId, type: "ATTENDANCE_CHANGE", eventId: string, expectedAttendance: number }',
+  COST_CHANGE: '{ id, atSlotId, type: "COST_CHANGE", eventId?: string, baseCost?: number, venueId?: string, costPerSlot?: number, volunteerCostPerSlot?: number, fixedOverhead?: number }',
+  VENUE_ADD: '{ id, atSlotId, type: "VENUE_ADD", venue: Venue }',
+  EVENT_ADD: '{ id, atSlotId, type: "EVENT_ADD", event: FestEvent }',
+  EVENT_CANCEL: '{ id, atSlotId, type: "EVENT_CANCEL", eventId: string }',
+  RESTART_APPROVE: '{ id, atSlotId, type: "RESTART_APPROVE", proposal: RestartProposal }',
+};
+
+const CSV_FORMATS = {
+  formatA_multiRecord: [
+    'record_type,id,col3,col4,col5,col6,col7,col8,col9,col10,col11,speakerId',
+    'META,<name>,<budget>,<totalAttendees>,<volunteerCostPerSlot>,<fixedOverhead>',
+    'SLOT,<id>,<day>,<start>,<end>,<label>',
+    'VENUE,<id>,<name>,<capacity>,<costPerSlot>,<closedSlotIds_pipe_separated>',
+    'VOLUNTEER,<id>,<name>,<availableSlotIds_pipe_separated>,<maxSlots>,<skills_pipe_separated>',
+    'EVENT,<id>,<name>,<category>,<priority>,<expectedAttendance>,<durationSlots>,<minVolunteers>,<baseCost>,<scheduledSlotId>,<scheduledVenueId>,<speakerId>',
+    'UPDATE,<id>,<type>,<atSlotId>,<target_or_amount_or_percent>,<description>',
+  ],
+  formatB_flatTimetable: [
+    'event_id,event_name,slot_id,venue_id,venue_capacity,expected_attendance,min_volunteers,base_cost[,priority,duration_slots,venue_cost_per_slot,speaker_id,day,start_time,end_time]',
+  ],
+};
+
         const method = (req.method ?? 'GET').toUpperCase();
         if (method === 'GET') {
           sendJson(res, 200, {
@@ -74,7 +103,9 @@ export function createSolveHandler(deps: SolveHandlerDeps = {}) {
             accepts:
               'Canonical Scenario JSON, aliased JSON (wrapped in { scenario } or root object), or CSV ({ csv: "<CSV string>" })',
             examplePayload: EXAMPLE_PAYLOAD,
-            csvExamplePayload: { csv: 'record_type,id,name,col4,col5,col6...' },
+            supportedUpdateTypes: SUPPORTED_UPDATE_TYPES,
+            csvFormats: CSV_FORMATS,
+            csvExamplePayload: { csv: CSV_FORMATS.formatA_multiRecord.join('\n') },
             requestId,
           });
           return;

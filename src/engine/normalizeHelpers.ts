@@ -72,7 +72,8 @@ function normalizeUpdateType(raw: unknown): string | undefined {
     case 'sponsor_withdrawal':
     case 'budget_drop':
     case 'budget_cut': return 'SPONSOR_WITHDRAW';
-    case 'budget_change': return 'BUDGET_CHANGE';
+    case 'budget_change':
+    case 'budget_grant': return 'BUDGET_CHANGE';
     case 'volunteer_unavailable':
     case 'volunteer_drop': return 'VOLUNTEER_UNAVAILABLE';
     case 'attendance_change': return 'ATTENDANCE_CHANGE';
@@ -195,10 +196,17 @@ export function normalizeUpdate(raw: unknown, idx: number, warnings: string[]): 
   } else if (type === 'SPONSOR_WITHDRAW') {
     const amount = parseStrictInrField(readProp(raw, 'amount', 'cut', 'loss').value, `Update ${id}.amount`);
     const percent = parseStrictPercentField(readProp(raw, 'percent', 'percentCut', 'pct').value, `Update ${id}.percent`);
+    const newBudget = parseStrictInrField(readProp(raw, 'newBudget', 'revisedBudget').value, `Update ${id}.newBudget`);
     const sponsor = readProp(raw, 'sponsorName', 'sponsor').value;
-    if (amount !== undefined) Reflect.set(out, 'amount', amount);
-    if (percent !== undefined) Reflect.set(out, 'percent', percent);
-    if (typeof sponsor === 'string' && sponsor.trim()) Reflect.set(out, 'sponsorName', sanitizeText(sponsor, 100));
+    if (amount === undefined && percent === undefined && newBudget !== undefined) {
+      Reflect.set(out, 'type', 'BUDGET_CHANGE');
+      Reflect.set(out, 'newBudget', newBudget);
+      warnings.push(`Update ${id}: mapped SPONSOR_WITHDRAW with newBudget -> BUDGET_CHANGE`);
+    } else {
+      if (amount !== undefined) Reflect.set(out, 'amount', amount);
+      if (percent !== undefined) Reflect.set(out, 'percent', percent);
+      if (typeof sponsor === 'string' && sponsor.trim()) Reflect.set(out, 'sponsorName', sanitizeText(sponsor, 100));
+    }
   } else if (type === 'BUDGET_CHANGE') {
     const newBudget = parseStrictInrField(readProp(raw, 'newBudget', 'budget').value, `Update ${id}.newBudget`);
     const delta = parseStrictInrField(readProp(raw, 'delta', 'amount').value, `Update ${id}.delta`);
@@ -216,7 +224,7 @@ export function normalizeUpdate(raw: unknown, idx: number, warnings: string[]): 
     }
   } else if (type === 'ATTENDANCE_CHANGE') {
     Reflect.set(out, 'eventId', readProp(raw, 'eventId').value);
-    Reflect.set(out, 'expectedAttendance', parseStrictNumberField(readProp(raw, 'expectedAttendance', 'attendance').value, `Update ${id}.expectedAttendance`));
+    Reflect.set(out, 'expectedAttendance', parseStrictNumberField(readProp(raw, 'expectedAttendance', 'newAttendance', 'attendance').value, `Update ${id}.expectedAttendance`));
   } else if (type === 'VENUE_ADD') {
     Reflect.set(out, 'venue', normalizeVenue(readProp(raw, 'venue').value, idx, warnings));
   } else if (type === 'EVENT_CANCEL') {
@@ -226,9 +234,15 @@ export function normalizeUpdate(raw: unknown, idx: number, warnings: string[]): 
       const v = readProp(raw, k).value;
       if (typeof v === 'string' && v.trim()) Reflect.set(out, k, v.trim());
     }
-    for (const k of ['baseCost', 'costPerSlot', 'volunteerCostPerSlot', 'fixedOverhead'] as const) {
-      const v = parseStrictInrField(readProp(raw, k).value, `Update ${id}.${k}`);
-      if (v !== undefined) Reflect.set(out, k, v);
+    const costAliasMap: ReadonlyArray<readonly [string, ...string[]]> = [
+      ['baseCost', 'newBaseCost'],
+      ['costPerSlot', 'newVenueCostPerSlot', 'newCostPerSlot'],
+      ['volunteerCostPerSlot', 'newVolunteerCostPerSlot'],
+      ['fixedOverhead', 'newFixedOverhead'],
+    ];
+    for (const [canonical, ...aliases] of costAliasMap) {
+      const v = parseStrictInrField(readProp(raw, canonical, ...aliases).value, `Update ${id}.${canonical}`);
+      if (v !== undefined) Reflect.set(out, canonical, v);
     }
   } else if (type === 'EVENT_ADD') {
     Reflect.set(out, 'event', normalizeEvent(readProp(raw, 'event').value, idx, warnings));

@@ -43,6 +43,13 @@ function buildWrappedUserPrompt(userData: unknown): string {
   );
 }
 
+function extractJsonObjectString(rawText: string): string | null {
+  const start = rawText.indexOf('{');
+  const end = rawText.lastIndexOf('}');
+  if (start === -1 || end === -1 || end <= start) return null;
+  return rawText.slice(start, end + 1);
+}
+
 function extractGeminiJsonText(payload: unknown): string | null {
   if (typeof payload !== 'object' || payload === null) return null;
   const candidates = Reflect.get(payload, 'candidates') as unknown;
@@ -53,10 +60,15 @@ function extractGeminiJsonText(payload: unknown): string | null {
   if (typeof content !== 'object' || content === null) return null;
   const parts = Reflect.get(content, 'parts') as unknown;
   if (!Array.isArray(parts)) return null;
-  const firstPart = parts.at(0) as unknown;
-  if (typeof firstPart !== 'object' || firstPart === null) return null;
-  const text = Reflect.get(firstPart, 'text') as unknown;
-  return typeof text === 'string' ? text : null;
+  for (const part of parts) {
+    if (typeof part !== 'object' || part === null) continue;
+    if (Reflect.get(part, 'thought') === true) continue;
+    const text = Reflect.get(part, 'text') as unknown;
+    if (typeof text === 'string') {
+      return extractJsonObjectString(text) ?? text;
+    }
+  }
+  return null;
 }
 
 function extractNimJsonText(payload: unknown): string | null {
@@ -68,7 +80,8 @@ function extractNimJsonText(payload: unknown): string | null {
   const message = Reflect.get(firstChoice, 'message') as unknown;
   if (typeof message !== 'object' || message === null) return null;
   const content = Reflect.get(message, 'content') as unknown;
-  return typeof content === 'string' ? content : null;
+  if (typeof content !== 'string') return null;
+  return extractJsonObjectString(content) ?? content;
 }
 
 async function tryGemini<T>(
@@ -88,7 +101,11 @@ async function tryGemini<T>(
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: 'user', parts: [{ text: wrappedPrompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0 },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0,
+          thinkingConfig: { thinkingBudget: 0 },
+        },
       }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
@@ -121,7 +138,7 @@ async function tryNvidiaNim<T>(
       body: JSON.stringify({
         model: NVIDIA_NIM_MODEL,
         temperature: 0,
-        response_format: { type: 'json_object' },
+        max_tokens: 512,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: wrappedPrompt },

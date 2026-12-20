@@ -58,9 +58,34 @@ For a complete example import [the interrupted workshop](tests/audit/inputs/10-z
 
 ## Inputs, Outputs & Live REST API
 
-- **Inputs (JSON, CSV & Live Editor):** Canonical `Scenario` JSON, lenient aliased JSON (`rooms`, `timetable`, `minStaff`, `"3.5 lakh"`, `"30%"`, `disruptions`), Format A multi-record or Format B flat timetable CSV upload/paste (with a downloadable `crisis-manager-template.csv`, user-editable CSV fallback defaults, and `{ csv }` support on `POST /api/solve`), or live edits inside the lazy-loaded **`Edit Setup` Quick-Form Editor** (editable Budget, Attendees, Operating Costs, Slots, Venues, Events, and Volunteers). All inputs pass linear sanitization and strict Zod v4 validation via `normalizeScenarioInput`.
-- **CSV limits** — 1,048,576 bytes per upload, 2,000 non-empty rows, 32 columns. Format A uses positional records and supports an optional `speakerId` (or `speaker_id`) column after `col11`. Fill it on `EVENT` rows and use the same speaker ID in `col5` of a `SPEAKER_CANCEL` update. An exact event ID in `col5` targets that event, so use distinct speaker and event IDs for group cancellations. Flat CSV estimates volunteers and starts with no updates. Review import warnings. Use JSON for required skills, allowed slots, detailed history and approvals.
-- **Outputs (every step):** Schedule assignments (`eventId`, `slotId`/`slotIds`, `venueId`, `volunteerIds`, `status`, `disposition`, `cost`), `totalSpend`, `remainingFunds`, `unassignedVolunteerIds` + `unassignedBySlot`, `impact` deltas, 1:1 `changeLog`, and independent `validation` (`valid` + `violations`).
+- **Inputs (JSON, CSV & Live Editor):** Canonical `Scenario` JSON, lenient aliased JSON (`rooms`, `timetable`, `minStaff`, `totalBudget`/`availableBudget`, `"3.5 lakh"`, `"30%"`, `disruptions`), Format A multi-record or Format B flat timetable CSV upload/paste (with a downloadable `crisis-manager-template.csv`, user-editable CSV fallback defaults, and `{ csv }` support on `POST /api/solve`), or live edits inside the lazy-loaded **`Edit Setup` Quick-Form Editor** (editable Budget, Attendees, Operating Costs, Slots, Venues, Events, and Volunteers). All inputs pass linear sanitization and strict Zod v4 validation via `normalizeScenarioInput`.
+- **JSON `Scenario` Root & Entity Fields:**
+  - Root: `{ name, currency: "INR", totalAttendees?, budget, slots, venues, events, volunteers, operatingCosts: { volunteerCostPerSlot, fixedOverhead }, updates }`
+  - `slots[]`: `{ id, index, day, start: "HH:MM", end: "HH:MM", label? }`
+  - `venues[]`: `{ id, name, capacity, costPerSlot, closedSlotIds: string[] }`
+  - `events[]`: `{ id, name, category: "keynote"|"workshop"|"competition"|"cultural"|"talk"|"other", priority: 1..10, expectedAttendance, durationSlots, minVolunteers, requiredSkills?: string[], baseCost, sunkCost?, speakerId?, scheduledSlotId?, scheduledVenueId?, allowedSlotIds?: string[], initialStatus?: "completed" }`
+  - `volunteers[]`: `{ id, name, availableSlotIds: string[], maxSlots?, skills?: string[] }`
+- **Supported `updates[]` (`disruptions[]`) Union Payloads** *(each requires `id` and `atSlotId: string | null`, plus optional `description`)*:
+  - `SPEAKER_CANCEL`: `{ id, atSlotId, type: "SPEAKER_CANCEL", speakerId?: string, eventId?: string, slotIds?: string[] }`
+  - `VENUE_CLOSE`: `{ id, atSlotId, type: "VENUE_CLOSE", venueIds: string[], slotIds?: string[] }` *(singular `venueId` also accepted)*
+  - `SPONSOR_WITHDRAW`: `{ id, atSlotId, type: "SPONSOR_WITHDRAW", amount?: number, percent?: number, sponsorName?: string }` *(`newBudget` auto-maps to `BUDGET_CHANGE`)*
+  - `BUDGET_CHANGE` *(or `budget_grant`)*: `{ id, atSlotId, type: "BUDGET_CHANGE", newBudget?: number, delta?: number, percentDelta?: number }`
+  - `VOLUNTEER_UNAVAILABLE`: `{ id, atSlotId, type: "VOLUNTEER_UNAVAILABLE", volunteerIds: string[], slotIds?: string[] }`
+  - `ATTENDANCE_CHANGE`: `{ id, atSlotId, type: "ATTENDANCE_CHANGE", eventId: string, expectedAttendance: number }` *(`newAttendance`/`attendance` also accepted)*
+  - `COST_CHANGE`: `{ id, atSlotId, type: "COST_CHANGE", eventId?: string, baseCost?: number, venueId?: string, costPerSlot?: number, volunteerCostPerSlot?: number, fixedOverhead?: number }`
+  - `VENUE_ADD` / `EVENT_ADD` / `EVENT_CANCEL` / `RESTART_APPROVE`: `{ venue }`, `{ event }`, `{ eventId }`, `{ proposal }`
+- **CSV Formats & Limits** — `1,048,576` bytes max, `2,000` non-empty rows, `32` columns:
+  - **Format A (Multi-Record Positional CSV):** header `record_type,id,col3,col4,col5,col6,col7,col8,col9,col10,col11[,speakerId]`
+    - `META,<name>,<budget>,<totalAttendees>,<volunteerCostPerSlot>,<fixedOverhead>`
+    - `SLOT,<id>,<day>,<start>,<end>,<label>`
+    - `VENUE,<id>,<name>,<capacity>,<costPerSlot>,<closedSlotIds_pipe_separated>`
+    - `VOLUNTEER,<id>,<name>,<availableSlotIds_pipe_separated>,<maxSlots>,<skills_pipe_separated>`
+    - `EVENT,<id>,<name>,<category>,<priority>,<expectedAttendance>,<durationSlots>,<minVolunteers>,<baseCost>,<scheduledSlotId>,<scheduledVenueId>[,<speakerId>]`
+    - `UPDATE,<id>,<type>,<atSlotId>,<target_or_amount_or_percent>,<description>` *(for `ATTENDANCE_CHANGE`, `col5` = `E1:250`; for `SPEAKER_CANCEL`, `col5` = `speakerId` or exact `eventId`, resolved after reading all rows)*
+  - **Format B (Flat Timetable CSV):** header `event_id,event_name,slot_id,venue_id,venue_capacity,expected_attendance,min_volunteers,base_cost` *(synthesizes missing metadata and reports warnings before import)*.
+- **Outputs (every snapshot in `result.snapshots[]` & `result.final`):**
+  - `assignments[]`: `{ eventId, slotId, slotIds, venueId, volunteerIds, status: "completed"|"in_progress"|"scheduled"|"cancelled", disposition, locked, cost: { base, venue, staff, sunk, total }, incurred?, interrupted?, recovery? }`
+  - Financial & Staffing Totals: `budget`, `totalSpend`, `remainingFunds`, `incurredSpend`, `bookedSpend`, `commitmentDeficit`, `unassignedVolunteerIds` (full-festival idle), `unassignedBySlot` (per-slot idle), `impact` deltas, 1:1 `changeLog[]` (`action`, `from`, `to`, `reasonCode`, `reason`, `costBefore`, `costAfter`, `costDelta`), and independent `validation` (`valid`, `violations[]`).
 - **Exports:** One-click Full `SolveResult` JSON, formula-safe Schedule CSV (with financial summary rows), Change Log CSV, and Active Scenario JSON.
 
 ```bash

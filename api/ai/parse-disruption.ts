@@ -24,7 +24,15 @@ const ParsedUpdatesOutputSchema = z.object({
 
 const PARSE_SYSTEM_PROMPT =
   'Convert college festival disruption text into structured JSON: { "updates": Update[] }. ' +
-  'Use only slotIds, venueIds, eventIds, speakerIds, and volunteerIds provided in context.';
+  'Use ONLY slotIds, venueIds, eventIds, speakerIds, and volunteerIds provided in context. ' +
+  'Every Update MUST contain "id" (string, e.g. "U_AI_1"), "atSlotId" (matching a context slotId, or null), optional "description" (string), and one exact "type" shape:\n' +
+  '- VENUE_CLOSE: { "id", "atSlotId", "type": "VENUE_CLOSE", "venueIds": ["V1"], "slotIds"?: ["S2"] }\n' +
+  '- SPEAKER_CANCEL: { "id", "atSlotId", "type": "SPEAKER_CANCEL", "speakerId"?: "SPK1", "eventId"?: "E1", "slotIds"?: ["S2"] }\n' +
+  '- SPONSOR_WITHDRAW: { "id", "atSlotId", "type": "SPONSOR_WITHDRAW", "percent"?: 30, "amount"?: 150000 }\n' +
+  '- BUDGET_CHANGE: { "id", "atSlotId", "type": "BUDGET_CHANGE", "newBudget"?: 350000, "delta"?: 50000 }\n' +
+  '- VOLUNTEER_UNAVAILABLE: { "id", "atSlotId", "type": "VOLUNTEER_UNAVAILABLE", "volunteerIds": ["VOL1"], "slotIds"?: ["S2"] }\n' +
+  '- ATTENDANCE_CHANGE: { "id", "atSlotId", "type": "ATTENDANCE_CHANGE", "eventId": "E1", "expectedAttendance": 200 }\n' +
+  '- EVENT_CANCEL: { "id", "atSlotId", "type": "EVENT_CANCEL", "eventId": "E1" }';
 
 export interface ParseDisruptionHandlerDeps {
   env?: ServerEnv;
