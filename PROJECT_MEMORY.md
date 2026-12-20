@@ -41,7 +41,7 @@ samples/             default-scenario.json, demo-case.json, cascade-recovery.jso
 scripts/             build-samples.ts, check-data.ts, samples/
 tests/               engine/, api/, lib/, ui/, security/securityAudit.test.ts
 docs/prompts/        01-*.md .. 23-*.md
-docs/reports/        01-report.md .. 23-report.md
+docs/reports/        01-report.md .. 25-report.md, phase8/
 ```
 
 ## 4. Build Status
@@ -68,3 +68,9 @@ docs/reports/        01-report.md .. 23-report.md
 - [x] P21 — Physical `(day, start, end)` completion/running progress, multi-track `getOccupiedSlots`, overlap outage propagation across slot IDs, running-event capacity/staffing rechecks, & persistent `completed-conflict` validation (`132/132` tests across `25` files, `914003d`)
 - [x] P22 — True interruption causes with affected resource & physical time, post-move `ATTENDANCE_CHANGE` view/export parity (`buildStepWorlds` + `effectiveAttendance`), separated `completed / scheduled / cancelled` counts everywhere, & 18-figure single-mutation tamper detection (`136/136` tests across `26` files, `7741369`)
 - [x] P23 — 76x contention speedup in `runOneForTwoExchange` (`3,272 ms -> 42.7 ms` median on 120 events via `baseCandMap`, `freedSlots`, and Pigeonhole volunteer bounds), cross-slot 1-hop augmenting relocation, targeted budget-unlocking refill, & reordered/renamed/exhaustive-reference invariance benchmarks (`140/140` tests across `27` files, `292/295/293` of 300 exact matches, `ee219a0`)
+
+## 5. Phased implementation and release
+
+- [x] `0bdfbe0` shipped the planner hardening and responsive dashboard. See the [architecture](ARCHITECTURE.md) for current runtime boundaries.
+- [x] `178561f` added dashboard motion and the Phase 8 audit. The [audit report](docs/reports/24-report.md) records the known-case recovery and API rate-limit failures found during rehearsal.
+- [x] `081d7cc` shipped bounded fixed-start recovery, a separate solve request limit, and speaker-ID support for multi-record CSV. The signed-out production rehearsal checked 3 cases, 10 replay steps, 9 downloads and 3 matching API results. The [follow-up](docs/reports/25-report.md) records the local measurements and remaining flexible-schedule limits.
