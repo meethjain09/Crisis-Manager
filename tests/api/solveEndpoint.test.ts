@@ -15,8 +15,8 @@ import { solveScenario } from '../../src/engine/updates';
 
 let activeServer: Server | undefined;
 
-async function startTestServer(env: ServerEnv, rateLimitMax = env.rateLimitMax): Promise<string> {
-  const limiter = new SlidingWindowRateLimiter(rateLimitMax, env.rateLimitWindowMs);
+async function startTestServer(env: ServerEnv, rateLimitMax?: number): Promise<string> {
+  const limiter = rateLimitMax === undefined ? undefined : new SlidingWindowRateLimiter(rateLimitMax, env.rateLimitWindowMs);
   const health = createHealthHandler({ env, limiter });
   const solve = createSolveHandler({ env, limiter });
 
@@ -66,6 +66,30 @@ function baseEnv(overrides: Partial<ServerEnv> = {}): ServerEnv {
 }
 
 describe('Hardened API pipeline (/api/health & /api/solve)', () => {
+  it('serves a whole 100-case judging batch from one client with the default limits', async () => {
+    const env = parseServerEnv({});
+    const base = await startTestServer(env);
+    const body = readFileSync('samples/default-scenario.json', 'utf8');
+    const expected = solveScenario(normalizeScenarioInput(body).scenario);
+    for (let request = 1; request <= 100; request++) {
+      const res = await fetch(`${base}/api/solve`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body,
+      });
+      expect(res.status, `request ${request}`).toBe(200);
+      expect((await res.json()).result).toEqual(expected);
+    }
+    expect(env.rateLimitMax).toBe(60);
+  });
+
+  it('applies the solve-specific cap without changing the health limit', async () => {
+    const base = await startTestServer(parseServerEnv({ SOLVE_RATE_LIMIT_MAX: '1', RATE_LIMIT_MAX: '2' }));
+    expect((await fetch(`${base}/api/solve`)).status).toBe(200);
+    expect((await fetch(`${base}/api/solve`)).status).toBe(429);
+    expect((await fetch(`${base}/api/health`)).status).toBe(200);
+    expect((await fetch(`${base}/api/health`)).status).toBe(200);
+    expect((await fetch(`${base}/api/health`)).status).toBe(429);
+  });
+
   it('1. parseServerEnv validates ranges, booleans, CORS allowlist, and placeholder secrets', () => {
     const valid = parseServerEnv({
       NODE_ENV: 'production',

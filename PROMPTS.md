@@ -1,6 +1,6 @@
 # PROMPTS.md — AI-Usage & Architectural Steering Log
 
-**Team Setup:** Two-agent workflow on Antigravity.
+**Original team setup:** Two-agent workflow on Antigravity.
 - **Orchestrator Agent:** Performs requirement & wordplay analysis, designs the deterministic engine & 3-way consistency invariants, authors zero-ambiguity specifications in [`docs/prompts/`](docs/prompts/), audits every diff, and maintains [`PROJECT_MEMORY.md`](PROJECT_MEMORY.md).
 - **Writer Agent (Gemini 4 Hydrogen):** Executes one specification at a time, runs verification gates (`typecheck`, `lint`, `test`, `build`), and records execution evidence in `docs/reports/`.
 
@@ -253,3 +253,11 @@ The organizer chose event count first, full charges for started slots, one fixed
 The final request was “fine finish phase 8” and “be honest and judge”. I froze the local application, checked the public clone and demo, and compared the planner with a separate reference on two internally generated rounds. A correct attendance-only change initially failed the checker. I reproduced that with a small test and added negative controls for a missing log and incorrect attendance. I rejected counting those four checker errors as planner failures. I also withheld the 96+ claim because the cases were authored during the review.
 
 The [report and rerun commands](docs/reports/24-report.md) include two reproducible recovery misses, a separate sequential API failure, the local browser comparison and the limits of the evidence. The [case results](docs/reports/phase8/measurements.csv) preserve the misses. The public log above describes prior revisions.
+
+## 25 — Release fixes and judge rehearsal
+
+The organizer asked Codex to fix the gaps found during the rehearsal. The fixed-start recovery pass compares feasible room and event combinations against one shared budget. It accepts a change only when it improves retained event count, then retained priority, then spend. Its search is bounded and applies only when the staffing and slot constraints allow the groups to be planned independently. The API fix assigns a separate limit to `/api/solve`. The documented 100-request judging check was rerun locally against one instance, going from 60 to 100 successful responses.
+
+The organizer then asked for the remaining major correctness fix. A failing CSV regression showed two upcoming events still scheduled after their speaker cancelled. Another reproduced the same symptom with an event-ID target whose update row appeared first. Codex added the optional speaker column and resolved event IDs after reading all rows. The regressions then passed, including the HTTP path, and confirmed that the completed event stayed locked.
+
+The [release follow-up](docs/reports/25-report.md) records what the fixed-start panel and local load checks establish. The [judge walkthrough](README.md) uses the default demo's E25 venue move and the sponsor cut.

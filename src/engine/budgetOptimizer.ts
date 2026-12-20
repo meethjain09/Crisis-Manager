@@ -1,5 +1,6 @@
 import { findBestPlacement, getUpcomingSlots, isEventBlockedAt, minEventNetCost, type BudgetState, type SavedState } from './budgetExchange.js';
 import { bookingCost, cancelledCost } from './ledger.js';
+import { recoverFixedSlots } from './fixedSlotRecovery.js';
 import { getOccupiedSlots } from './slots.js';
 import { formatInr, isResourceFree } from './plannerBudget.js';
 import { compareIds } from './staffing.js';
@@ -265,5 +266,6 @@ export function optimizeBudgetSchedule(state: BudgetState): { method: 'exact' | 
       state.bookActive(ev, { slot, slotIds, venue, volunteerIds: [...previous.volunteerIds], cost }, currentSaved.reasonCode ?? 'FUNDS_OR_ROOM_FREED', currentSaved.reason ?? 'Restored prior placement with equal projected cost');
     } else state.restore(ev, currentSaved);
   }
+  recoverFixedSlots(state);
   return { method: 'heuristic', limitReached: substitutions >= substitutionLimit };
 }

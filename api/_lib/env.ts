@@ -5,6 +5,7 @@ export interface ServerEnv {
   port: number;
   strictAuthLockdown: boolean;
   rateLimitMax: number;
+  solveRateLimitMax?: number;
   rateLimitWindowMs: number;
   rateLimitMaxEntries: number;
   allowedOrigins: string[];
@@ -20,6 +21,7 @@ const MIN_SESSION_SECRET_LENGTH = 16;
 
 const DEFAULT_PORT = 3000;
 const DEFAULT_RATE_LIMIT_MAX = 60;
+const DEFAULT_SOLVE_RATE_LIMIT_MAX = 120;
 const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000;
 const DEFAULT_RATE_LIMIT_MAX_ENTRIES = 2_000;
 const MIN_RATE_LIMIT_ENTRIES = 100;
@@ -178,6 +180,7 @@ const serverEnvSchema = z.object({
   port: z.number().int().min(1).max(MAX_PORT),
   strictAuthLockdown: strictBooleanSchema,
   rateLimitMax: z.number().int().min(1).max(MAX_RATE_LIMIT),
+  solveRateLimitMax: z.number().int().min(1).max(MAX_RATE_LIMIT),
   rateLimitWindowMs: z.number().int().min(MIN_WINDOW_MS).max(MAX_WINDOW_MS),
   rateLimitMaxEntries: z.number().int().min(MIN_RATE_LIMIT_ENTRIES).max(MAX_RATE_LIMIT_ENTRIES),
   allowedOrigins: allowedOriginsSchema,
@@ -205,6 +208,13 @@ export function parseServerEnv(
       readEnv(rawEnv, 'RATE_LIMIT_MAX'),
       'RATE_LIMIT_MAX',
       DEFAULT_RATE_LIMIT_MAX,
+      1,
+      MAX_RATE_LIMIT,
+    ),
+    solveRateLimitMax: parseBoundedInt(
+      readEnv(rawEnv, 'SOLVE_RATE_LIMIT_MAX'),
+      'SOLVE_RATE_LIMIT_MAX',
+      DEFAULT_SOLVE_RATE_LIMIT_MAX,
       1,
       MAX_RATE_LIMIT,
     ),

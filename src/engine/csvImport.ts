@@ -114,6 +114,9 @@ function parseFormatA(
   defaults: Readonly<CsvImportDefaults>,
 ): { rawScenario: Record<string, unknown>; warnings: string[] } {
   const warnings: string[] = [];
+  const speakerIdColumn = (rows.at(0) ?? []).findIndex((label, index) =>
+    index >= 11 && ['speakerid', 'speaker_id'].includes(label.toLowerCase()),
+  );
   let name = 'Imported CSV Scenario';
   let budget: number | undefined;
   let totalAttendees: number | undefined;
@@ -170,6 +173,7 @@ function parseFormatA(
         ...(skills.length > 0 ? { skills } : {}),
       });
     } else if (kind === 'EVENT') {
+      const speakerId = speakerIdColumn === -1 ? undefined : row.at(speakerIdColumn);
       events.push({
         id: id || `E${events.length + 1}`,
         name: col3 || id || `Event ${events.length + 1}`,
@@ -181,6 +185,7 @@ function parseFormatA(
         baseCost: csvInt(row.at(8) ?? '', `EVENT(${id}).baseCost`, 0) ?? 0,
         ...(row.at(9) ? { scheduledSlotId: row.at(9) } : {}),
         ...(row.at(10) ? { scheduledVenueId: row.at(10) } : {}),
+        ...(speakerId ? { speakerId } : {}),
       });
     } else if (kind === 'UPDATE') {
       const uType = col3.trim().toUpperCase();
@@ -200,8 +205,7 @@ function parseFormatA(
         if (col5.startsWith('+') || col5.startsWith('-')) Reflect.set(base, 'delta', val);
         else Reflect.set(base, 'newBudget', val);
       } else if (uType === 'SPEAKER_CANCEL') {
-        const isEv = events.some((ev) => Reflect.get(ev, 'id') === col5);
-        Reflect.set(base, isEv ? 'eventId' : 'speakerId', col5);
+        base.speakerId = col5;
       } else if (uType === 'EVENT_CANCEL') Reflect.set(base, 'eventId', col5);
       else if (uType === 'ATTENDANCE_CHANGE') {
         const parts = col5.includes(':') ? col5.split(':') : col5.split('|');
@@ -212,6 +216,14 @@ function parseFormatA(
     } else {
       warnings.push(`CSV: ignored unknown record_type "${kind}"`);
     }
+  }
+
+  // Resolve legacy event-ID targets after all records have been read.
+  const eventIds = new Set(events.map((event) => event.id));
+  for (const update of updates) {
+    if (update.type !== 'SPEAKER_CANCEL' || !eventIds.has(update.speakerId)) continue;
+    update.eventId = update.speakerId;
+    delete update.speakerId;
   }
 
   const slotIds = slots.map((s) => String(Reflect.get(s, 'id') ?? '')).filter(Boolean);
@@ -251,7 +263,7 @@ export function parseCsvToRawScenario(
 
 export function generateSampleScenarioCsvTemplate(): string {
   return [
-    'record_type,id,name,col4,col5,col6,col7,col8,col9,col10,col11',
+    'record_type,id,name,col4,col5,col6,col7,col8,col9,col10,col11,speakerId',
     'META,CSV Demo Festival,500000,1500,250,30000,,,,,',
     'SLOT,S1,1,09:00,11:00,Morning Block,,,,,',
     'SLOT,S2,1,11:00,13:00,Late Morning,,,,,',

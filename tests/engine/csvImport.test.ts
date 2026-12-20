@@ -11,6 +11,22 @@ import { solveScenario } from '../../src/engine/updates.js';
 
 let activeServer: Server | undefined;
 
+const speakerCancellationCsv = [
+  'record_type,id,name,col4,col5,col6,col7,col8,col9,col10,col11,speakerId',
+  'META,Talk Day,500000,5000,200,1000',
+  'SLOT,S1,1,09:00,10:00',
+  'SLOT,S2,1,10:00,11:00',
+  'SLOT,S3,1,11:00,12:00',
+  'SLOT,S4,1,12:00,13:00',
+  'VENUE,R1,Auditorium,220,1000',
+  'VOLUNTEER,V1,Alex,*,4',
+  'EVENT,E1,Opening Talk,talk,9,200,1,1,5000,S1,R1,P1',
+  'EVENT,E2,Workshop,talk,9,200,1,1,5000,S2,R1,P1',
+  'EVENT,E3,Panel,talk,9,200,1,1,5000,S3,R1,P1',
+  'EVENT,E4,Closing Talk,talk,9,200,1,1,5000,S4,R1,P2',
+  'UPDATE,U1,SPEAKER_CANCEL,S2,P1',
+].join('\n');
+
 afterEach(async () => {
   if (!activeServer) return;
   const server = activeServer;
@@ -44,6 +60,36 @@ describe('CSV scenario importer (Format A, Format B, security bounds & /api/solv
     expect(result.final.validation.valid).toBe(true);
     const ws = result.final.assignments.find((a) => a.eventId === 'WS200');
     expect(ws?.venueId).toBe('V_220');
+  });
+
+  it('cancels all upcoming Format A events for the named speaker and preserves completed events', () => {
+    const { scenario } = normalizeScenarioInput(speakerCancellationCsv);
+    const result = solveScenario(scenario);
+    expect(result.snapshots.at(0)?.assignments.map((a) => a.status)).toEqual(Array(4).fill('scheduled'));
+    expect(result.final.assignments).toEqual(expect.arrayContaining([
+      expect.objectContaining({ eventId: 'E1', status: 'completed', locked: true }),
+      expect.objectContaining({ eventId: 'E2', status: 'cancelled' }),
+      expect.objectContaining({ eventId: 'E3', status: 'cancelled' }),
+      expect.objectContaining({ eventId: 'E4', status: 'scheduled' }),
+    ]));
+    expect(result.final.changeLog.filter((entry) => entry.reasonCode === 'SPEAKER_CANCELLED')
+      .map((entry) => entry.eventId).sort()).toEqual(['E2', 'E3']);
+    expect(result.final.validation.valid).toBe(true);
+  });
+
+  it('honors a legacy speaker cancellation by event ID when its UPDATE row precedes its EVENT row', () => {
+    const csv = [
+      'record_type,id,name,col4,col5,col6,col7,col8,col9,col10,col11',
+      'META,Talk Day,500000,5000,200,1000',
+      'SLOT,S1,1,09:00,10:00',
+      'VENUE,R1,Auditorium,220,1000',
+      'VOLUNTEER,V1,Alex,*,1',
+      'UPDATE,U1,SPEAKER_CANCEL,S1,E1',
+      'EVENT,E1,Talk,talk,9,200,1,1,5000,S1,R1',
+    ].join('\n');
+    const { scenario } = normalizeScenarioInput(csv);
+    const result = solveScenario(scenario);
+    expect(result.final.assignments).toEqual([expect.objectContaining({ eventId: 'E1', status: 'cancelled' })]);
   });
 
   it('2. parses Format B flat events timetable CSV with synthesized defaults/warnings', () => {
@@ -90,7 +136,7 @@ describe('CSV scenario importer (Format A, Format B, security bounds & /api/solv
     expectCode(manyRows, 'PAYLOAD_TOO_LARGE');
   });
 
-  it('4. POST /api/solve accepts { csv } and returns HTTP 200 valid SolveResult', async () => {
+  it('4. POST /api/solve applies a Format A speaker cancellation and returns a valid SolveResult', async () => {
     const handler = createSolveHandler({ env: testEnv() });
     const server = createServer((req, res) => {
       void handler(req, res);
@@ -102,11 +148,13 @@ describe('CSV scenario importer (Format A, Format B, security bounds & /api/solv
     const res = await fetch(`http://127.0.0.1:${addr.port}/api/solve`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ csv: generateSampleScenarioCsvTemplate() }),
+      body: JSON.stringify({ csv: speakerCancellationCsv }),
     });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { ok: boolean; result: SolveResult };
     expect(body.ok).toBe(true);
     expect(body.result.final.validation.valid).toBe(true);
+    expect(body.result.final.assignments.filter((a) => a.status === 'cancelled')
+      .map((a) => a.eventId).sort()).toEqual(['E2', 'E3']);
   });
 });

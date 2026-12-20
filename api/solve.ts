@@ -51,7 +51,11 @@ export function createSolveHandler(deps: SolveHandlerDeps = {}) {
       (() => {
         if (!defaultLimiter) {
           const env = resolvedEnv ?? parseServerEnv();
-          defaultLimiter = new SlidingWindowRateLimiter(env.rateLimitMax, env.rateLimitWindowMs, env.rateLimitMaxEntries);
+          defaultLimiter = new SlidingWindowRateLimiter(
+            env.solveRateLimitMax ?? env.rateLimitMax,
+            env.rateLimitWindowMs,
+            env.rateLimitMaxEntries,
+          );
         }
         return defaultLimiter;
       })();

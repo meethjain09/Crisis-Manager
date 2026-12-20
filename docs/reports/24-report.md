@@ -1,5 +1,7 @@
 # Phase 8 · Crisis Manager judge rehearsal
 
+The follow-up rechecks the [request limit and missed recoveries](25-report.md). The original findings and measurements below describe the build audited at the time.
+
 **20 December 2026 · Hold release approval.** A signed-out judge could run a fresh case. A sustained local judging run lost 40 of 100 responses under default settings. A separate scheduling comparison found 17 final schedules with an avoidable cancellation under the same history. No independent 96+ score has been established.
 
 ## What a judge should try first

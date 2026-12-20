@@ -6,7 +6,7 @@
 - **Public GitHub Repo:** https://github.com/meethjain09/Crisis-Manager
 - **AI-Usage & Steering Log:** [`PROMPTS.md`](PROMPTS.md)
 
-**Judge walkthrough** — Open the local demo, select update 2 and inspect E25 moving from V07 to V06. Advance to the sponsor cut to see the approved budget, completed events and future bookings. Use **Import / Export** to load another case or download a step. See the [Phase 8 review](docs/reports/24-report.md) for limits and reproducible examples.
+**Judge walkthrough** — Open the live app and choose **Open local demo**. Replay U1 for the speaker cancellation, then U2 for the two venue closures. In **Changes**, inspect E25 moving from V07 to V06. At U3 the budget is ₹3,50,000, with ₹3,48,800 spent and ₹1,200 left. The schedule has 16 completed and 8 upcoming events. Open **Import / Export** to load a new case or download the schedule, change log and full replay. See the [Phase 8 review](docs/reports/24-report.md) for reproducible cases and the [follow-up](docs/reports/25-report.md) for the release fixes.
 
 A deterministic college festival scheduler and sequential disruption-recovery engine built for **5,000 attendees, 50 volunteers, 10 venues, 30 events, and a ₹5,00,000 budget** — complete with an independent 19-rule + 3-way consistency validator, formula-safe CSV/JSON exports, Light/Dark accessible UI, hardened REST API, and optional server-only AI crisis parsing.
 
@@ -57,7 +57,7 @@ For a complete example import [the interrupted workshop](tests/audit/inputs/10-z
 ## Inputs, Outputs & Live REST API
 
 - **Inputs (JSON, CSV & Live Editor):** Canonical `Scenario` JSON, lenient aliased JSON (`rooms`, `timetable`, `minStaff`, `"3.5 lakh"`, `"30%"`, `disruptions`), Format A multi-record or Format B flat timetable CSV upload/paste (with a downloadable `crisis-manager-template.csv`, user-editable CSV fallback defaults, and `{ csv }` support on `POST /api/solve`), or live edits inside the lazy-loaded **`Edit Setup` Quick-Form Editor** (editable Budget, Attendees, Operating Costs, Slots, Venues, Events, and Volunteers). All inputs pass linear sanitization and strict Zod v4 validation via `normalizeScenarioInput`.
-- **CSV limits** — 1,048,576 bytes per upload, 2,000 non-empty rows, 32 columns. Format A uses positional records. Use the event ID for speaker cancellations in this format. A custom speaker column on an EVENT row is ignored. Flat CSV estimates volunteers and starts with no updates. Review import warnings. Use JSON for full speaker relationships, required skills, allowed slots, detailed history and approvals.
+- **CSV limits** — 1,048,576 bytes per upload, 2,000 non-empty rows, 32 columns. Format A uses positional records and supports an optional `speakerId` (or `speaker_id`) column after `col11`. Fill it on `EVENT` rows and use the same speaker ID in `col5` of a `SPEAKER_CANCEL` update. An exact event ID in `col5` targets that event, so use distinct speaker and event IDs for group cancellations. Flat CSV estimates volunteers and starts with no updates. Review import warnings. Use JSON for required skills, allowed slots, detailed history and approvals.
 - **Outputs (every step):** Schedule assignments (`eventId`, `slotId`/`slotIds`, `venueId`, `volunteerIds`, `status`, `disposition`, `cost`), `totalSpend`, `remainingFunds`, `unassignedVolunteerIds` + `unassignedBySlot`, `impact` deltas, 1:1 `changeLog`, and independent `validation` (`valid` + `violations`).
 - **Exports:** One-click Full `SolveResult` JSON, formula-safe Schedule CSV (with financial summary rows), Change Log CSV, and Active Scenario JSON.
 
@@ -83,6 +83,7 @@ curl -s -X POST https://crisis-manager-six.vercel.app/api/solve \
   - Wrong passwords (`401`) or duplicate emails (`409`) are rejected strictly with zero local bypass.
   - Edits and deletions (tombstones) persist locally right away and automatically sync on sign-in, debounced after edits (`1200ms`), on reconnect (`online`), or via manual `Retry`.
 - **Optional Server Env Vars (never `VITE_*` prefixed):** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SIGNING_SECRET` (when omitted, `/api/health` reports `cloudStorageConfigured: false` and accounts operate cleanly in offline local mode).
+- The solve endpoint uses `SOLVE_RATE_LIMIT_MAX`, which defaults to 120 requests per client per window. Other endpoints default to 60 through `RATE_LIMIT_MAX`. Both use `RATE_LIMIT_WINDOW_MS`, which defaults to 60,000.
 
 ---
 
@@ -110,4 +111,4 @@ npm run test:audit   # Additional scheduling and independent reconciliation chec
 ---
 
 - **Pre-Built Disclosure:** *None — built completely from scratch during Klymb AI Hackathon 2026 (Dec 18–20, 2026).*
-- **Deployment observed on 20 Dec 2026** — Public main at [0bdfbe0](https://github.com/meethjain09/Crisis-Manager/commit/0bdfbe05947121ca17d28670dad770296c1f23f3) reproduced the live entry filenames index-D6HktGwq.js and index-yxDEp3nm.css. The newer local animation build has different assets. This comparison does not verify the server revision. Review the [release status](docs/reports/24-report.md) before submitting.
+- **Deployment** — The [Phase 8 report](docs/reports/24-report.md#release-findings-and-retest-order) records the historical deployment check and links to the follow-up.
